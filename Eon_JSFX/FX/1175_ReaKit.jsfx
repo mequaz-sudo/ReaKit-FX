@@ -29,7 +29,7 @@
 // VU needle: rk_vu, the ReaKit house meter (clean-room, 300 ms movement)
 // VU face drawing: rk_vu as well (20 faces, GR mode). Both replaced a port of
 // ZenoMOD's VU meter in September 2026; none of that code remains.
-// Version: 1.1.0
+// Version: 1.1.1
 desc:EON: 1175 Compressor
 //tags: dynamics compressor
 //author: Stillwell + EON Studios
@@ -68,7 +68,7 @@ in_pin:right sidechain
 out_pin:left output
 out_pin:right output
 options:gfx_hz=60 no_meter
-options:gmem=ReaKit1175
+options:gmem=Swing_Media_Transfer
 
 @init
 ext_tail_size = -1;
@@ -122,6 +122,10 @@ bm = freemem; freemem += BS * 8;   // 8 buttons (Detector, Caps, Bypass, Link x5
 
 // Instance linking: group in slider11, sync sliders 1-10
 rk_link_init(11, 10, freemem); freemem += 64;
+// The free ReaKit FX share Swing_Media_Transfer (this one since 2026-12-10, as the older ones since 2026-09-30): one
+// theme pick reaches them all with or without Swing's bridge, and GainKit Plus hears a double-click on the name
+// (rkth_dock_name). The link band is this plugin's own, in EON_RKFX_LINK2 (.refs/gmem_regions_supplement.tsv).
+rk_link_set_base(31377100);
 rk_link_exclude(9);   // bypass is per-instance
 rk_link_exclude(10);  // meter theme is per-instance
 
@@ -277,13 +281,14 @@ file_var(0, rk_ps_en_rec);
 file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
 // Save-format marker, appended at the TAIL so every older stream still reads
-// in full (nothing follows it). Written as 1 since the meter moved to rk_vu.
+// in full (after it only rk_theme's own appended hook). Written as 1 since the meter moved to rk_vu.
 // A stream that ends before it was saved on vu_kbsg, whose face index 0..10
 // means a different face on the twenty-face rk_vu: flag it, and @block maps
 // the slider once by look (rkth_vu_face_migrate) -- done there, not here, so
 // REAPER's own slider restore cannot land on top of it.
 file_avail(0) < 0 ? ser_ver = 1;
 file_avail(0) != 0 ? file_var(0, ser_ver) : ( ser_ver = 0; vu_face_pending = 1; );
+rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
 
 // PORTRAIT on purpose: REAPER sizes the TCP/MCP embed by this ASPECT RATIO —
 // the ratio is what makes the embedded 1175 tall, NOT the pixel count (js.php:
@@ -297,7 +302,7 @@ file_avail(0) != 0 ? file_var(0, ser_ver) : ( ser_ver = 0; vu_face_pending = 1; 
 // floor before the 5% ratio/side columns get too narrow to read.
 @gfx 464 840
 gfx_clear = 0x443D38;
-// EON theme: bridge mirrors the band into ReaKit1175; follow when live (and
+// EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow when live (and
 // this instance hasn't picked NATIVE — rkth_active()/slider12). bg / faceplate
 // / text / knobs / ratio+side buttons / gear+badge accents all theme; SEMANTIC
 // surfaces stay native: blown-cap amber (ab), BYPASS overlay, blue zone (bl).
@@ -1034,6 +1039,10 @@ gfx_ext_flags & 1 ? (
 
   gfx_set(wt_r, wt_g, wt_b, 1); gfx_setfont(1, "Arial", brand_font, 'b');
   gfx_x = mix_cx + mix_r + knob_gap; gfx_y = brand_ty; gfx_drawstr("75");
+  // double-click the name: the ReaKit FX dock (rk_theme). The name is "11" and "75" either side of the MIX knob: ONE
+  // call a frame (the helper keeps one press edge), its box the half the pointer is on; the knob between is not in it.
+  mouse_x < mix_cx ? rkth_dock_name(brand_sx, brand_ty, tw_11, th_11)
+                   : rkth_dock_name(mix_cx + mix_r + knob_gap, brand_ty, tw_75, th_75);
 
   gfx_set(0.75, 0.75, 0.78, 0.5);
   gfx_setfont(1, "Arial", max(6, floor(mix_r * 0.55 * ret)));

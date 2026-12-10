@@ -1,6 +1,6 @@
 desc:EON: Gate
 author:EON Studios
-version:1.1.0
+version:1.1.1
 tags:dynamics gate noise-gate
 about:
   Professional noise gate with lookahead, hysteresis, 4-state FSM,
@@ -17,7 +17,7 @@ in_pin:right sidechain
 out_pin:left output
 out_pin:right output
 
-options:gmem=ReaKitGate
+options:gmem=Swing_Media_Transfer
 options:gfx_hz=60
 options:no_meter
 
@@ -123,6 +123,10 @@ prev_LMB = 0; prev_RMB = 0; frame_last_timer = 0;
 
 rk_ps_init(200);
 rk_link_init(14, 14, freemem); freemem += 64;
+// The free ReaKit FX share Swing_Media_Transfer (this one since 2026-12-10, as the older ones since 2026-09-30): one
+// theme pick reaches them all with or without Swing's bridge, and GainKit Plus hears a double-click on the name
+// (rkth_dock_name). The link band is this plugin's own, in EON_RKFX_LINK2 (.refs/gmem_regions_supplement.tsv).
+rk_link_set_base(31376000);
 rk_link_exclude(14);
 
 
@@ -200,6 +204,7 @@ file_var(0, rk_ps_en_play);
 file_var(0, rk_ps_en_rec);
 file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
+rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
 
 @block
 // Snap on first block (avoids ramp on load/reset)
@@ -371,8 +376,7 @@ ac_r = 0.00; ac_g = 0.70; ac_b = 0.85;
 gr_r = 0.90; gr_g = 0.35; gr_b = 0.15;
 op_r = 0.15; op_g = 0.85; op_b = 0.35;
 gn_r = 0.20; gn_g = 0.78; gn_b = 0.35;  // green for gate knobs
-// EON theme: the bridge mirrors the theme band into this plugin's own gmem
-// segment (ReaKitGate); follow it when live. The native palette above is
+// EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow it when live. The native palette above is
 // re-set every frame, so only the themed branch is needed (no else).
 rk_theme_apply();
 sk_kp = (gmem[GS_THEME_ID] > 0 && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
@@ -514,6 +518,7 @@ is_embedded ? (
   gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
   gfx_setfont(1, "Arial", floor(max(8, hdr_h * 0.34) * ret));
   gfx_x += 8*ret; gfx_drawstr("ReaKit");
+  rkth_dock_name(0, 0, gfx_x, hdr_h);   // double-click the name: the ReaKit FX dock (rk_theme)
 
   // Gate state LED
   gate_ind_x = 68*ret; gate_ind_y = hdr_h / 2;

@@ -3,7 +3,7 @@ desc:EON: Limiter
 // (C) 2026 EON Studios
 // Licence: EON Free Licence 1.0: free to use in any work; not for sale, redistribution or reuse of its code (the
 // licence file beside this release, LICENSE-EON-FREE.md).
-// Version: 1.0.0
+// Version: 1.0.1
 // Brickwall feed-forward limiter with true peak detection,
 // lookahead, three character modes, and auto release.
 
@@ -14,7 +14,7 @@ out_pin:Output R
 
 options:gfx_hz=60
 options:no_meter
-options:gmem=ReaKitLimiter
+options:gmem=Swing_Media_Transfer
 
 import ../../ReaKit/utils_kbsg.jsfx-inc
 import ../../ReaKit/knobs_kbsg.jsfx-inc
@@ -94,6 +94,10 @@ freemem += 1380;
 rk_ps_init(200);
 rk_link_init(11, 11, freemem);
 freemem += 64;
+// The free ReaKit FX share Swing_Media_Transfer (this one since 2026-12-10, as the older ones since 2026-09-30): one
+// theme pick reaches them all with or without Swing's bridge, and GainKit Plus hears a double-click on the name
+// (rkth_dock_name). The link band is this plugin's own, in EON_RKFX_LINK2 (.refs/gmem_regions_supplement.tsv).
+rk_link_set_base(31378200);
 
 rk_link_exclude(9);    // Delta — monitoring
 rk_link_exclude(10);   // Bypass — per-instance
@@ -414,6 +418,7 @@ file_var(0, rk_ps_en_play);
 file_var(0, rk_ps_en_rec);
 file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
+rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
 
 
 // ── @GFX ─────────────────────────────────────────────────────────────────────
@@ -423,7 +428,7 @@ file_var(0, rk_ps_inited);
 // embedded branch — only over dead zones — see below.
 
 rk_link_key = gfx_getchar();
-// EON theme: bridge mirrors the band into ReaKitLimiter; follow when live.
+// EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow when live.
 // am/rd/gn (GR amber, clip red, safe green) stay semantic.
 rk_theme_apply();
 sk_kp = (gmem[GS_THEME_ID] > 0 && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
@@ -886,6 +891,7 @@ gfx_ext_flags & 1 ? (
   gfx_measurestr("EON: Limiter", tw, th);
   gfx_x = pad; gfx_y = btn_strip_y - th - 4;
   gfx_drawstr("EON: Limiter");
+  rkth_dock_name(pad, btn_strip_y - th - 4, tw, th);   // double-click the name: the ReaKit FX dock (rk_theme)
 
   // Gear + link badge (bottom-right, above meters)
   rk_gear_r = max(8 * ret, min(mtr_w * 0.30, btn_h * 0.40));  // was max(5,...): sub-6px gear vanished next to the meter

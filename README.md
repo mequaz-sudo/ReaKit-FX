@@ -145,7 +145,7 @@ Select a track and its ReaKit FX open in a docker, whole and working. **PIN** ke
 with none of its effect anywhere in the project closes itself; it opens again when you select a track that has one.
 **STRIP** shows every effect on the track side by side; with it off, the one you pick fills the dock, and the wheel
 over the bar steps to the track's next or previous effect. With GainKit Plus running, double-click a plugin's name
-at the top of its window to move it into the dock, and double-click it there to pop it back out.
+(at the top of its window; the Limiter's is at the bottom left, the 1175's is its big numerals) to move it into the dock, and double-click it there to pop it back out.
 The dock runs on Windows and needs js_ReaScriptAPI.
 
 ![The bar, each part named](screenshots/session/dock_bar.png)
