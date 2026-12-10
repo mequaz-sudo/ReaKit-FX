@@ -46,6 +46,7 @@ slider12:lim_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR ro
 
 @init
 
+rkth_free_only = 1;   // the free set lists EON / Dark / Light only, Swing running or not (rk_theme, 2026-10-07)
 ext_tail_size = -1;
 gfx_ext_retina = 1;
 // Render the embedded UI without REAPER's frame/title-bar decoration
@@ -419,6 +420,7 @@ file_var(0, rk_ps_en_rec);
 file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
 rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
+rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
 
 
 // ── @GFX ─────────────────────────────────────────────────────────────────────
@@ -431,8 +433,8 @@ rk_link_key = gfx_getchar();
 // EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow when live.
 // am/rd/gn (GR amber, clip red, safe green) stay semantic.
 rk_theme_apply();
-sk_kp = (gmem[GS_THEME_ID] > 0 && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
-gmem[GS_THEME_ID] > 0 ? (
+sk_kp = (rkth_active() && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
+rkth_active() ? (   // not a raw band test: NATIVE (for the whole set) leaves the plugin's own colours
   bg_r=gmem[GS_THEME_BASE]; bg_g=gmem[GS_THEME_BASE+1]; bg_b=gmem[GS_THEME_BASE+2]; // BG
   tx_r=gmem[GS_THEME_BASE+6]; tx_g=gmem[GS_THEME_BASE+7]; tx_b=gmem[GS_THEME_BASE+8]; // TEXT
   _th_td_r=gmem[GS_THEME_BASE+9]; _th_td_g=gmem[GS_THEME_BASE+10]; _th_td_b=gmem[GS_THEME_BASE+11]; // TEXT_DIM

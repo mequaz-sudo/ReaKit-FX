@@ -76,8 +76,8 @@ local DOCK = { tabs = {
   { "des", "De-Esser", "deesser_reakit.jsfx" }, { "sat", "Saturation", "saturation_reakit.jsfx" },
   { "eq3", "3-Band EQ", "3bandeq_reakit.jsfx" }, { "qzy", "Quezy", "quezy_reakit.jsfx" },
   { "ddc", "DDC", "ddc_reakit.jsfx" }, { "wid", "Stereo Width", "stereowidth_reakit.jsfx" },
-  -- the Gate, the 1175 and the Limiter (free since 2026-12-10): their tabs reopen with REAPER as the others'. They
-  -- have no name to double-click (no rkth_dock_name), so dock_request never arrives for them
+  -- the Gate, the 1175 and the Limiter (free since 2026-12-10): their tabs reopen with REAPER as the others', and
+  -- a double-click on the name reaches dock_request (rkth_dock_name, their 1.1.1 / 1.0.1)
   { "gat", "Gate", "gate_reakit.jsfx" }, { "c75", "1175 Compressor", "1175_reakit.jsfx" },
   { "lim", "Limiter", "limiter_reakit.jsfx" } }, again = {} }
 local dock_reopen_at

@@ -50,6 +50,7 @@ slider15:gt_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR row
 
 @init
 
+rkth_free_only = 1;   // the free set lists EON / Dark / Light only, Swing running or not (rk_theme, 2026-10-07)
 KS = 16; BS = 8;
 tau = 2 * $pi;
 cDenorm = pow(10,-30);
@@ -205,6 +206,7 @@ file_var(0, rk_ps_en_rec);
 file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
 rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
+rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
 
 @block
 // Snap on first block (avoids ramp on load/reset)
@@ -379,8 +381,8 @@ gn_r = 0.20; gn_g = 0.78; gn_b = 0.35;  // green for gate knobs
 // EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow it when live. The native palette above is
 // re-set every frame, so only the themed branch is needed (no else).
 rk_theme_apply();
-sk_kp = (gmem[GS_THEME_ID] > 0 && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
-gmem[GS_THEME_ID] > 0 ? (
+sk_kp = (rkth_active() && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
+rkth_active() ? (   // not a raw band test: NATIVE (for the whole set) leaves the plugin's own colours
   bg_r=gmem[GS_THEME_BASE   ]; bg_g=gmem[GS_THEME_BASE+1 ]; bg_b=gmem[GS_THEME_BASE+2 ];  // BG
   ac_r=gmem[GS_THEME_BASE+12]; ac_g=gmem[GS_THEME_BASE+13]; ac_b=gmem[GS_THEME_BASE+14];  // ACCENT
   gn_r=gmem[GS_THEME_BASE+12]; gn_g=gmem[GS_THEME_BASE+13]; gn_b=gmem[GS_THEME_BASE+14];  // ACCENT (gate knobs)
@@ -518,7 +520,9 @@ is_embedded ? (
   gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
   gfx_setfont(1, "Arial", floor(max(8, hdr_h * 0.34) * ret));
   gfx_x += 8*ret; gfx_drawstr("ReaKit");
-  rkth_dock_name(0, 0, gfx_x, hdr_h);   // double-click the name: the ReaKit FX dock (rk_theme)
+  // double-click the name: the ReaKit FX dock (rk_theme). The box stops short of the THEME toggle at 140*ret: the
+  // header fonts scale by ret twice, so at a high scale the text reaches it (the delta review, 2026-12-10).
+  rkth_dock_name(0, 0, min(gfx_x, 136*ret), hdr_h);
 
   // Gate state LED
   gate_ind_x = 68*ret; gate_ind_y = hdr_h / 2;

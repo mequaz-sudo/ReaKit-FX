@@ -71,6 +71,8 @@ options:gfx_hz=60 no_meter
 options:gmem=Swing_Media_Transfer
 
 @init
+rkth_free_only = 1;   // the free set lists EON / Dark / Light only, Swing running or not (rk_theme, 2026-10-07)
+slider12 = rkth_local_off;   // NATIVE: a new instance starts in the set's current mode (a saved one is restored over it)
 ext_tail_size = -1;
 gfx_ext_retina = 1;
 // Render the embedded UI without REAPER's frame/title-bar decoration
