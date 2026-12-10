@@ -63,17 +63,17 @@ float with a double-click on its name at the top, without GainKit Plus.
 
 ### De-Esser
 
-Built on Liteon's de-esser: threshold, frequency, bandwidth, ratio and lookahead, a time setting, a band-pass or
+Threshold, frequency, bandwidth, ratio and lookahead, a time setting, a band-pass or
 high-pass target, and MONITOR to hear only what it catches. The display shows the band it listens to.
 
 ### Saturation
 
-LOSER's saturation: one DRIVE knob, an on / off light and an output meter. The CURVE drawer shows what the drive
+One DRIVE knob, an on / off light and an output meter. The CURVE drawer shows what the drive
 does to the signal.
 
 ### 3-Band EQ
 
-LOSER's three-band EQ: low, mid and high, 24 dB up or down, two crossovers, an output level and a switch per
+Low, mid and high, 24 dB up or down, two crossovers, an output level and a switch per
 band, in two voices, CLASSIC and SMOOTH. With every knob at zero the sound comes out as it went in. The band
 display drawer has a dot per band to drag, and the crossover lines drag too.
 
@@ -81,13 +81,13 @@ display drawer has a dot per band to drag, and the crossover lines drag too.
 
 ### DDC
 
-LOSER's Digital Drum Compressor: threshold, ratio, attack, hold, release, knee, mix, a sidechain high-pass,
+The Digital Drum Compressor: threshold, ratio, attack, hold, release, knee, mix, a sidechain high-pass,
 stereo link, up to 5 ms of lookahead, RMS or peak, feed-forward, feedback or an external sidechain, auto makeup,
 DET 2x (the level detector at double rate) and a gain-reduction meter.
 
 ### 1175 Compressor
 
-Thomas Scott Stillwell's 1175, the FET-style compressor that comes with REAPER, on a VU face: threshold, ratio
+A FET-style compressor on a VU face: threshold, ratio
 (4, 8, 12, 20, all, and each of them "blown"), attack, release, output, mix, an external sidechain, the "blown
 capacitors" switch and a gain-reduction VU.
 
