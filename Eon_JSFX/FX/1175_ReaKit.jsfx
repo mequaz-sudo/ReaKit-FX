@@ -29,7 +29,7 @@
 // VU needle: rk_vu, the ReaKit house meter (clean-room, 300 ms movement)
 // VU face drawing: rk_vu as well (20 faces, GR mode). Both replaced a port of
 // ZenoMOD's VU meter in September 2026; none of that code remains.
-// Version: 1.1.1
+// Version: 1.1.2
 desc:EON: 1175 Compressor
 //tags: dynamics compressor
 //author: Stillwell + EON Studios
@@ -842,13 +842,8 @@ gfx_ext_flags & 1 ? (
   gfx_x = out_cx - tw/2; gfx_y = big_cy + big_r * 1.40 + lbl_font + 6;
   gfx_drawstr(#sv3);
 
-  // "Stillwell" script
-  gfx_set(ctx_r * 0.5, ctx_g * 0.5, ctx_b * 0.5, 0.55);
-  gfx_setfont(1, "Arial", max(11, floor(min(face_w * 0.06, face_h * 0.055) * ret)), 'i');
-  gfx_measurestr("Stillwell", tw, th);
-  gfx_x = face_x + face_w * 0.5 - tw/2;
-  gfx_y = face_y + face_h - th - max(10, face_h * 0.04);
-  gfx_drawstr("Stillwell");
+  // The faceplate's footer line is left blank (owner 2026-12-10: no name on the face; the licence
+  // header at the top of this file is the notice). The layout above still keeps the footer's room.
 
   // ▸EON toggle badge — collapsed hides the whole panel (DS parity). Only the
   // BADGE is drawn here.
