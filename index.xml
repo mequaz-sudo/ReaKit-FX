@@ -3,7 +3,7 @@
   <category name="FX">
     <reapack name="ReaKit FX" type="effect" desc="ReaKit FX - GainKit, Quezy, Saturation, 3-Band EQ, DDC, De-Esser, Stereo Width and Filter: free effects with EON Studios interfaces (the ReaKit library)">
       <metadata>
-        <description><![CDATA[Eight free effects with EON Studios interfaces. Saturation, 3-Band EQ and DDC (Digital Drum Compressor) by Michael Gruhn (LOSER) and a De-Esser built on Lubomir I. Ivanov's (Liteon), free as their authors released them, with their original terms and credits (LICENSE.md); and EON's own GainKit (gain staging on a VU, one meter or two), Stereo Width, Filter (a high-pass and a low-pass, 12 or 24 dB/oct) and Quezy (a parametric EQ of up to sixteen bands, after Justin Johnson's ReEQ) (EON Free Licence 1.0: free to use in any work, not for sale or redistribution). The shared interface library that comes with them is ReaKit (MIT).]]></description>
+        <description><![CDATA[Free effects with EON Studios interfaces. Saturation, 3-Band EQ and DDC (Digital Drum Compressor) by Michael Gruhn (LOSER) and a De-Esser built on Lubomir I. Ivanov's (Liteon), free as their authors released them, with their original terms and credits (LICENSE.md); and EON's own GainKit (gain staging on a VU, one meter or two), Stereo Width, Filter (a high-pass and a low-pass, 12 or 24 dB/oct) and Quezy (a parametric EQ of up to sixteen bands, after Justin Johnson's ReEQ) (EON Free Licence 1.0: free to use in any work, not for sale or redistribution). The shared interface library that comes with them is ReaKit (MIT).]]></description>
         <link rel="repository">https://github.com/mequaz-sudo/ReaKit-FX</link>
       </metadata>
       <version name="1.0.0" author="Quaz (EON Studios)" time="2026-09-21T20:05:26Z">
@@ -2017,9 +2017,9 @@ Needs js_ReaScriptAPI (ReaTeam Extensions). The panel needs ReaImGui; without it
     </reapack>
   </category>
   <category name="Templates">
-    <reapack name="ReaKit FX templates" type="projecttpl" desc="ReaKit FX templates - a 16 track board with seven effects on every track, a one track demo on vocal presets, and a track template with all eight">
+    <reapack name="ReaKit FX templates" type="projecttpl" desc="ReaKit FX templates - a 16 track board with the effects on every track, a one track demo on vocal presets, and a track template with all of them">
       <metadata>
-        <description><![CDATA[Two project templates and a track template for ReaKit FX. "ReaKit FX - 16 track board" (File > New project from template): fourteen tracks and four buses (Vocals, Instruments, Bass, Drums), every track with the seven, GainKit last on the master, ready for a mix. "ReaKit FX - One track demo": one Vocal track with the seven in chain order on vocal presets, every window open and sized by EON Floatter for a 1920 x 1080 screen, to see the whole set at once. "ReaKit FX - All eight" (Track > Insert track from template): one track with GainKit, Filter, De-Esser, Saturation, 3-Band EQ, Quezy, DDC and Stereo Width, each in the mixer strip. All need the ReaKit FX package; the demo's windows need EON Floatter.]]></description>
+        <description><![CDATA[Two project templates and a track template for ReaKit FX. "ReaKit FX - 16 track board" (File > New project from template): fourteen tracks and four buses (Vocals, Instruments, Bass, Drums), every track with the effects, GainKit last on the master, ready for a mix. "ReaKit FX - One track demo": one Vocal track with the effects in chain order on vocal presets, every window open and sized by EON Floatter for a 1920 x 1080 screen, to see the whole set at once. "ReaKit FX - All eight" (Track > Insert track from template): one track with GainKit, Filter, De-Esser, Saturation, 3-Band EQ, Quezy, DDC and Stereo Width, each in the mixer strip. All need the ReaKit FX package; the demo's windows need EON Floatter.]]></description>
         <link rel="repository">https://github.com/mequaz-sudo/ReaKit-FX</link>
       </metadata>
       <version name="1.0.0" author="Quaz (EON Studios)" time="2026-10-06T09:50:02Z">

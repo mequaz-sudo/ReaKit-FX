@@ -1,6 +1,6 @@
 # ReaKit FX
 
-Eight free effects for REAPER that live right in your mixer strip: **GainKit**, **Filter**, **Quezy**,
+Free effects for REAPER that live right in your mixer strip: **GainKit**, **Filter**, **Quezy**,
 **De-Esser**, **Saturation**, **3-Band EQ**, **DDC** and **Stereo Width**. Pick a theme or a knob style on one and
 the rest follow. Every face is drawn in code, so it stays sharp at any size and on HiDPI screens. **GainKit Plus** adds
 actions and a dock that keeps the selected track's effects in view.
@@ -8,7 +8,7 @@ actions and a dock that keeps the selected track's effects in view.
 The full guide, every knob explained: [eonaudio.pro/reakit-free-fx](https://eonaudio.pro/reakit-free-fx).
 To install, see [Install](#install-reapack).
 
-![Seven effects in every mixer strip of the 16 track board, on the EON theme](screenshots/session/board_mixer_full.png)
+![The effects in every mixer strip of the 16 track board, on the EON theme](screenshots/session/board_mixer_full.png)
 
 *The 16 track board from the templates package: GainKit, Filter, De-Esser, Saturation, 3-Band EQ, DDC and Stereo
 Width on every channel and bus. Click a strip's empty space to open a plugin's window, click again to close it.*
@@ -96,8 +96,8 @@ Install **GainKit Plus** from the same repository. Its actions are in the Action
 
 - **GainKit Plus**: every GainKit shows its track's name, colour and icon; the master shows the project's name.
   It also runs the THEME panel's EMBED row and the long-view arrow. Run it again to stop.
-- **ReaKit FX - Start with REAPER**: GainKit Plus and EON Floatter on at every launch, the eight set to open in the
-  mixer strip; it offers a track with all eight, the 16 track board and a faster meter refresh.
+- **ReaKit FX - Start with REAPER**: GainKit Plus and EON Floatter on at every launch, all of them set to open in the
+  mixer strip; it offers a track with all of them, the 16 track board and a faster meter refresh.
 - **GainKit Plus - Start with REAPER**: starts only GainKit Plus with REAPER.
 - **Insert on selected tracks**, **GainKit first in every chain**, **GainKit first on selected tracks**,
   **GainKit last on the master**.
@@ -147,7 +147,7 @@ ReaImGui; without it the gear shows a plain menu and REAPER's own icon dialog op
 ## Themes
 
 Three themes are built in, **EON**, **Dark** and **Light**, plus **NATIVE**, each plugin in its own colours, and
-21 knob styles. Pick one on any of the eight and all eight follow; a project opens on the theme it was saved
+21 knob styles. Pick one on any of them and the rest follow; a project opens on the theme it was saved
 with. With EON Swing running, they also follow the theme picked in Swing (SSL, Neve, API and more).
 
 ![A 37-track session on the Dark theme, ReaKit FX in its mixer strips](screenshots/session/mix_dark.png)
@@ -161,7 +161,7 @@ with. With EON Swing running, they also follow the theme picked in Swing (SSL, N
   the look (Mono track and Stereo track also set MONO).
 - **Mixer strip or track panel**: the THEME panel's EMBED row moves a plugin between the two, with GainKit Plus
   running.
-- **Link groups**: seven of the eight have sixteen link groups; turn a knob on one and its group follows.
+- **Link groups**: most of them have sixteen link groups; turn a knob on one and its group follows.
 - **The mouse**: drag a knob, Ctrl for fine, Shift for finer (press or let go of either mid-drag and the knob carries
   on from where it is); the wheel steps the knob under the pointer; double-click resets it.
 - **The track's name** follows each plugin's title (REAPER 7.81 or newer).
@@ -184,7 +184,7 @@ with. With EON Swing running, they also follow the theme picked in Swing (SSL, N
    "ReaImGui: ReaScript binding for Dear ImGui"). Click **Apply** and restart REAPER.
 4. **Actions > Show action list**, type **ReaKit FX - Start**, pick it and click **Run/close**. Leave **Faster
    mixer strips** on in the window it shows, click **OK** and restart REAPER.
-5. Add a track, click its **FX** button, type **EON** and add `JS: EON: GainKit` (the other seven, Quezy among
+5. Add a track, click its **FX** button, type **EON** and add `JS: EON: GainKit` (the others, Quezy among
    them, are in the same list). Or **Track > Insert track from template > ReaKit FX - All eight**, or start a mix from **File > New
    project from template > ReaKit FX - 16 track board**.
 
