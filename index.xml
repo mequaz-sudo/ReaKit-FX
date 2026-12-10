@@ -1323,76 +1323,76 @@
         <source file="ReaKit/qz_rec_gfx_2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/4fd5484a1f61515f804253106b898b1c7fafd7df/ReaKit/qz_rec_gfx_2.jsfx-inc</source>
       </version>
       <version name="1.6.5" author="Quaz (EON Studios)" time="2026-12-10T20:56:12Z">
-        <changelog><![CDATA[Three more free effects, each with factory presets. The 1175 Compressor: Thomas Scott Stillwell's 1175, the FET-style compressor that comes with REAPER, on a VU face. Gate and Limiter: EON's own. All three take the set's themes and knob styles. With GainKit Plus 1.0.34 they sit in the ReaKit FX dock and new copies open in the mixer strip.]]></changelog>
-        <source file="Eon_JSFX/FX/3BandEQ_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/3BandEQ_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/3BandEQ_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/3BandEQ_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/ChannelTool_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/ChannelTool_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/ChannelTool_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/ChannelTool_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/DDC_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/DDC_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/DDC_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/DDC_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/DeEsser_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/DeEsser_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/DeEsser_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/DeEsser_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/Filter_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Filter_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/Filter_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Filter_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/Saturation_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Saturation_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/Saturation_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Saturation_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/StereoWidth_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/StereoWidth_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/StereoWidth_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/StereoWidth_ReaKit.jsfx.rpl</source>
-        <source file="ReaKit/buttons_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/buttons_kbsg.jsfx-inc</source>
-        <source file="ReaKit/knobs_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/knobs_kbsg.jsfx-inc</source>
-        <source file="ReaKit/meters_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/meters_kbsg.jsfx-inc</source>
-        <source file="ReaKit/oversample_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/oversample_kbsg.jsfx-inc</source>
-        <source file="ReaKit/rk_curve.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_curve.jsfx-inc</source>
-        <source file="ReaKit/rk_drawer.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_drawer.jsfx-inc</source>
-        <source file="ReaKit/rk_gmem_link.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_gmem_link.jsfx-inc</source>
-        <source file="ReaKit/rk_playstate.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_playstate.jsfx-inc</source>
-        <source file="ReaKit/rk_theme.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_theme.jsfx-inc</source>
-        <source file="ReaKit/rk_vu.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_vu.jsfx-inc</source>
-        <source file="ReaKit/sliders_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/sliders_kbsg.jsfx-inc</source>
-        <source file="ReaKit/smooth_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/smooth_kbsg.jsfx-inc</source>
-        <source file="ReaKit/utils_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/utils_kbsg.jsfx-inc</source>
-        <source file="LICENSE">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/LICENSE</source>
-        <source file="LICENSE.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/LICENSE.md</source>
-        <source file="THIRD_PARTY_CREDITS.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/THIRD_PARTY_CREDITS.md</source>
-        <source file="Eon_JSFX/.tall/ChannelTool_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/.tall/ChannelTool_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/.tall/ChannelTool_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/.tall/ChannelTool_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/.tall/Filter_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/.tall/Filter_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/.tall/Filter_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/.tall/Filter_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/DeEsser_ReaKit.GPL-3.0.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/DeEsser_ReaKit.GPL-3.0.md</source>
-        <source file="ReaKit/rk_handoff.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_handoff.jsfx-inc</source>
-        <source file="ReaKit/rk_srf.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_srf.jsfx-inc</source>
-        <source file="Eon_JSFX/FX/Quezy_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Quezy_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/Quezy_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Quezy_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/.tall/Quezy_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/.tall/Quezy_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/.tall/Quezy_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/.tall/Quezy_ReaKit.jsfx.rpl</source>
-        <source file="ReaKit/qz_engine.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_engine.jsfx-inc</source>
-        <source file="ReaKit/qz_face.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_face.jsfx-inc</source>
-        <source file="ReaKit/knobs_kbsg_p2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/knobs_kbsg_p2.jsfx-inc</source>
-        <source file="ReaKit/knobs_kbsg_p3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/knobs_kbsg_p3.jsfx-inc</source>
-        <source file="ReaKit/knobs_kbsg_p4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/knobs_kbsg_p4.jsfx-inc</source>
-        <source file="ReaKit/rk_knob_ring.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_knob_ring.jsfx-inc</source>
-        <source file="ReaKit/rk_menu.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_menu.jsfx-inc</source>
-        <source file="ReaKit/rk_spectrum.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_spectrum.jsfx-inc</source>
-        <source file="ReaKit/rk_svf.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_svf.jsfx-inc</source>
-        <source file="ReaKit/rk_svf_match.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/rk_svf_match.jsfx-inc</source>
-        <source file="LICENSE-EON-FREE.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/LICENSE-EON-FREE.md</source>
-        <source file="ReaKit/qz_rec_aud.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_aud.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_aud_1.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_aud_1.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_aud_2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_aud_2.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_aud_3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_aud_3.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_aud_4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_aud_4.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_aud_5.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_aud_5.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_aud_6.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_aud_6.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_aud_7.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_aud_7.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_gfx.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_gfx.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_gfx_1.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_gfx_1.jsfx-inc</source>
-        <source file="ReaKit/qz_rec_gfx_2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/ReaKit/qz_rec_gfx_2.jsfx-inc</source>
-        <source file="Eon_JSFX/FX/1175_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/1175_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/1175_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/1175_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/Gate_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Gate_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/Gate_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Gate_ReaKit.jsfx.rpl</source>
-        <source file="Eon_JSFX/FX/Limiter_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Limiter_ReaKit.jsfx</source>
-        <source file="Eon_JSFX/FX/Limiter_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Eon_JSFX/FX/Limiter_ReaKit.jsfx.rpl</source>
+        <changelog><![CDATA[Three more free effects, each with factory presets. The 1175 Compressor: Thomas Scott Stillwell's 1175, the FET-style compressor that comes with REAPER, on a VU face. Gate and Limiter: EON's own. All three take the set's themes and knob styles. A theme or knob style picked on any effect of the set reaches them too. With GainKit Plus 1.0.34 they sit in the ReaKit FX dock, new copies open in the mixer strip, and a double-click on the name moves one into the dock and back out.]]></changelog>
+        <source file="Eon_JSFX/FX/3BandEQ_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/3BandEQ_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/3BandEQ_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/3BandEQ_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/ChannelTool_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/ChannelTool_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/ChannelTool_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/ChannelTool_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/DDC_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/DDC_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/DDC_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/DDC_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/DeEsser_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/DeEsser_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/DeEsser_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/DeEsser_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/Filter_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Filter_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/Filter_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Filter_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/Saturation_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Saturation_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/Saturation_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Saturation_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/StereoWidth_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/StereoWidth_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/StereoWidth_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/StereoWidth_ReaKit.jsfx.rpl</source>
+        <source file="ReaKit/buttons_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/buttons_kbsg.jsfx-inc</source>
+        <source file="ReaKit/knobs_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/knobs_kbsg.jsfx-inc</source>
+        <source file="ReaKit/meters_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/meters_kbsg.jsfx-inc</source>
+        <source file="ReaKit/oversample_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/oversample_kbsg.jsfx-inc</source>
+        <source file="ReaKit/rk_curve.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_curve.jsfx-inc</source>
+        <source file="ReaKit/rk_drawer.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_drawer.jsfx-inc</source>
+        <source file="ReaKit/rk_gmem_link.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_gmem_link.jsfx-inc</source>
+        <source file="ReaKit/rk_playstate.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_playstate.jsfx-inc</source>
+        <source file="ReaKit/rk_theme.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_theme.jsfx-inc</source>
+        <source file="ReaKit/rk_vu.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_vu.jsfx-inc</source>
+        <source file="ReaKit/sliders_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/sliders_kbsg.jsfx-inc</source>
+        <source file="ReaKit/smooth_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/smooth_kbsg.jsfx-inc</source>
+        <source file="ReaKit/utils_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/utils_kbsg.jsfx-inc</source>
+        <source file="LICENSE">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/LICENSE</source>
+        <source file="LICENSE.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/LICENSE.md</source>
+        <source file="THIRD_PARTY_CREDITS.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/THIRD_PARTY_CREDITS.md</source>
+        <source file="Eon_JSFX/.tall/ChannelTool_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/.tall/ChannelTool_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/.tall/ChannelTool_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/.tall/ChannelTool_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/.tall/Filter_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/.tall/Filter_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/.tall/Filter_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/.tall/Filter_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/DeEsser_ReaKit.GPL-3.0.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/DeEsser_ReaKit.GPL-3.0.md</source>
+        <source file="ReaKit/rk_handoff.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_handoff.jsfx-inc</source>
+        <source file="ReaKit/rk_srf.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_srf.jsfx-inc</source>
+        <source file="Eon_JSFX/FX/Quezy_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Quezy_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/Quezy_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Quezy_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/.tall/Quezy_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/.tall/Quezy_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/.tall/Quezy_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/.tall/Quezy_ReaKit.jsfx.rpl</source>
+        <source file="ReaKit/qz_engine.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_engine.jsfx-inc</source>
+        <source file="ReaKit/qz_face.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_face.jsfx-inc</source>
+        <source file="ReaKit/knobs_kbsg_p2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/knobs_kbsg_p2.jsfx-inc</source>
+        <source file="ReaKit/knobs_kbsg_p3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/knobs_kbsg_p3.jsfx-inc</source>
+        <source file="ReaKit/knobs_kbsg_p4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/knobs_kbsg_p4.jsfx-inc</source>
+        <source file="ReaKit/rk_knob_ring.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_knob_ring.jsfx-inc</source>
+        <source file="ReaKit/rk_menu.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_menu.jsfx-inc</source>
+        <source file="ReaKit/rk_spectrum.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_spectrum.jsfx-inc</source>
+        <source file="ReaKit/rk_svf.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_svf.jsfx-inc</source>
+        <source file="ReaKit/rk_svf_match.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/rk_svf_match.jsfx-inc</source>
+        <source file="LICENSE-EON-FREE.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/LICENSE-EON-FREE.md</source>
+        <source file="ReaKit/qz_rec_aud.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_aud.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_aud_1.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_aud_1.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_aud_2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_aud_2.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_aud_3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_aud_3.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_aud_4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_aud_4.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_aud_5.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_aud_5.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_aud_6.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_aud_6.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_aud_7.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_aud_7.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_gfx.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_gfx.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_gfx_1.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_gfx_1.jsfx-inc</source>
+        <source file="ReaKit/qz_rec_gfx_2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/ReaKit/qz_rec_gfx_2.jsfx-inc</source>
+        <source file="Eon_JSFX/FX/1175_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/1175_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/1175_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/1175_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/Gate_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Gate_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/Gate_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Gate_ReaKit.jsfx.rpl</source>
+        <source file="Eon_JSFX/FX/Limiter_ReaKit.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Limiter_ReaKit.jsfx</source>
+        <source file="Eon_JSFX/FX/Limiter_ReaKit.jsfx.rpl">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Eon_JSFX/FX/Limiter_ReaKit.jsfx.rpl</source>
       </version>
     </reapack>
   </category>
@@ -2031,39 +2031,39 @@
       </version>
       <version name="1.0.34" author="Quaz (EON Studios)" time="2026-12-10T20:56:12Z">
         <changelog><![CDATA[The 1175 Compressor, Gate and Limiter (ReaKit FX 1.6.5) join the set. Each has its chip in the ReaKit FX dock and a dock tab of its own: three new actions, ReaKit FX - Dock 1175 Compressor, Dock Gate and Dock Limiter. New copies of the three open where the rest of the set does (the mixer strip or the track panel); a place you already chose for one of them stays.]]></changelog>
-        <source main="main" file="GainKit Plus - All MONO.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20All%20MONO.lua</source>
-        <source main="main" file="GainKit Plus - All STEREO.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20All%20STEREO.lua</source>
-        <source main="main" file="GainKit Plus - Bypass all.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20Bypass%20all.lua</source>
-        <source main="main" file="GainKit Plus - Copy look to all.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20Copy%20look%20to%20all.lua</source>
-        <source main="main" file="GainKit Plus - GainKit first in every chain.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20GainKit%20first%20in%20every%20chain.lua</source>
-        <source main="main" file="GainKit Plus - GainKit first on selected tracks.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20GainKit%20first%20on%20selected%20tracks.lua</source>
-        <source main="main" file="GainKit Plus - GainKit last on the master.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20GainKit%20last%20on%20the%20master.lua</source>
-        <source main="main" file="GainKit Plus - Insert on selected tracks.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20Insert%20on%20selected%20tracks.lua</source>
-        <source main="main" file="GainKit Plus - Remove all GainKits.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20Remove%20all%20GainKits.lua</source>
-        <source main="main" file="GainKit Plus - Reset all gains.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20Reset%20all%20gains.lua</source>
-        <source main="main" file="GainKit Plus - Start with REAPER.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus%20-%20Start%20with%20REAPER.lua</source>
-        <source main="main" file="GainKit Plus.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/GainKit%20Plus.lua</source>
-        <source main="main" file="ReaKit FX - Start with REAPER.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Start%20with%20REAPER.lua</source>
-        <source main="main" file="ReaKit FX - Add a track with all eight.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Add%20a%20track%20with%20all%20eight.lua</source>
-        <source main="main" file="ReaKit FX - Dock following the selected track.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20following%20the%20selected%20track.lua</source>
-        <source main="main" file="ReaKit FX - Docker tabs off-on.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Docker%20tabs%20off-on.lua</source>
-        <source file="ReaKit FX - Dock icon picker.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20icon%20picker.lua</source>
-        <source main="main" file="ReaKit FX - Dock 3-Band EQ.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%203-Band%20EQ.lua</source>
-        <source main="main" file="ReaKit FX - Dock DDC.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20DDC.lua</source>
-        <source main="main" file="ReaKit FX - Dock De-Esser.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20De-Esser.lua</source>
-        <source main="main" file="ReaKit FX - Dock Filter.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Filter.lua</source>
-        <source main="main" file="ReaKit FX - Dock GainKit.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20GainKit.lua</source>
-        <source main="main" file="ReaKit FX - Dock Quezy.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Quezy.lua</source>
-        <source main="main" file="ReaKit FX - Dock Saturation.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Saturation.lua</source>
-        <source main="main" file="ReaKit FX - Dock Stereo Width.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Stereo%20Width.lua</source>
-        <source main="main" file="Quezy helper.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/Quezy%20helper.lua</source>
-        <source main="main" file="ReaKit FX - Mixer slot next.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Mixer%20slot%20next.lua</source>
-        <source main="main" file="ReaKit FX - Mixer slot previous.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Mixer%20slot%20previous.lua</source>
-        <source main="main" file="ReaKit FX - Mixer slot top.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Mixer%20slot%20top.lua</source>
-        <source file="ReaKit FX - Mixer slot.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Mixer%20slot.lua</source>
-        <source main="main" file="ReaKit FX - Dock 1175 Compressor.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%201175%20Compressor.lua</source>
-        <source main="main" file="ReaKit FX - Dock Gate.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Gate.lua</source>
-        <source main="main" file="ReaKit FX - Dock Limiter.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Limiter.lua</source>
+        <source main="main" file="GainKit Plus - All MONO.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20All%20MONO.lua</source>
+        <source main="main" file="GainKit Plus - All STEREO.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20All%20STEREO.lua</source>
+        <source main="main" file="GainKit Plus - Bypass all.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20Bypass%20all.lua</source>
+        <source main="main" file="GainKit Plus - Copy look to all.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20Copy%20look%20to%20all.lua</source>
+        <source main="main" file="GainKit Plus - GainKit first in every chain.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20GainKit%20first%20in%20every%20chain.lua</source>
+        <source main="main" file="GainKit Plus - GainKit first on selected tracks.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20GainKit%20first%20on%20selected%20tracks.lua</source>
+        <source main="main" file="GainKit Plus - GainKit last on the master.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20GainKit%20last%20on%20the%20master.lua</source>
+        <source main="main" file="GainKit Plus - Insert on selected tracks.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20Insert%20on%20selected%20tracks.lua</source>
+        <source main="main" file="GainKit Plus - Remove all GainKits.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20Remove%20all%20GainKits.lua</source>
+        <source main="main" file="GainKit Plus - Reset all gains.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20Reset%20all%20gains.lua</source>
+        <source main="main" file="GainKit Plus - Start with REAPER.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus%20-%20Start%20with%20REAPER.lua</source>
+        <source main="main" file="GainKit Plus.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/GainKit%20Plus.lua</source>
+        <source main="main" file="ReaKit FX - Start with REAPER.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Start%20with%20REAPER.lua</source>
+        <source main="main" file="ReaKit FX - Add a track with all eight.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Add%20a%20track%20with%20all%20eight.lua</source>
+        <source main="main" file="ReaKit FX - Dock following the selected track.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20following%20the%20selected%20track.lua</source>
+        <source main="main" file="ReaKit FX - Docker tabs off-on.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Docker%20tabs%20off-on.lua</source>
+        <source file="ReaKit FX - Dock icon picker.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20icon%20picker.lua</source>
+        <source main="main" file="ReaKit FX - Dock 3-Band EQ.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%203-Band%20EQ.lua</source>
+        <source main="main" file="ReaKit FX - Dock DDC.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20DDC.lua</source>
+        <source main="main" file="ReaKit FX - Dock De-Esser.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20De-Esser.lua</source>
+        <source main="main" file="ReaKit FX - Dock Filter.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Filter.lua</source>
+        <source main="main" file="ReaKit FX - Dock GainKit.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20GainKit.lua</source>
+        <source main="main" file="ReaKit FX - Dock Quezy.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Quezy.lua</source>
+        <source main="main" file="ReaKit FX - Dock Saturation.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Saturation.lua</source>
+        <source main="main" file="ReaKit FX - Dock Stereo Width.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Stereo%20Width.lua</source>
+        <source main="main" file="Quezy helper.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/Quezy%20helper.lua</source>
+        <source main="main" file="ReaKit FX - Mixer slot next.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Mixer%20slot%20next.lua</source>
+        <source main="main" file="ReaKit FX - Mixer slot previous.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Mixer%20slot%20previous.lua</source>
+        <source main="main" file="ReaKit FX - Mixer slot top.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Mixer%20slot%20top.lua</source>
+        <source file="ReaKit FX - Mixer slot.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Mixer%20slot.lua</source>
+        <source main="main" file="ReaKit FX - Dock 1175 Compressor.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%201175%20Compressor.lua</source>
+        <source main="main" file="ReaKit FX - Dock Gate.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Gate.lua</source>
+        <source main="main" file="ReaKit FX - Dock Limiter.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/GainKit%20Plus/ReaKit%20FX%20-%20Dock%20Limiter.lua</source>
       </version>
     </reapack>
   </category>
@@ -2124,7 +2124,7 @@ Needs js_ReaScriptAPI (ReaTeam Extensions). The panel needs ReaImGui; without it
       </version>
       <version name="1.0.12" author="Quaz (EON Studios)" time="2026-12-10T20:56:12Z">
         <changelog><![CDATA[The Limiter's designed window size.]]></changelog>
-        <source main="main" file="EON_Floatter.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/cc3f62cc26193d4611c7d86e8d01cfdc8071a1ad/Floatter/EON_Floatter.lua</source>
+        <source main="main" file="EON_Floatter.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/78aa2f91d70cf161344d3c6ea223456198e15fdd/Floatter/EON_Floatter.lua</source>
       </version>
     </reapack>
   </category>
