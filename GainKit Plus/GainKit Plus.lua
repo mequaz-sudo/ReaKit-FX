@@ -239,8 +239,13 @@ local SEVEN = { "ChannelTool_ReaKit.jsfx", "Saturation_ReaKit.jsfx", "3BandEQ_Re
                 "DDC_ReaKit.jsfx", "DeEsser_ReaKit.jsfx", "StereoWidth_ReaKit.jsfx",
                 "Filter_ReaKit.jsfx",                  -- the seventh (ReaKit FX 1.5.0, 2026-10-07)
                 "Quezy_ReaKit.jsfx",                   -- the eighth, the free EQ (joining the set: Quezy step 8, 2026-10-30)
-                "GrandTour_ReaKit.jsfx" }              -- EON Grand Tour (the owner, 2026-11-06: its theme EMBED row must work, and it
+                "GrandTour_ReaKit.jsfx",               -- EON Grand Tour (the owner, 2026-11-06: its theme EMBED row must work, and it
                                                        -- opens embedded in the mixer by default; before, Plus ignored its row)
+                -- the Gate, the 1175 and the Limiter (free since 2026-12-10; the owner, asked whether they open in the
+                -- mixer strip by default like the others: "yes they should"). They have no EMBED row of their own, so
+                -- they never ask; new copies open where the set opens (fill_new_paths, and write_default when another
+                -- plugin's row moves the set). A path that already has a line of the user's keeps it at start.
+                "Gate_ReaKit.jsfx", "1175_ReaKit.jsfx", "Limiter_ReaKit.jsfx" }
 local RES = r.GetResourcePath()
 local OPT = RES .. "/reaper-fxoptions.ini"
 local function slurp(p) local fh = io.open(p, "rb"); if not fh then return nil end; local s = fh:read("*a"); fh:close(); return s end
