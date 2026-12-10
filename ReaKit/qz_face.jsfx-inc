@@ -4,12 +4,13 @@
 //
 // Everything here runs in @gfx only. Every name it owns starts qzg_ (state), qzv_ (view state the host saves in
 // @serialize) or is a local; it never writes an audio-side name. The host:
-//   imports rk_svf, rk_svf_match, qz_engine, rk_srf, rk_menu and this file, in that order (and freemem = rkm_setup(freemem))
-//   @init:   freemem = qzg_setup(freemem); then qzg_b1..qzg_b16 .qz_band_init() -- the DISPLAY filter bank, @init
-//            only (qz_band_init writes rk_svf's plugin-wide SAMPLE_RATE)
+//   imports ReEQ2's six engine files, rk_svf, rk_svf_match, qz_engine, qz_reng, rk_srf, rk_menu and this file, in that
+//   order (and freemem = rkm_setup(freemem))
+//   @init:   freemem = qzg_setup(freemem); freemem = qzr_setup(freemem); then qzg_b1..qzg_b16 .qzr_vis_bind(0..15)
+//            and qzg_bx.qzr_vis_bind(16) -- the DISPLAY bank (qz_reng's last section)
 //   @gfx:    the house frame head (rk_srf), then qzg_window() or qzg_embed(), then rk_srf_store()
-// The display bank is retargeted here from the sliders and snapped (qzg_snap), so the curve never reads the audio bank
-// (instance members are plugin-wide, wiki 1.14). Every control writes sliders through qzg_set (slider(i) = v;
+// The display bank is set here from the sliders (qzg_retarget), so the curve never reads the audio bank (instance
+// members are plugin-wide, wiki 1.14). Every control writes sliders through qzg_set (slider(i) = v;
 // slider_automate(slider(i))); @block derives the sound from the sliders itself, so a face change reaches the sound
 // without @slider (wiki 00-rules, the Filter 1.1.2 lesson).
 //
@@ -20,7 +21,8 @@
 // slope, double-click adds / toggles, alt+double-click deletes, the node menu with Split and Duplicate, drawn by
 // rk_menu.jsfx-inc, which the host imports before this file), a plain strip view. Since: the listen (4b), the strip's
 // dots (4c), the looks (rk_curve's Badge, 10-26), the analyser (5: rk_spectrum under the grid, its options in the
-// graph menu, the piano keys, the phase curve, the listen trace; the strips show it, switchable).
+// graph menu, the piano keys, the listen trace; the strips show it, switchable). The phase curve of 0.9.0 .. 1.0.4
+// is gone (2026-12-10, the owner: "Drop the phase line and match ReEQ2": ReEQ2's engine has no phase to draw).
 // Not yet (spec §10): typed values, undo / redo, A/B, presets, hover help, bypass (7);
 // dynamics (release 2).
 
@@ -245,8 +247,7 @@ function qzg_setup(base) local(j)
   loop(16, qzg_dty[j] = 1; qzg_sel[j] = 0; qzg_hv[j] = 0; qzg_dn[j] = j; qzg_ds[j] = j; j += 1; );
   j = 0; loop(25, qzg_srfm[j] = 0; j += 1; );
   j = 0; loop(3, qzg_ebt[j] = 0; qzg_ebd[j] = 0; j += 1; );
-  qzg_phs = qzg_dpat + 40;          // the phase curve: the summed phase at the QZG_NB base points, radians (qzg_phase_curve)
-  qzg_phs + QZG_NB;
+  qzg_dpat + 40;
 );
 // the window's own seeds, set on its first frame (never from @init: a name both sides write is a race candidate)
 function qzg_once() (
@@ -518,111 +519,42 @@ function qzg_axis(s, f) ( f >= 1000 ? sprintf(s, "%dk", f / 1000) : sprintf(s, "
 function qzg_qtxt(s, q) ( q < 10 ? sprintf(s, "%.2f", q) : sprintf(s, "%.1f", q); );
 function qzg_dbtxt(s, d) ( d <= -135.99 ? strcpy(s, "-inf") : sprintf(s, "%+.1f dB", d); );
 
-// ---- the display bank: retarget from the sliders, snap, mark rows dirty ----
-// a row is dirty when its band retargeted (rgen moved: a matched 6 dB cut sets only its one-pole, so the main stage's
-// iter_t alone missed it, step 1b's review) or a glide is still open
-function qzg_snap(k) instance(filter, rgen, dgen) (
-  filter.iter_t < 1 || rgen !== dgen ? ( filter.rk_svf_set_to_target(); dgen = rgen; qzg_dty[k] = 1; );
-);
+// ---- the display bank: sixteen display objects on ReEQ2's engine (qz_reng's last section; 2026-12-10, the owner:
+//      "Make the window draw the curve from his engine"). Each band's recipe is written again from the sliders into a
+//      plan of the window's own and drawn with the engine's analogue evaluator, as ReEQ2's own window draws: the curve
+//      the engine's filters are fitted to. What plays follows it, apart from the last octave below half the rate.
 // row k's dB at slots s0 .. s0 + n - 1 (-180 at a zero)
-function qzg_row(k, s0, n) instance(filter, run_sr) local(s, row, m) (
+function qzg_row(k, s0, n) local(s, row) (
   row = qzg_ev + k * QZG_NS; s = s0;
   loop(n,
-    m = filter.rk_svfm_magnitude(qzg_fs[s], run_sr);   // exact for any coefficients, the one-pole included
-    row[s] = m > 0.000000001 ? 20 * log10(m) : -180;
+    row[s] = this.qzr_vis_db(qzg_fs[s]);
     s += 1;
   );
 );
-// The phase (spec §8, the user: "Yes and add phase curve"): one stage's, from the same complex response
-// rk_svfm_mag1 takes the magnitude of (rk_svf_phase is one stage at the plugin-wide rate); the whole cascade's at freq
-// as rk_svfm_magnitude runs it, the one-pole's DF1 response (B0 + B1 z^-1) / (1 + A1 z^-1) included; radians
-function qzg_ph1(c1, s1, c2, s2)
-  instance(g, k, m0, m1, m2)
-  local(gsq, gm1, gk, p, nr, ni, dr, di, n2, x, y)
-(
-  gsq = g * g; gm1 = g * m1; gk = g * k; p = gsq - gk + 1;
-  nr = gsq * m2 * (c2 + 2 * c1 + 1) - gm1 * (c2 - 1);
-  ni = gsq * m2 * (s2 + 2 * s1) - gm1 * s2;
-  dr = gsq + gk + c2 * p + c1 * (2 * gsq - 2) + 1;
-  di = s2 * p + s1 * (2 * gsq - 2);
-  n2 = dr * dr + di * di;
-  x = m0 + (nr * dr + ni * di) / n2;
-  y = (ni * dr - nr * di) / n2;
-  atan2(y, x);
-);
-function qzg_phase_f(freq, fs)
-  instance(nlp, onepole, op0, cas1, cas2, cas3, cas4, cas5, cas6, cas7, cas8, cas9)
-  local(w, c1, s1, c2, s2, ph)
-(
-  w = 2 * $pi * freq / fs; c1 = cos(w); s1 = sin(w); c2 = cos(2 * w); s2 = sin(2 * w);
-  ph = 0;
-  nlp > 0 ? ph += this.qzg_ph1(c1, s1, c2, s2);
-  nlp > 2 ? ph += cas1.qzg_ph1(c1, s1, c2, s2);
-  nlp > 4 ? ph += cas2.qzg_ph1(c1, s1, c2, s2);
-  nlp > 6 ? ph += cas3.qzg_ph1(c1, s1, c2, s2);
-  nlp > 8 ? ph += cas4.qzg_ph1(c1, s1, c2, s2);
-  nlp > 10 ? ph += cas5.qzg_ph1(c1, s1, c2, s2);
-  nlp > 12 ? ph += cas6.qzg_ph1(c1, s1, c2, s2);
-  nlp > 14 ? ph += cas7.qzg_ph1(c1, s1, c2, s2);
-  nlp > 16 ? ph += cas8.qzg_ph1(c1, s1, c2, s2);
-  nlp > 18 ? ph += cas9.qzg_ph1(c1, s1, c2, s2);
-  onepole ? ph += atan2(-op0.B1 * s1, op0.B0 + op0.B1 * c1) - atan2(-op0.A1 * s1, 1 + op0.A1 * c1);
-  ph;
-);
-function qzg_bphase(f) instance(filter, run_sr) ( filter.qzg_phase_f(f, run_sr); );
-function qzg_phase_k(k, f) (
-  k == 0 ? qzg_b1.qzg_bphase(f) : k == 1 ? qzg_b2.qzg_bphase(f) : k == 2 ? qzg_b3.qzg_bphase(f) : k == 3 ? qzg_b4.qzg_bphase(f) :
-  k == 4 ? qzg_b5.qzg_bphase(f) : k == 5 ? qzg_b6.qzg_bphase(f) : k == 6 ? qzg_b7.qzg_bphase(f) : k == 7 ? qzg_b8.qzg_bphase(f) :
-  k == 8 ? qzg_b9.qzg_bphase(f) : k == 9 ? qzg_b10.qzg_bphase(f) : k == 10 ? qzg_b11.qzg_bphase(f) : k == 11 ? qzg_b12.qzg_bphase(f) :
-  k == 12 ? qzg_b13.qzg_bphase(f) : k == 13 ? qzg_b14.qzg_bphase(f) : k == 14 ? qzg_b15.qzg_bphase(f) : qzg_b16.qzg_bphase(f);
-);
 // the band's own dB at one frequency (the block search, qzg_seek)
-function qzg_mag1(f) instance(filter, run_sr) local(m) (
-  m = filter.rk_svfm_magnitude(f, run_sr); m > 0.000000001 ? 20 * log10(m) : -180;
-);
+function qzg_mag1(f) ( this.qzr_vis_db(f); );
 function qzg_retarget() local(gs) (
   gs = qz_scale / 100;               // its own copy, never @block's qz_gscale
-  // the rate the curve is designed and drawn at: @init (the bank's qz_band_init) does not re-run on a sample-rate
-  // change (ext_noinit), and the matched maps read run_sr, so it follows srate here; fmax moves with it, so every
-  // band then retargets at the new rate
-  qzg_b1.run_sr = qzg_b2.run_sr = qzg_b3.run_sr = qzg_b4.run_sr = qzg_b5.run_sr = qzg_b6.run_sr = qzg_b7.run_sr =
-  qzg_b8.run_sr = qzg_b9.run_sr = qzg_b10.run_sr = qzg_b11.run_sr = qzg_b12.run_sr = qzg_b13.run_sr = qzg_b14.run_sr =
-  qzg_b15.run_sr = qzg_b16.run_sr = srate;
-  // the display bank keeps a Bypassed band's shape (qz_band_apply's byp_shape; the audio bank never sets it), so the
-  // window can draw it as an outline (ReEQ 558-577, 1958-2032)
-  qzg_b1.byp_shape = qzg_b2.byp_shape = qzg_b3.byp_shape = qzg_b4.byp_shape = qzg_b5.byp_shape = qzg_b6.byp_shape =
-  qzg_b7.byp_shape = qzg_b8.byp_shape = qzg_b9.byp_shape = qzg_b10.byp_shape = qzg_b11.byp_shape = qzg_b12.byp_shape =
-  qzg_b13.byp_shape = qzg_b14.byp_shape = qzg_b15.byp_shape = qzg_b16.byp_shape = 1;
-  // a reacting band is drawn where it is now (ReEQ 2: the curve moves, the resting setting a dotted outline)
-  qzg_b1.gofs = qz_dyng[0]; qzg_b2.gofs = qz_dyng[1]; qzg_b3.gofs = qz_dyng[2]; qzg_b4.gofs = qz_dyng[3];
-  qzg_b5.gofs = qz_dyng[4]; qzg_b6.gofs = qz_dyng[5]; qzg_b7.gofs = qz_dyng[6]; qzg_b8.gofs = qz_dyng[7];
-  qzg_b9.gofs = qz_dyng[8]; qzg_b10.gofs = qz_dyng[9]; qzg_b11.gofs = qz_dyng[10]; qzg_b12.gofs = qz_dyng[11];
-  qzg_b13.gofs = qz_dyng[12]; qzg_b14.gofs = qz_dyng[13]; qzg_b15.gofs = qz_dyng[14]; qzg_b16.gofs = qz_dyng[15];
-  // the resonant cuts' law changed (an older save, @block's qz_law_chk): every band is drawn afresh under it
-  qzg_law_seen !== qz_cut_law ? (
-    qzg_law_seen = qz_cut_law;
-    qzg_b1.c_q = qzg_b2.c_q = qzg_b3.c_q = qzg_b4.c_q = qzg_b5.c_q = qzg_b6.c_q = qzg_b7.c_q = qzg_b8.c_q = -1;
-    qzg_b9.c_q = qzg_b10.c_q = qzg_b11.c_q = qzg_b12.c_q = qzg_b13.c_q = qzg_b14.c_q = qzg_b15.c_q = qzg_b16.c_q = -1;
-  );
-  // each band's retarget on the face's ONE workspace qzg_w, its record copied in and back (qzg_rec_in / qzg_rec_out,
-  // GENERATED by qz_rec_gen.py; plan step 3, 2026-11-07): qz_band_apply's tree compiles once, not seventeen times.
-  // The snap and the drawing (qzg_snap, qzg_row, qzg_bphase, qzg_mag1: small) stay on the band. qzg_w is @gfx's alone.
-  qzg_b1.qzg_rec_in();  qzg_w.qz_band_apply(1, gs);   qzg_b1.qzg_rec_out();  qzg_b1.qzg_snap(0);
-  qzg_b2.qzg_rec_in();  qzg_w.qz_band_apply(14, gs);  qzg_b2.qzg_rec_out();  qzg_b2.qzg_snap(1);
-  qzg_b3.qzg_rec_in();  qzg_w.qz_band_apply(27, gs);  qzg_b3.qzg_rec_out();  qzg_b3.qzg_snap(2);
-  qzg_b4.qzg_rec_in();  qzg_w.qz_band_apply(40, gs);  qzg_b4.qzg_rec_out();  qzg_b4.qzg_snap(3);
-  qzg_b5.qzg_rec_in();  qzg_w.qz_band_apply(53, gs);  qzg_b5.qzg_rec_out();  qzg_b5.qzg_snap(4);
-  qzg_b6.qzg_rec_in();  qzg_w.qz_band_apply(66, gs);  qzg_b6.qzg_rec_out();  qzg_b6.qzg_snap(5);
-  qzg_b7.qzg_rec_in();  qzg_w.qz_band_apply(79, gs);  qzg_b7.qzg_rec_out();  qzg_b7.qzg_snap(6);
-  qzg_b8.qzg_rec_in();  qzg_w.qz_band_apply(92, gs);  qzg_b8.qzg_rec_out();  qzg_b8.qzg_snap(7);
-  qzg_b9.qzg_rec_in();  qzg_w.qz_band_apply(105, gs); qzg_b9.qzg_rec_out();  qzg_b9.qzg_snap(8);
-  qzg_b10.qzg_rec_in(); qzg_w.qz_band_apply(118, gs); qzg_b10.qzg_rec_out(); qzg_b10.qzg_snap(9);
-  qzg_b11.qzg_rec_in(); qzg_w.qz_band_apply(131, gs); qzg_b11.qzg_rec_out(); qzg_b11.qzg_snap(10);
-  qzg_b12.qzg_rec_in(); qzg_w.qz_band_apply(144, gs); qzg_b12.qzg_rec_out(); qzg_b12.qzg_snap(11);
-  qzg_b13.qzg_rec_in(); qzg_w.qz_band_apply(157, gs); qzg_b13.qzg_rec_out(); qzg_b13.qzg_snap(12);
-  qzg_b14.qzg_rec_in(); qzg_w.qz_band_apply(170, gs); qzg_b14.qzg_rec_out(); qzg_b14.qzg_snap(13);
-  qzg_b15.qzg_rec_in(); qzg_w.qz_band_apply(183, gs); qzg_b15.qzg_rec_out(); qzg_b15.qzg_snap(14);
-  qzg_b16.qzg_rec_in(); qzg_w.qz_band_apply(196, gs); qzg_b16.qzg_rec_out(); qzg_b16.qzg_snap(15);
+  // each band's plan is rewritten when a slider it is drawn from, Scale, the cut law or the rate changed (qz_reng
+  // qzr_vis_band: plain, it compiles once), its display object then loads it and its row is drawn afresh. A Bypassed
+  // band keeps its shape (the window draws it as an outline, ReEQ 558-577, 1958-2032); a reacting band is drawn where
+  // it is now (qz_dyng, @block's: ReEQ 2, the curve moves, the resting setting a dotted outline).
+  qzr_vis_band(0, gs, qz_dyng[0]) ? ( qzg_b1.qzr_vis_load(0); qzg_dty[0] = 1; );
+  qzr_vis_band(1, gs, qz_dyng[1]) ? ( qzg_b2.qzr_vis_load(1); qzg_dty[1] = 1; );
+  qzr_vis_band(2, gs, qz_dyng[2]) ? ( qzg_b3.qzr_vis_load(2); qzg_dty[2] = 1; );
+  qzr_vis_band(3, gs, qz_dyng[3]) ? ( qzg_b4.qzr_vis_load(3); qzg_dty[3] = 1; );
+  qzr_vis_band(4, gs, qz_dyng[4]) ? ( qzg_b5.qzr_vis_load(4); qzg_dty[4] = 1; );
+  qzr_vis_band(5, gs, qz_dyng[5]) ? ( qzg_b6.qzr_vis_load(5); qzg_dty[5] = 1; );
+  qzr_vis_band(6, gs, qz_dyng[6]) ? ( qzg_b7.qzr_vis_load(6); qzg_dty[6] = 1; );
+  qzr_vis_band(7, gs, qz_dyng[7]) ? ( qzg_b8.qzr_vis_load(7); qzg_dty[7] = 1; );
+  qzr_vis_band(8, gs, qz_dyng[8]) ? ( qzg_b9.qzr_vis_load(8); qzg_dty[8] = 1; );
+  qzr_vis_band(9, gs, qz_dyng[9]) ? ( qzg_b10.qzr_vis_load(9); qzg_dty[9] = 1; );
+  qzr_vis_band(10, gs, qz_dyng[10]) ? ( qzg_b11.qzr_vis_load(10); qzg_dty[10] = 1; );
+  qzr_vis_band(11, gs, qz_dyng[11]) ? ( qzg_b12.qzr_vis_load(11); qzg_dty[11] = 1; );
+  qzr_vis_band(12, gs, qz_dyng[12]) ? ( qzg_b13.qzr_vis_load(12); qzg_dty[12] = 1; );
+  qzr_vis_band(13, gs, qz_dyng[13]) ? ( qzg_b14.qzr_vis_load(13); qzg_dty[13] = 1; );
+  qzr_vis_band(14, gs, qz_dyng[14]) ? ( qzg_b15.qzr_vis_load(14); qzg_dty[14] = 1; );
+  qzr_vis_band(15, gs, qz_dyng[15]) ? ( qzg_b16.qzr_vis_load(15); qzg_dty[15] = 1; );
 );
 function qzg_fill(k, s0, n) (
   k == 0 ? qzg_b1.qzg_row(0, s0, n) : k == 1 ? qzg_b2.qzg_row(1, s0, n) : k == 2 ? qzg_b3.qzg_row(2, s0, n) :
@@ -674,7 +606,7 @@ function qzg_seek(b, f, w, ua, ub) local(i, u, d, da, dz, best, bu, sg, lo, hi, 
 // too shallow. Each drawn band (On) whose Q shapes its curve (bells, Bell Prop Q, shelves, Tilt, notch, band pass, the
 // resonant cuts; not the Pultec, whose "Q" is its dip depth over fixed 0.7 curves, nor All Pass, flat in magnitude) now
 // lights a block of 19 points where its curve turns fastest, in half-bandwidths w (1 / 2Q in log frequency, at most
-// 0.25; Bell Prop Q's own narrowing counted), at the frequency the engine designs it at (qz_band_apply: 0.49 x srate at
+// 0.25; Bell Prop Q's own narrowing counted), at the frequency the engine designs it at (qzr_step: 22050 Hz at
 // most):
 //   - a bell, notch, band pass or resonant cut: its own frequency f, where a bell's or notch's extreme sits exactly,
 //     then 1/32 .. 8 w either side, doubling (a cut's peak sits within a half-bandwidth or so of f: drawn within 0.1 dB
@@ -691,8 +623,8 @@ function qzg_seek(b, f, w, ua, ub) local(i, u, d, da, dz, best, bu, sg, lo, hi, 
 function qzg_owner(b) local(sh, f, q, w, r, key, c0, c1, i, m, u, s, t, k) (
   sh = qzg_shape(b);
   qzg_live(b) && qzg_has_q(sh) && sh != 10 && sh != 11 ? (
-    f = min(max(QZG_FMIN, min(qzg_v(b, 3), 0.49 * srate)), QZG_FMAX);
-    q = max(0.1, qzg_v(b, 5)); sh == 14 ? q *= 10 ^ (abs(qzg_v(b, 4) * qz_scale / 100) / 40);
+    f = min(max(QZG_FMIN, qzg_v(b, 3)), QZG_FMAX);
+    q = max(0.1, qzg_v(b, 5)); sh == 14 ? q = min(40, q * 10 ^ (abs(qzg_v(b, 4) * qz_scale / 100) / 40));
     w = min(0.25, 0.5 / q);
     r = sh == 3 || sh == 4 || sh == 9 ? abs(qzg_v(b, 4) * qz_scale / 100) * log(10) / 80 : -1;   // -1: one cluster
     key = srate;
@@ -775,7 +707,7 @@ function qzg_curves() local(k, b, j, re, any, sig, row, dst, p) (
   // (base 8: 8^15 * 6 and the rest stay exact in a double)
   loop(16, sig += 8 ^ k * (qzg_on(k) ? 2 + qzg_place(k) : qzg_live(k) ? 1 : 0); k += 1; );
   any || sig !== qzg_sum_sig ? (
-    qzg_sum_sig = sig; qzg_cgen += 1;  // the curves' generation (the phase curve follows it)
+    qzg_sum_sig = sig; qzg_cgen += 1;  // the curves' generation
     j = 0; loop(QZG_NS, qzg_ssum[j] = 0; j += 1; );
     j = 0; loop(4 * QZG_NS, qzg_pss[j] = 0; j += 1; );
     p = 0; loop(4, qzg_pon[p] = 0; p += 1; );
@@ -1150,8 +1082,8 @@ function qzg_order() local(k, j, r, f, n) (
 // The graph's own menu, a right-click on empty graph (spec §8, "the window menu"; the analyser options join it in
 // step 5): 1 the version, greyed (ReEQ's Settings menu, 4080-4082; rk_menu never returns it), 2 the numbering, 3..7
 // the dB range (+-6 .. +-30), 8..44 the Analyser submenu (qzg_an_menu: source 8..14, display 15..17, ceiling 18..20,
-// floor 21..23, tilt 24..28, window 29..32, FFT size 33..36, decay 37..39, 40 pre-EQ, 41 peaks, 42 piano, 43 phase
-// curve, 44 freeze), 45..50 the native look (Midnight, Carbon, Aurora, Ember, Paper, White; step 6), 51..67 the link
+// floor 21..23, tilt 24..28, window 29..32, FFT size 33..36, decay 37..39, 40 pre-EQ, 41 peaks, 42 piano, 43 freeze;
+// until 2026-12-10 43 was the phase curve), then the native look (Midnight, Carbon, Aurora, Ember, Paper, White; step 6), 51..67 the link
 // group (Off, 1..16; step 6). The window's and
 // the strips' looks and the strips' analyser were items 8..20 until 2026-10-30; they live in the theme panel now
 // (qzg_topbar), and the decode shifts past their old numbers.
@@ -1164,6 +1096,7 @@ function qzg_graph_pick(r) (
   r >= 53 && r <= 57 ? ( qzv_an_smooth = r - 53; r = -100; ) :
   r >= 58 ? r -= 6 :
   r >= 31 ? r -= 1;
+  r >= 55 ? r += 1;                    // (2026-12-10) the Phase curve row (55) is gone: the rows after it keep their numbers
   r == 1 ? qzv_renum = !qzv_renum :
   r >= 2 && r <= 6 ? qzv_range = (r - 1) * 6 :
   // the analyser (step 5; ReEQ's menu 4085-4131, its decode 4140-4171): a new source, size or window clears the peaks
@@ -1179,7 +1112,6 @@ function qzg_graph_pick(r) (
   r == 52 ? qzv_an_pre = !qzv_an_pre :
   r == 53 ? ( qzv_an_peaks = !qzv_an_peaks; rk_spectrum.set_show_peaks(qzv_an_peaks); ) :
   r == 54 ? qzv_an_piano = !qzv_an_piano :
-  r == 55 ? qzv_an_phase = !qzv_an_phase :
   r == 56 ? qzg_an_frz = !qzg_an_frz :
   // the native looks (step 6): picking one while a suite theme shows picks NATIVE too, as the theme panel's NATIVE row
   // does (for every instance, the house rule) and ends this instance's lock
@@ -1196,7 +1128,7 @@ function qzg_m_row(lbl, cur, v, last) (
   strcat(#qzg_m, cur == v ? (last ? "|<!" : "|!") : (last ? "|<" : "|"));
   strcat(#qzg_m, lbl);
 );
-// the Analyser submenu (ReEQ's, 4085-4131, plus Quezy's decay, piano, peaks, phase and freeze rows; items 8..44)
+// the Analyser submenu (ReEQ's, 4085-4131, plus Quezy's decay, piano, peaks and freeze rows)
 function qzg_an_menu() (
   strcat(#qzg_m, "|>Analyser|>Source");
   qzg_m_row("Full", qzv_an_mode, 0, 0); qzg_m_row("Mid", qzv_an_mode, 1, 0); qzg_m_row("Side", qzv_an_mode, 2, 0);
@@ -1224,7 +1156,7 @@ function qzg_an_menu() (
   qzg_m_row("1/12 octave", qzv_an_smooth, 3, 0); qzg_m_row("1/6 octave", qzv_an_smooth, 4, 1);
   strcat(#qzg_m, "|");
   qzg_m_row("Pre-EQ trace", qzv_an_pre ? 1 : 0, 1, 0); qzg_m_row("Peaks", qzv_an_peaks ? 1 : 0, 1, 0);
-  qzg_m_row("Piano keys", qzv_an_piano ? 1 : 0, 1, 0); qzg_m_row("Phase curve", qzv_an_phase ? 1 : 0, 1, 0);
+  qzg_m_row("Piano keys", qzv_an_piano ? 1 : 0, 1, 0);
   qzg_m_row("Freeze", qzg_an_frz ? 1 : 0, 1, 1);
 );
 function qzg_graph_menu() local(r, j) (
@@ -1639,37 +1571,6 @@ function qzg_draw_tag(k) local(s, x, y, w, h, tx, ty, sh) (    // the value tag 
   tx = max(4 * s, min(gfx_w - 16 * s - w, x - w / 2));
   qzg_obox(tx, ty, w, h, h / 2, qzg_p_tag, qzg_bcol(k), 1);
   qzg_col(qzg_p_tx, 1); qzg_text_c(#qzg_t, tx, ty, w, h);
-);
-// The phase curve (spec §8): the summed phase of the On Stereo bands (the bands on the summed curve) at the base
-// points, wrapped to +-180, rebuilt when the curves change (qzg_cgen) and the curve shows; the display bank is
-// snapped on its targets (qzg_retarget), so this is the phase of what plays
-function qzg_phase_curve() local(j, k, ph, f) (
-  qzg_ph_gen !== qzg_cgen ? (
-    qzg_ph_gen = qzg_cgen;
-    j = 0;
-    loop(QZG_NB,
-      f = qzg_fs[j]; ph = 0; k = 0;
-      loop(16, qzg_on(k) && qzg_place(k) == 0 && qzg_cvon[k] ? ph += qzg_phase_k(k, f); k += 1; );
-      ph -= 2 * $pi * floor(ph / (2 * $pi) + 0.5);
-      qzg_phs[j] = ph;
-      j += 1;
-    );
-  );
-);
-// drawn under the dots: +-180 degrees over the graph's own +-range height (0 degrees on the 0 dB line), a thin line
-// in the second text colour, broken where the phase wraps
-function qzg_draw_phase() local(s, j, x0, y0, x1, y1, p0, p1) (
-  s = qzg_s;
-  qzg_phase_curve();
-  qzg_col(qzg_p_tx2, 0.7);
-  x0 = qzg_f2x(qzg_fs[0]); p0 = qzg_phs[0]; y0 = qzg_gy + qzg_gh / 2 - p0 / $pi * qzg_ghalf;
-  j = 1;
-  loop(QZG_NB - 1,
-    x1 = qzg_f2x(qzg_fs[j]); p1 = qzg_phs[j]; y1 = qzg_gy + qzg_gh / 2 - p1 / $pi * qzg_ghalf;
-    abs(p1 - p0) < $pi ? qzg_aline(x0, y0, x1, y1, 1.2 * s);
-    x0 = x1; y0 = y1; p0 = p1;
-    j += 1;
-  );
 );
 // ---- the analyser (build step 5): rk_spectrum, ReEQ's spectrum library, drawn under the grid; the audio side feeds
 //      its rings (Quezy_ReaKit.jsfx, qz_an_feed) while a surface asks (qzm_an) ----
@@ -3106,7 +3007,7 @@ function qzg_sig() local(h, k) (
        qzv_wb * 137.3 + qzv_wn * 149.9 + qzv_sb * 151.7 + qzv_sn * 157.3 +   // the looks (gate 4)
        qzv_an_mode * 163.1 + qzv_an_disp * 167.3 + qzv_an_ceil * 173.9 + qzv_an_floor * 179.1 + qzv_an_tilt * 181.7 +
        qzv_an_win * 191.3 + qzv_an_fft * 193.9 + qzv_an_pre * 197.1 + qzv_an_peaks * 199.7 + qzv_an_piano * 211.3 +
-       qzv_an_decay * 223.1 + qzv_an_smooth * 229.9 + qzv_an_strip * 227.7 + qzg_an_frz * 229.3 + qzv_an_phase * 233.7 +   // the analyser (gate 5)
+       qzv_an_decay * 223.1 + qzv_an_smooth * 229.9 + qzv_an_strip * 227.7 + qzg_an_frz * 229.3 +   // the analyser (gate 5)
        qzv_nlook * 239.1 + qzv_dots * 241.3 + qzv_txt * 251.9 +               // the native look (gate 6); gate 13
        qzg_hcur * 241.3 + qzg_htop * 251.1 + qzg_hdirty * 257.9 + qzv_ab * 263.3 +   // undo / redo, A / B
        qzm_byp * 269.9 + (qzm_byp > 0 ? floor(qz_byp_db * 10 + 0.5) * 271.3 : 0) +   // the bypass and its gain
@@ -3117,23 +3018,19 @@ function qzg_sig() local(h, k) (
   !(gfx_ext_flags & 1) && qz_agc >= 0.5 ? h += floor(qz_ag_db * 10 + 0.5) * 139.7;
   h;
 );
-// a reacting band's resting curve, dotted (the spare display object, snapped on the static setting, read at 96 points)
+// a reacting band's resting curve, dotted (the spare display object, index 16, on the static setting, read at 96 points)
 function qzg_dyn_rest() local(k, i, x, f, y, ly, on) (
   k = 0;
   loop(16,
     qzg_on(k) && abs(qz_dyng[k]) > 0.1 && qz_dyn_able(qzg_shape(k)) ? (
-      qzg_bx.run_sr = srate;
-      qzg_bx.qzg_rec_in();           // the spare's retarget on the face's workspace too (qzg_retarget's note)
-      qzg_w.qz_band_shape(qzg_shape(k), min(max(qzg_v(k, 3), 10), 0.49 * srate), qzg_geff(k), max(0.1, qzg_v(k, 5)),
-                          qzg_slope(k), 0.49 * srate);
-      qzg_w.filter.rk_svf_set_to_target();
-      qzg_bx.qzg_rec_out();
+      qzr_vis_due(16, 1, qzg_shape(k), min(max(qzg_v(k, 3), 10), 22050), qzg_geff(k), max(0.1, qzg_v(k, 5)),
+                  qzg_slope(k)) ? qzg_bx.qzr_vis_load(16);
       qzg_bandcol(k, 0.55);
       i = 0; ly = 0; on = 1;
       loop(97,
         x = qzg_gx + qzg_gw * i / 96;
         f = QZG_FMIN * exp(QZG_LF * i / 96);
-        y = qzg_d2y(20 * log10(max(10 ^ -9, qzg_bx.filter.rk_svfm_magnitude(min(f, 0.49 * srate), srate))));
+        y = qzg_d2y(qzg_bx.qzr_vis_db(f));
         i > 0 && on ? gfx_line(x - qzg_gw / 96, ly, x, y);
         on = !on; ly = y; i += 1;
       );
@@ -3295,7 +3192,6 @@ function qzg_window_full() local(s, k, hov, ret, r, t) (
     k = 0; loop(16, qzg_on(k) && qzg_place(k) && qzg_cvon[k] ? qzg_draw_band_curve(k, 0); k += 1; );
     qzg_draw_sum();
     qzg_draw_edges(0);
-    qzv_an_phase ? qzg_draw_phase();
     qzg_live_count() == 0 && qzg_gh >= 176 * s ? (
       qzg_font(11 * s, 1); qzg_col(qzg_p_dim, 1);
       qzg_text_c("Empty and flat \xc2\xb7 double-click the graph to add a band", 0, qzg_gh / 2 - 32 * s, gfx_w, 16 * s);

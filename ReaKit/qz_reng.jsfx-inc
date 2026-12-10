@@ -1,0 +1,495 @@
+// qz_reng.jsfx-inc -- Quezy's sixteen bands on ReEQ2's filter engine.
+// (C) 2026 EON Studios. EON Free Licence 1.0 (see Quezy_ReaKit.jsfx).
+//
+// 2026-12-10, the owner: "Port his engine", then "Move old projects to the new engine". The filters every band plays
+// are ReEQ2 2.4.0's (MIT, Justin Johnson, github.com/Justin-Johnson/ReJJ; the Ivantsov filter model, MIT, Yuriy
+// Ivantsov), its six engine files carried byte for byte as reeq2_*.jsfx-inc. This file is Quezy's own layer on
+// top: its sliders, its shapes, its dynamics (qz_engine's detector and tick, unchanged) and its routing. The host's
+// @sample chain and the 32-sample rule follow ReEQ2.jsfx 2.4.0's band_audio_update / band_block / @sample.
+//
+// The host imports, in this order: the six reeq2_ files (analog-tables, ivantsov_filter, analog-fast, wide-math,
+// wide-curves, reeq-analog-adapter), rk_svf, rk_svf_match, qz_engine, then this file. Then:
+//   @init    freemem = qzr_setup(freemem);  a_bK.qzr_band_init(K - 1) for the sixteen bands
+//   @block   qzr_block_begin(gs);  a_bK.qzr_step(o, gs) for each;  qzr_block_end();      (gs = Scale / 100)
+//   @sample  a_bK.qzr_run();
+// All of that runs on the audio thread (@init, @block, @sample); nothing of it is read or written from @gfx.
+// The window's curves (the last section, qzr_vis_*) are @gfx's alone, on plans and objects of their own:
+//   @init    qzg_bK.qzr_vis_bind(K - 1) for the window's sixteen display objects, the spare one with 16
+//   @gfx     qzr_vis_band(k, gs, gofs) ? qzg_bK.qzr_vis_load(k);  then qzg_bK.qzr_vis_db(f)
+//
+// What the engine does that Quezy's old band code did itself: a value change glides (ReEQ2: 32 samples; a reacting
+// band's tick 16), a new structure (another shape, a cut's other slope, On / Off) fades out, reloads clean and fades in
+// (15 ms each way). What this file adds: a placement change rides that same fade (qzr_step), Quezy's own resonant-cut
+// law, Bell Prop Q, Flat Tilt and Flat Gain (the last two need a plain gain the engine has no section for: fg_*), and
+// two things so that nothing steps the sound, as in Quezy 1.0.4 (measured offline 2026-12-10 on a 1 kHz tone, the third
+// difference of the samples against the steady tone's own; .dev_tests/quezy/port/qz_port_check.py):
+//   - a static band's glide is 10 ms, not 32 samples (the engine's own ri_accept, given a longer interval): a +12 ->
+//     -12 dB jump on a bell ticked 8.6x at 32 samples, 1.3x at 10 ms; a high shelf 22x -> 1.7x; a bell moved two
+//     octaves 19x -> 1.4x. Dragging a control is as before: each small step glides.
+//   - a gain jump over 6 dB on a resonant shelf (Q over 1) or a Tilt Shelf FADES like a new structure: its glide
+//     overshoots at any length (a low shelf Q 4 from -12 to +12: +10 dB over; a Tilt Q 3 +12 -> -12: +20 dB).
+//
+// Names the engine's adapter reads from its host (they are ReEQ2.jsfx's own globals, so they keep its spelling):
+//   AF_Bank AF_Notch AF_Anchor AF_Wide AF_Requests AF_CurveSlots AF_Curves AF_Scratch AF_Job AF_Next AF_Pending
+//   Band_Gain[b] Band_Dynamic_Range[b] band_scalar   a reacting band's resting gain and range (dB, before Scale) and
+//                                                    Scale: the gain span its stored curve must cover
+//   af_io                                            the two samples a section works on
+
+@init
+
+QZR_PLAN_N = 244;                      // one band's plan (ReEQ2.jsfx: band_setup)
+qzr_clock = 0;                         // samples played, counted a block at a time (ReEQ2.jsfx: AF_Clock)
+QZR_VN = 17;                           // the window's display objects: the sixteen bands, and a spare (index 16)
+QZR_VCN = 9;                           // one's cells: drawn, shape, frequency, gain, Q, slope, cut law, rate (what
+                                       // its plan was last written from), then its plain gain (linear)
+
+/*
+ * No stored curve, none asked for, none being built: at @init, and before the bands start again after a sample-rate
+ * change (a curve holds its frequency as a fraction of the rate).
+ */
+function qzr_clear()
+  local(i)
+(
+  memset(AF_Requests, 0, 16 * 8);
+  memset(Band_Gain, 0, 16);
+  memset(Band_Dynamic_Range, 0, 16);
+  AF_Job = -1; AF_Next = AF_Pending = 0;
+  qzr_glide = max(32, ceil(0.010 * srate));      // a static band's glide, samples
+  i = 0;
+  loop(16, AF_Curves[i * AF_CurveSlots] = 0; i += 1;);
+);
+
+/*
+ * The engine's banks and tables, once per @init (ReEQ2.jsfx 2.4.0 @init, "Allocate after the original arrays").
+ * mem = the first free address; returns the next free one.
+ */
+function qzr_setup(mem)
+(
+  AF_Bank = mem;       mem += 143687;
+  AF_Notch = mem;      mem += 28950;
+  AF_Anchor = mem;     mem += 1951;
+  AF_Wide = mem;       mem += 45549;
+  AF_Requests = mem;   mem += 16 * 8;
+  AF_CurveSlots = 8 + 512 * 40 + 801;
+  AF_Curves = mem;     mem += 16 * AF_CurveSlots;
+  AF_Scratch = mem;    mem += 512;
+  Band_Gain = mem;     mem += 16;
+  Band_Dynamic_Range = mem; mem += 16;
+  qzr_plans = mem;     mem += 16 * QZR_PLAN_N;
+  // the window's own plans and what each was written from (@gfx's alone; -1: never written)
+  qzr_vplans = mem;    mem += QZR_VN * QZR_PLAN_N;
+  qzr_vc = mem;        mem += QZR_VN * QZR_VCN;
+  memset(qzr_vplans, 0, QZR_VN * QZR_PLAN_N);
+  memset(qzr_vc, -1, QZR_VN * QZR_VCN);
+  band_scalar = 1;
+  qzr_clear();
+  ef_tables_init(AF_Bank, AF_Notch);
+  wf_tables_init(AF_Wide);
+  mem;
+);
+
+// @block, around the sixteen qzr_step calls (plain functions: each compiles once)
+function qzr_block_begin(gs) ( band_scalar = gs; qzr_clock += samplesblock; );
+// the engine's own block work: a reacting band's stored curve, built a piece a block
+function qzr_block_end() ( AF_Pending || AF_Job >= 0 ? ri_block_work(); );
+
+/*
+ * Band b (0..15) from scratch: its filter bound to its plan and curve slot, nothing playing, not reacting. Also after
+ * a sample-rate change (a plan holds frequencies as fractions of the rate).
+ */
+function qzr_band_init(b)
+  instance(filter, p, pl, pw, pw_pl, quick, c_mode, c_shape, c_f, c_g, c_q, c_sl, c_law, bidx, xf, due,
+           dlive, dg, dgap, dg1, dg2, fg_c, fg_t, fg_w, fg_step, fg_left, det, det2, dlink, ddf, ddw)
+(
+  due = 0;
+  filter.ri_bind(qzr_plans + QZR_PLAN_N * b, AF_Curves + b * AF_CurveSlots, b, 1);
+  // the detector's two filters (qz_engine qz_aud_init, the same lines; rk_svf's rate is the plugin's, set here)
+  det.rk_svf_set_sample_rate(srate); det.rk_svf_bypass(); det.rk_svf_set_to_target();
+  det2.rk_svf_set_sample_rate(srate); det2.rk_svf_bypass(); det2.rk_svf_set_to_target();
+  dlink = 1; ddf = 1000; ddw = 2;
+  p = 0; pl = 0; pw = 0; pw_pl = 0; quick = 0;
+  c_mode = -1; c_shape = c_f = c_g = c_q = c_sl = c_law = -1;
+  bidx = b;
+  xf = 0;                              // qz_engine's tick asks: no crossfade partner here, ever
+  dlive = 0; dg = dgap = dg1 = dg2 = 0;
+  fg_c = fg_t = fg_w = 1; fg_step = 0; fg_left = 0;
+);
+
+// ---- on the band's filter ------------------------------------------------------------------------------------------
+
+/*
+ * Band idx asks for no stored curve (the first two lines of ri_config's static ending). AF_Requests and AF_Pending are
+ * the engine's own plugin-wide work list, written on the audio thread only (here, ri_config, ri_block_work): a plain
+ * function, so the write to that shared name is deliberate and in one place.
+ */
+function qzr_unpend(idx)
+(
+  AF_Requests[idx * 8] = 0;
+  AF_Pending = AF_Pending & (65535 - 2 ^ idx);
+);
+
+/*
+ * Accept a plan this file wrote itself (ri_config's own ending for a band that does not react): no stored curve, the
+ * sections designed, then a glide or, on a new tag, a fade. tag: this file's own, above ReEQ2's ((type + 1) * 32 +
+ * order, type up to 13).
+ */
+function qzr_custom(tag)
+  instance(plan, idx)
+(
+  qzr_unpend(idx);
+  plan[1] = plan[0] ? tag : 0;
+  AF_audio.ri_compute(plan, -1, 0);
+  this.ri_accept(32);
+);
+
+/*
+ * Quezy's resonant-cut law (qz_cut_law 1; qz_engine qz_res_cut, 2026-11-07) for Low Cut / High Cut steeper than
+ * 12 dB/oct: the Butterworth cascade with EVERY second-order section's Q times r, r ^ (sections) = Q / 0.7071.
+ * (ReEQ2's own Butterworth cuts raise only the sharpest section; its legacy cuts put the band's Q on every section,
+ * which is Quezy's law 0.) A section's Q stays at most 30, inside the engine's fit (ReEQ2: ivf_cut_r).
+ */
+// the law's sections written into a plan (the audio's, qzr_cut; the window's, qzr_vis_plan); returns the cut's order
+function qzr_cut_plan(plan, hp, hz, q, sl)
+  local(ord, n2, r, i, k)
+(
+  ord = sl + 1; n2 = floor(ord / 2); k = hp ? 0 : 1;
+  r = (q / 0.7071) ^ (1 / n2);
+  i = 0;
+  loop(n2,
+    ri_record(plan, i, k, 2, hz, min(30, 0.5 / cos($pi * (2 * i + 1 + (ord & 1)) / (2 * ord)) * r), 0);
+    i += 1;
+  );
+  ord & 1 ? ( ri_record(plan, n2, k, 1, hz, 1, 0); n2 += 1; );
+  plan[0] = n2;
+  ord;
+);
+function qzr_cut(hp, hz, q, sl)
+  instance(plan)
+  local(ord)
+(
+  ord = qzr_cut_plan(plan, hp, hz, q, sl);
+  this.qzr_custom((20 + hp) * 32 + ord);
+);
+
+/*
+ * Flat Tilt (qz_engine qz_flat_tilt, the same staircase): ten shelves at Q 0.7071, corners log-spaced over 5 Hz ..
+ * 0.45 * srate (40 kHz at most), low shelves cutting by the step below the pivot, high shelves boosting by it above.
+ * Returns the plain gain (linear) that puts the pivot at 0 dB: the band's fg_w. qzr_tilt_plan writes the shelves into
+ * a plan (the audio's, qzr_tilt; the window's, qzr_vis_plan).
+ */
+function qzr_tilt_plan(plan, f, gdb)
+  local(s, flo, fhi, span, d, r, fc, nb, i)
+(
+  f = max(20, min(f, 20000));
+  s = gdb / 9.96578428466209;
+  flo = 5;
+  fhi = min(0.45 * srate, 40000);
+  span = log(fhi / flo) / log(2);
+  d = s * span / 10;
+  r = 2 ^ (span / 10);
+  fc = flo * 2 ^ (0.05 * span);
+  nb = 0; i = 0;
+  loop(10,
+    fc < f ? ( ri_record(plan, i, 4, 2, fc, 0.7071, -d); nb += 1; ) : ri_record(plan, i, 3, 2, fc, 0.7071, d);
+    fc *= r; i += 1;
+  );
+  plan[0] = gdb !== 0 ? 10 : 0;
+  gdb !== 0 ? 10 ^ ((nb * d - s * log(f / flo) / log(2)) / 20) : 1;
+);
+function qzr_tilt(f, gdb)
+  instance(plan)
+  local(g0)
+(
+  g0 = qzr_tilt_plan(plan, f, gdb);
+  this.qzr_custom(22 * 32);
+  g0;
+);
+
+/*
+ * A reacting band's one section at gain db (its resting gain plus the movement, both times Scale): on the tick
+ * (@sample) and when the band starts to react. Peak and the shelves go through the engine's own dynamic path (its
+ * stored curve over the band's gain span). Bell Prop Q's width moves with its gain, so no curve can be stored for
+ * it: designed directly each time (ri_config's own fallback).
+ */
+function qzr_dyn(sh, hz, db, q)
+  instance(plan, idx)
+(
+  sh == 14 ? (
+    qzr_unpend(idx);
+    q = min(40, q * 10 ^ (abs(db) / 40));
+    plan[0] = 1; plan[1] = 32;
+    plan[4] = 7; plan[5] = 2; plan[6] = hz / srate; plan[7] = q; plan[8] = db;
+    AF_audio.ri_target(plan + 4, -1, 7, 2, plan[6], q, db, 0);
+    this.ri_accept(16);
+  ) : this.ri_config(sh, hz, db, q, 0, 1);
+);
+
+// ---- on the band ---------------------------------------------------------------------------------------------------
+
+/*
+ * The band's filter to one of Quezy's 17 shapes, not reacting (0..13 are ReEQ2's own type numbers). db = Gain times
+ * Scale. Sets fg_w, the plain gain the shape wants beside its sections (1 for all but Flat Tilt and Flat Gain).
+ */
+function qzr_set(sh, hz, db, q, sl)
+  instance(filter, fg_w)
+(
+  fg_w = 1;
+  (sh == 1 || sh == 5) && qz_cut_law && sl >= 2 ? filter.qzr_cut(sh == 1, hz, q, sl) :
+  sh == 1 || sh == 5 ? filter.ri_config(sh, hz, 0, q, sl, 0) :
+  sh == 2 || sh == 6 ? filter.ri_config(sh, hz, 0, 0.7071, sl, 0) :
+  sh <= 13 ? filter.ri_config(sh, hz, db, q, 1, 0) :
+  sh == 14 ? filter.ri_config(0, hz, db, min(40, q * 10 ^ (abs(db) / 40)), 1, 0) :
+  sh == 15 ? fg_w = filter.qzr_tilt(hz, db) :
+  ( filter.ri_off(); fg_w = 10 ^ (db / 20); );
+);
+
+// the plain gain moves to v in a straight line, over the engine's own fade length (ri_fade)
+function qzr_fg_to(v)
+  instance(fg_c, fg_t, fg_step, fg_left)
+(
+  v !== fg_t ? (
+    fg_t = v;
+    fg_left = max(16, ceil(0.015 * srate));
+    fg_step = (fg_t - fg_c) / fg_left;
+  );
+);
+
+/*
+ * The band's @block, every block: o = its first slider, gs = Scale / 100. Reads the sliders, sets the filter when
+ * something it plays changed, keeps a reacting band's settings, and leaves p (play), pl (placement) and quick (the
+ * engine's one-section path, ReEQ2's band_block) for @sample.
+ *   Off / Bypassed    the filter fades out (ri_off)
+ *   a value change    glides over 10 ms (qzr_glide), no sooner than 32 samples after the band was last set (ReEQ2's
+ *                     rule, band_audio_update); a big gain jump on a resonant shelf or a Tilt fades (the header);
+ *                     a reacting band's Frequency, Gain and Q become its tick's targets (no set here)
+ *   a placement change while the band sounds   the filter fades out, pl changes on the silent sample (qzr_run), the
+ *                     filter starts clean and fades in; value changes wait those 15 ms
+ */
+function qzr_step(o, gs)
+  instance(filter, p, pl, pw, pw_pl, quick, c_mode, c_shape, c_f, c_g, c_q, c_sl, c_law, fg_c, fg_w, fg_left, due,
+           dlive, dg, dgap, dms0, dms1, dcnt, dthr, dratio, drange, datt, drel, dbelow, dgs, dsh, dsl, dfmax, dpl,
+           dsf, dsq, dsg, dtf, dtq, dtg, dkrms, dsmooth, bidx, dauto, dlink, ddf, ddw, dlo, dfd, dqd, datt2, drel2,
+           dg1, dg2, dds)
+  local(mode, npl, sh, f, g, q, sl, live, dyn, vchg, nl, nf, nw, rel, tms, kk, a, big, tg)
+(
+  mode = max(0, min(4, slider(o) | 0));
+  npl = max(0, min(4, slider(o + 1) | 0));
+  sh = max(0, min(16, slider(o + 2) | 0));
+  f = min(max(slider(o + 3), 10), 22050);
+  g = slider(o + 4) * gs;
+  q = max(slider(o + 5), 0.1);
+  sl = max(0, min(19, slider(o + 6) | 0));
+  live = mode >= 2;
+  dyn = (mode == 3 || mode == 4) && qz_dyn_able(sh);
+  // the detector's extras (AUTO, LINK, DET, WID): a reacting band's detector follows them at once
+  nl = qz_dyp[16 + bidx] >= 0.5; nf = max(20, min(20000, qz_dyp[32 + bidx])); nw = max(0.25, min(8, qz_dyp[48 + bidx]));
+  dauto = qz_dyp[bidx] >= 0.5;
+  dlive && (nl !== dlink || nf !== ddf || nw !== ddw) ? ( dlink = nl; ddf = nf; ddw = nw; this.qz_dyn_det(c_shape, c_f, c_q); );
+  dlink = nl; ddf = nf; ddw = nw;
+
+  // placement
+  npl !== pl || pw ? (
+    pw ? pw_pl = npl :
+    filter.nrun == 0 && filter.ri_resting() && fg_c === 1 && fg_left <= 0 ? pl = npl :
+    ( pw = 1; pw_pl = npl; filter.ri_fade(0); this.qzr_fg_to(1); );
+  );
+
+  !pw ? (
+    dyn ? (
+      !dlive ? (
+        dlive = 1; dg = dgap = dg1 = dg2 = 0; dms0 = dms1 = 0; dcnt = 0;
+        dsf = dtf = f; dsg = dtg = g; dsq = dtq = q;
+        this.qz_dyn_det(sh, f, q);
+        Band_Gain[bidx] = slider(o + 4); Band_Dynamic_Range[bidx] = slider(o + 9);
+        filter.qzr_dyn(sh, f, g, q);
+        fg_w = 1;
+      ) : sh !== c_shape ? (
+        // another shape while reacting (a low shelf made a high one): the engine fades, the movement stays
+        dsf = dtf = f; dsg = dtg = g; dsq = dtq = q;
+        this.qz_dyn_det(sh, f, q);
+        filter.qzr_dyn(sh, f, g + dgap * gs, q);
+      ) : (
+        f !== c_f || q !== c_q ? this.qz_dyn_det(sh, f, q);
+        dtf = f; dtg = g; dtq = q;
+      );
+      c_mode = mode; c_shape = sh; c_f = f; c_g = g; c_q = q; c_sl = sl; c_law = qz_cut_law;
+    ) : (
+      vchg = dlive || (live !== (c_mode >= 2)) || (live && ((sh !== c_shape) || (f !== c_f) || (g !== c_g) ||
+             (q !== c_q) || (sl !== c_sl) || (qz_cut_law !== c_law)));
+      // (a change that comes sooner than 32 samples after the last set is found again next block: c_* untouched)
+      vchg && (dlive || qzr_clock >= due) ? (
+        due = qzr_clock + 32;
+        big = live && c_mode >= 2 && !dlive && sh === c_shape && abs(g - c_g) > 6 &&
+              (sh == 9 || ((sh == 3 || sh == 4) && max(q, c_q) > 1));
+        dlive ? ( dlive = 0; dg = dgap = dg1 = dg2 = 0; );    // stops reacting: back to its static shape
+        c_mode = mode; c_shape = sh; c_f = f; c_g = g; c_q = q; c_sl = sl; c_law = qz_cut_law;
+        tg = filter.tag;
+        big ? filter.tag = -1;                                // no structure has this tag: the engine fades
+        live ? this.qzr_set(sh, f, g, q, sl) : ( filter.ri_off(); fg_w = 1; );
+        // the same structure, playing: the engine's glide again, over 10 ms (it restarts from where the filter is)
+        !big && filter.tag === tg && filter.fade_left <= 0 ? filter.ri_accept(qzr_glide);
+      );
+    );
+    this.qzr_fg_to(fg_w);
+  );
+
+  // a reacting band's settings for this block (qz_engine's qz_band_step, the same lines)
+  dlive ? (
+    Band_Gain[bidx] = slider(o + 4); Band_Dynamic_Range[bidx] = slider(o + 9);
+    dthr = slider(o + 7); dratio = max(1, slider(o + 8)); drange = slider(o + 9);
+    dbelow = mode == 4; dgs = gs; dsh = c_shape; dsl = sl; dfmax = 0.49 * srate; dpl = pl;
+    rel = slider(o + 12) | 0;
+    tms = rel > 0 ? qz_note_ms(rel) : slider(o + 11);
+    kk = QZ_DYN_STEP / (0.001 * srate);
+    dauto ? (
+      a = min(max(1000 * (1.5 / dfd + dqd / ($pi * dfd)) + 0.5, 0.5), 30);
+      datt = 1 - exp(-kk / a); drel = 1 - exp(-kk / min(max(8 * a, 25), 300));
+      datt2 = 1 - exp(-kk / max(10 * a, 50)); drel2 = 1 - exp(-kk / min(max(40 * a, 150), 1500));
+    ) : (
+      datt = 1 - exp(-kk / max(0.05, slider(o + 10)));
+      drel = 1 - exp(-kk / max(1, tms));
+    );
+    dkrms = 1 - exp(-1 / (max(1 / max(10, dlo), 0.001) * srate));
+    dsmooth = 1 - exp(-QZ_DYN_STEP / (0.01 * srate));
+  ) : ( Band_Dynamic_Range[bidx] = 0; );
+
+  p = filter.nrun > 0 || !filter.ri_resting() || pw || dlive || fg_c !== 1 || fg_left > 0;
+  quick = pl == 0 && !pw ? filter.ri_fast_kind() : 0;
+);
+
+/*
+ * The band's sample, in place on spl0 / spl1 (@sample, slot order): the reacting band's detector and tick (qz_engine's
+ * qz_dyn_tick; a retarget waits while a placement change fades), then the engine: its one-section path for a stereo
+ * band at rest in its structure, else ReEQ2's placement routing round ri_process; then the plain gain.
+ */
+function qzr_run()
+  instance(filter, p, pl, pw, pw_pl, quick, dlive, dsh, dsf, dsg, dgap, dgs, dgsa, dsq, fg_c, fg_t, fg_w, fg_step, fg_left)
+  local(m, s)
+(
+  p ? (
+    dlive ? ( this.qz_dyn_tick() && !pw ? filter.qzr_dyn(dsh, dsf, dsg + dgap * dgs, dsq); );
+    quick ? (
+      af_io.l = spl0; af_io.r = spl1;
+      quick === 1 ? filter.s1.ip_unity3(af_io) : quick === 2 ? filter.s1.ip_zero3(af_io) :
+      quick === 3 ? filter.s1.ip_gain3(af_io) : quick === 4 ? filter.s1.ip_allpass2(af_io) :
+      quick === 5 ? filter.s1.ip_zero2(af_io) : quick === 6 ? filter.s1.ip_unity2(af_io) : filter.s1.ip_notch_parallel(af_io);
+      spl0 = af_io.l; spl1 = af_io.r;
+    ) : filter.nrun > 0 || filter.fade_left > 0 ? (
+      pl == 1 || pl == 2 ? (
+        m = (spl0 + spl1) * 0.5; s = (spl0 - spl1) * 0.5;
+        af_io.l = pl == 1 ? m : 0; af_io.r = pl == 2 ? s : 0;
+        filter.ri_process(af_io);
+        pl == 1 ? m = af_io.l : s = af_io.r;
+        spl0 = m + s; spl1 = m - s;
+      ) : (
+        af_io.l = pl == 4 ? 0 : spl0; af_io.r = pl == 3 ? 0 : spl1;
+        filter.ri_process(af_io);
+        pl != 4 ? spl0 = af_io.l;
+        pl != 3 ? spl1 = af_io.r;
+      );
+    );
+    fg_left > 0 ? ( fg_c += fg_step; fg_left -= 1; fg_left <= 0 ? fg_c = fg_t; );
+    fg_c !== 1 ? (
+      pl == 1 || pl == 2 ? (
+        m = (spl0 + spl1) * 0.5; s = (spl0 - spl1) * 0.5;
+        pl == 1 ? m *= fg_c : s *= fg_c;
+        spl0 = m + s; spl1 = m - s;
+      ) : (
+        pl != 4 ? spl0 *= fg_c;
+        pl != 3 ? spl1 *= fg_c;
+      );
+    );
+    // a placement change lands on the sample the fade-out ended (the engine has reloaded clean and fades back in)
+    pw && (filter.goal == 1 || filter.fade_left <= 0) ? (
+      pl = pw_pl; pw = 0;
+      this.qzr_fg_to(fg_w);
+      dgsa = 1000000;                    // a reacting band's next tick sets its section afresh (the tick's own
+                                         // "Scale moved" test; dgap is left alone: qzr_step reads it)
+    );
+  );
+);
+
+// ---- the window's curves (@gfx only; set up in @init) ---------------------------------------------------------------
+//
+// As ReEQ2's own window draws (ReEQ2.jsfx 2.4.0: band_set_visual on gfx_bandN, then ivf_analog_magnitude): the band's
+// recipe written again, into a plan the window owns, and its sections handed to the engine's analogue evaluator
+// (ri_prepare_visual). So the drawn curve is the analogue curve the engine's filters are fitted to; what plays follows
+// it (ivantsov_filter: "apart from the last octave below Nyquist, where any filter that isn't oversampled has to level
+// off"). Nothing here touches the audio's plans, its tables or its designer: a plain function's locals are separate
+// per section (wiki 1.14), and qzr_vplans / qzr_vc are written by @gfx only.
+//
+// qzr_vis_plan repeats qzr_set's dispatch (which of the engine's shapes, at which Q, gain and slope, each of Quezy's
+// seventeen is): change both together. .dev_tests/quezy/port/qz_port_face.py holds them together (the drawn curve
+// against the played one, every shape).
+// No phase: the engine has none to give (ReEQ2's window draws none), and the analogue sections' phase is not what its
+// digital low pass plays (20 to 70 degrees off on a High Cut, measured 2026-12-10), so Quezy's phase curve was dropped
+// (the owner: "Drop the phase line and match ReEQ2").
+
+/*
+ * One of Quezy's 17 shapes into a plan, not reacting (qzr_set's dispatch, see above). db = gain times Scale.
+ * Returns the plain gain (linear) the shape wants beside its sections (1 for all but Flat Tilt and Flat Gain).
+ */
+function qzr_vis_plan(plan, sh, hz, db, q, sl)
+  local(fg)
+(
+  fg = 1;
+  (sh == 1 || sh == 5) && qz_cut_law && sl >= 2 ? qzr_cut_plan(plan, sh == 1, hz, q, sl) :
+  sh == 1 || sh == 5 ? ri_recipe(plan, sh, hz, q, 0, sl, 0) :
+  sh == 2 || sh == 6 ? ri_recipe(plan, sh, hz, 0.7071, 0, sl, 0) :
+  sh <= 13 ? ri_recipe(plan, sh, hz, q, db, 1, 0) :
+  sh == 14 ? ri_recipe(plan, 0, hz, min(40, q * 10 ^ (abs(db) / 40)), db, 1, 0) :
+  sh == 15 ? fg = qzr_tilt_plan(plan, hz, db) :
+  ( plan[0] = 0; fg = 10 ^ (db / 20); );
+  fg;
+);
+
+/*
+ * Display object k's plan from a band's settings, when any of them changed since it was last written. Returns 1 then:
+ * its owner loads it (qzr_vis_load). live 0 = nothing to draw (flat).
+ */
+function qzr_vis_due(k, live, sh, f, g, q, sl)
+  local(c, plan)
+(
+  c = qzr_vc + QZR_VCN * k; plan = qzr_vplans + QZR_PLAN_N * k;
+  live !== c[0] || (live && (sh !== c[1] || f !== c[2] || g !== c[3] || q !== c[4] || sl !== c[5] ||
+  qz_cut_law !== c[6] || srate !== c[7])) ? (
+    c[0] = live; c[1] = sh; c[2] = f; c[3] = g; c[4] = q; c[5] = sl; c[6] = qz_cut_law; c[7] = srate;
+    c[8] = live ? qzr_vis_plan(plan, sh, f, g, q, sl) : ( plan[0] = plan[1] = 0; 1; );
+    1;
+  ) : 0;
+);
+
+// band k (0..15) as its sliders have it, read as qzr_step reads them (a Bypassed band keeps its shape: the window
+// draws it as an outline); gs = Scale / 100, gofs = a reacting band's movement now (dB, before Scale)
+function qzr_vis_band(k, gs, gofs)
+  local(o)
+(
+  o = 1 + 13 * k;
+  qzr_vis_due(k, max(0, min(4, slider(o) | 0)) >= 1, max(0, min(16, slider(o + 2) | 0)),
+              min(max(slider(o + 3), 10), 22050), (slider(o + 4) + gofs) * gs, max(slider(o + 5), 0.1),
+              max(0, min(19, slider(o + 6) | 0)));
+);
+
+// ---- on a display object (the window's qzg_bK and its spare) ----
+// @init: its filter bound to its plan, as a drawing one (the engine's role 2), flat
+function qzr_vis_bind(k)
+  instance(filter, vfg)
+(
+  vfg = 1;
+  filter.ri_bind(qzr_vplans + QZR_PLAN_N * k, -1, k, 2);
+);
+// its sections follow its plan (after qzr_vis_band / qzr_vis_due returned 1)
+function qzr_vis_load(k)
+  instance(filter, vfg)
+(
+  filter.ri_prepare_visual();
+  vfg = qzr_vc[QZR_VCN * k + 8];
+);
+// its level at f, dB (-180 at a zero)
+function qzr_vis_db(f)
+  instance(filter, vfg)
+  local(m)
+(
+  m = filter.ivf_analog_magnitude(f) * vfg;
+  m > 0.000000001 ? 20 * log10(m) : -180;
+);

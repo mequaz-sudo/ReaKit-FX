@@ -7,9 +7,11 @@ free in any work; don't sell, redistribute or reuse their code. So are the **Gai
 Plus** and ReaKit FX scripts, **EON Floatter**, the templates and the track icons.
 Versions released before 2026-11-04 keep the MIT licence they came with.
 
-Quezy's band engine and gestures follow Justin Johnson's ReEQ (MIT), and its matched
-filters follow Yuriy Ivantsov's maps (MIT); those parts keep their authors' MIT notices,
-printed in `Quezy_ReaKit.jsfx`, `rk_svf.jsfx-inc` and `rk_svf_match.jsfx-inc`.
+Quezy's bands run on the filter engine of Justin Johnson's ReEQ 2 (MIT), shipped unchanged
+as the six `ReaKit/reeq2_*.jsfx-inc` files; that engine is built on Yuriy Ivantsov's filter
+model (MIT). Quezy's gestures follow ReEQ, and its detector filters follow Ivantsov's maps.
+Those parts keep their authors' MIT notices, printed in `Quezy_ReaKit.jsfx`,
+`rk_svf.jsfx-inc`, `rk_svf_match.jsfx-inc` and the `reeq2_*` files.
 
 The **1175 Compressor**'s sound is Thomas Scott Stillwell's "1175 Compressor", released
 with REAPER under his BSD licence, (C) 2006. The plugin file prints his copyright notice,
@@ -44,7 +46,8 @@ in the plugins' own interfaces. EON Studios added the interfaces.
 
 The libraries in `ReaKit/` are EON Studios code under the MIT licence — see
 `LICENSE` at the root of this repository — except Quezy's own `qz_*` files, `qz_face`,
-`qz_engine` and the generated `qz_rec_*` band records (EON Free Licence 1.0). `rk_svf` and
+`qz_engine` and `qz_reng` (EON Free Licence 1.0), and the six `reeq2_*` files, which are
+Justin Johnson's and Yuriy Ivantsov's (MIT). `rk_svf` and
 `rk_spectrum` are ports of Justin
 Johnson's MIT includes and keep his notice. Five of them are also published in the
 ReaKit library package (`buttons_kbsg`, `knobs_kbsg`, `meters_kbsg`,

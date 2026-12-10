@@ -40,12 +40,15 @@ The **1175 Compressor** runs **Thomas Scott Stillwell's** "1175 Compressor" (REA
 `sstillwell/1175`), (C) 2006, under his BSD licence, printed in full in the plugin file. EON
 Studios wrote the interface.
 
-**Quezy** follows **Justin Johnson's ReEQ** (MIT): its band shapes, its
-state-variable filter engine (`rk_svf`, a port of his svf_filter include), its
-spectrum analyser (`rk_spectrum`, a port of his spectrum include), its dynamics
-(after ReEQ 2) and its mouse gestures. Its magnitude-matched coefficients
-(`rk_svf_match`) follow **Yuriy Ivantsov's** filter maps (MIT). Their MIT notices
-are kept in those files and in `Quezy_ReaKit.jsfx`.
+**Quezy** follows **Justin Johnson's ReEQ** (MIT). Since Quezy 1.0.5 its bands run on
+the filter engine of his **ReEQ 2** (version 2.4.0), shipped unchanged as the six
+`reeq2_*` files; that engine is built on **Yuriy Ivantsov's** `ivantsov-filters` model
+(MIT, Copyright (c) 2025-2026 Yuriy Ivantsov). Also from ReEQ: its band shapes, the
+state-variable filter behind its detectors and listen (`rk_svf`, a port of his
+svf_filter include), its spectrum analyser (`rk_spectrum`, a port of his spectrum
+include), its dynamics (after ReEQ 2) and its mouse gestures. The detectors'
+magnitude-matched coefficients (`rk_svf_match`) follow Ivantsov's filter maps (MIT).
+Their MIT notices are kept in those files and in `Quezy_ReaKit.jsfx`.
 
 Filter's stages,
 and the 3-Band EQ's SMOOTH voice, are the trapezoidal state-variable filter as

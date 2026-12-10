@@ -228,9 +228,9 @@ original header, word for word. The 1175's compressor is Thomas Scott Stillwell'
 in the plugin. GainKit, Stereo Width, Filter, Quezy, the Gate, the Limiter, the 1175's interface, the GainKit Plus scripts, EON Floatter,
 the templates and the track icons are EON Studios' own work under the EON Free Licence 1.0
 ([LICENSE-EON-FREE.md](LICENSE-EON-FREE.md)): free to use in any work, not for sale or redistribution. The
-`ReaKit/` includes stay MIT, except Quezy's own `qz_*` files (`qz_face`, `qz_engine` and the generated `qz_rec_*`
-band records), which are under the EON Free Licence like the rest of Quezy. Quezy follows Justin Johnson's ReEQ
-and Yuriy Ivantsov's filter maps, both MIT.
+`ReaKit/` includes stay MIT, except Quezy's own `qz_*` files (`qz_face`, `qz_engine` and `qz_reng`), which are
+under the EON Free Licence like the rest of Quezy. Quezy's bands run on the filter engine of Justin Johnson's
+ReEQ 2 (the `reeq2_*` files, unchanged), built on Yuriy Ivantsov's filter model, both MIT.
 Details in [LICENSE.md](LICENSE.md).
 
 ## Building on it
