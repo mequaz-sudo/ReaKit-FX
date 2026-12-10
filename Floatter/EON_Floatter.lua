@@ -334,6 +334,7 @@ local SIZES = {
   ["EON_Drum_Strip"] = { w = 504, h = 368, gfx_w = 300, gfx_h = 900 },
   ["Filter_ReaKit"] = { w = 260, h = 244, gfx_w = 260, gfx_h = 283 },
   ["Gate_ReaKit"] = { w = 512, h = 430, gfx_w = 560, gfx_h = 520 },
+  ["Limiter_ReaKit"] = { w = 680, h = 560, gfx_w = 680, gfx_h = 560 },
   ["Quezy_ReaKit"] = { w = 648, h = 534, gfx_w = 648, gfx_h = 534 },
   ["GrandTour_ReaKit"] = { w = 720, h = 460, gfx_w = 340, gfx_h = 952 },
   ["Saturation_ReaKit"] = { w = 288, h = 306, gfx_w = 220, gfx_h = 320 },

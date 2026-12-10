@@ -75,7 +75,11 @@ local DOCK = { tabs = {
   { "gk", "GainKit", "channeltool_reakit.jsfx" }, { "flt", "Filter", "filter_reakit.jsfx" },
   { "des", "De-Esser", "deesser_reakit.jsfx" }, { "sat", "Saturation", "saturation_reakit.jsfx" },
   { "eq3", "3-Band EQ", "3bandeq_reakit.jsfx" }, { "qzy", "Quezy", "quezy_reakit.jsfx" },
-  { "ddc", "DDC", "ddc_reakit.jsfx" }, { "wid", "Stereo Width", "stereowidth_reakit.jsfx" } }, again = {} }
+  { "ddc", "DDC", "ddc_reakit.jsfx" }, { "wid", "Stereo Width", "stereowidth_reakit.jsfx" },
+  -- the Gate, the 1175 and the Limiter (free since 2026-12-10): their tabs reopen with REAPER as the others'. They
+  -- have no name to double-click (no rkth_dock_name), so dock_request never arrives for them
+  { "gat", "Gate", "gate_reakit.jsfx" }, { "c75", "1175 Compressor", "1175_reakit.jsfx" },
+  { "lim", "Limiter", "limiter_reakit.jsfx" } }, again = {} }
 local dock_reopen_at
 if run == 1 then
   local dw = tonumber(r.GetExtState(DOCK_EXT, "wall")) or 0

@@ -83,6 +83,15 @@ local KINDS = {
   -- from about 145 of surface (filter_sizes prints, 2026-10-07), cut at about 105.
   { key = "gk",  name = "GainKit",      long = "GAINKIT",  short = "GK",  file = "channeltool_reakit.jsfx", w = 450, minw = 230, h = 546, minh = 150, src = "ChannelTool_ReaKit.jsfx" },
   { key = "flt", name = "Filter",       long = "FILTER",   short = "FLT", file = "filter_reakit.jsfx",      w = 260, minw = 240, h = 404, minh = 145, src = "Filter_ReaKit.jsfx" },
+  -- The Gate, the 1175 and the Limiter (free since 2026-12-10; the owner: "1175 gate limiter"), each where it
+  -- sits in a chain: the gate early, the 1175 beside the other compressor, the limiter last. w / h: the window
+  -- EON Floatter gives each (the Limiter: its designed size). minw / minh: the smallest canvas that still read
+  -- whole in the size pictures of 2026-12-10 (.dev_tests/rk_vu_audit/gkshow_three_probe.lua): the Gate and the
+  -- Limiter have no short layout, their rows run into each other below about 300 of height (the Gate at
+  -- 320 x 220, the Limiter at 320 x 220 and at 260 wide); the 1175 reads whole at 260 x 140. Keys: "gt" is
+  -- Grand Tour's, so the Gate is "gat". name = the effect's listed name after "JS: EON: " (the right-click add
+  -- finds it by that) and the word in its tab's file name, "ReaKit FX - Dock <name>.lua".
+  { key = "gat", name = "Gate",         long = "GATE",     short = "GAT", file = "gate_reakit.jsfx",        w = 512, minw = 280, h = 430, minh = 300, src = "Gate_ReaKit.jsfx" },
   { key = "des", name = "De-Esser",     long = "DE-ESSER", short = "DE",  file = "deesser_reakit.jsfx",     w = 540, minw = 240, h = 376, minh = 150, src = "DeEsser_ReaKit.jsfx" },
   { key = "sat", name = "Saturation",   long = "SAT",      short = "SAT", file = "saturation_reakit.jsfx",  w = 280, minw = 260, h = 506, minh = 140, src = "Saturation_ReaKit.jsfx" },
   { key = "eq3", name = "3-Band EQ",    long = "3-BAND",   short = "EQ",  file = "3bandeq_reakit.jsfx",     w = 460, minw = 250, h = 228, minh = 140, src = "3BandEQ_ReaKit.jsfx" },
@@ -90,7 +99,9 @@ local KINDS = {
   -- editor below 534 and fits down to 489 x 260, Quezy's own size rig); with the EQs in the chain's order
   { key = "qzy", name = "Quezy",        long = "QUEZY",    short = "QZ",  file = "quezy_reakit.jsfx",       w = 648, minw = 489, h = 534, minh = 260, src = "Quezy_ReaKit.jsfx" },
   { key = "ddc", name = "DDC",          long = "DDC",      short = "DDC", file = "ddc_reakit.jsfx",         w = 600, minw = 260, h = 319, minh = 140, src = "DDC_ReaKit.jsfx" },
+  { key = "c75", name = "1175 Compressor", long = "1175",  short = "75",  file = "1175_reakit.jsfx",        w = 545, minw = 260, h = 204, minh = 140, src = "1175_ReaKit.jsfx" },
   { key = "wid", name = "Stereo Width", long = "WIDTH",    short = "W",   file = "stereowidth_reakit.jsfx", w = 300, minw = 280, h = 364, minh = 140, src = "StereoWidth_ReaKit.jsfx" },
+  { key = "lim", name = "Limiter",      long = "LIMITER",  short = "LIM", file = "limiter_reakit.jsfx",     w = 680, minw = 400, h = 560, minh = 300, src = "Limiter_ReaKit.jsfx" },
 }
 -- Gumbo (the SFZ player, 2026-11-01; the owner: "i want gumbo to dock all its own"): only in its own tab ("Gumbo -
 -- Dock", Gumbo's package carries a copy of this file), never a chip in the effects' bar

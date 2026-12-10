@@ -91,16 +91,22 @@ Thomas Scott Stillwell's 1175, the FET-style compressor that comes with REAPER, 
 (4, 8, 12, 20, all, and each of them "blown"), attack, release, output, mix, an external sidechain, the "blown
 capacitors" switch and a gain-reduction VU.
 
+![The 1175 Compressor at work: the gain-reduction needle moving](screenshots/session/1175.png)
+
 ### Gate
 
 A noise gate: threshold with hysteresis (it opens and closes at two levels, so it doesn't chatter), attack, hold,
 release, a range floor, up to 5 ms of lookahead, a sidechain high-pass and low-pass with a listen switch, peak or
 RMS detection, an external sidechain and mix.
 
+![The Gate: its curve, the three level bars and the sidechain filters](screenshots/session/gate.png)
+
 ### Limiter
 
 A brickwall limiter: ceiling, input gain, release or auto release, up to 5 ms of lookahead, true-peak detection,
 three modes (transparent, punch, aggressive), mix and a delta switch that plays only what the limiter takes away.
+
+![The Limiter taking five decibels off: the reduction history along the top](screenshots/session/limiter.png)
 
 ### Stereo Width
 
