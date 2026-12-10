@@ -1,7 +1,7 @@
 # ReaKit FX
 
 Free effects for REAPER that live right in your mixer strip: **GainKit**, **Filter**, **Quezy**,
-**De-Esser**, **Saturation**, **3-Band EQ**, **DDC** and **Stereo Width**. Pick a theme or a knob style on one and
+**De-Esser**, **Saturation**, **3-Band EQ**, **DDC**, the **1175 Compressor**, **Gate**, **Limiter** and **Stereo Width**. Pick a theme or a knob style on one and
 the rest follow. Every face is drawn in code, so it stays sharp at any size and on HiDPI screens. **GainKit Plus** adds
 actions and a dock that keeps the selected track's effects in view.
 
@@ -84,6 +84,23 @@ display drawer has a dot per band to drag, and the crossover lines drag too.
 LOSER's Digital Drum Compressor: threshold, ratio, attack, hold, release, knee, mix, a sidechain high-pass,
 stereo link, up to 5 ms of lookahead, RMS or peak, feed-forward, feedback or an external sidechain, auto makeup,
 DET 2x (the level detector at double rate) and a gain-reduction meter.
+
+### 1175 Compressor
+
+Thomas Scott Stillwell's 1175, the FET-style compressor that comes with REAPER, on a VU face: threshold, ratio
+(4, 8, 12, 20, all, and each of them "blown"), attack, release, output, mix, an external sidechain, the "blown
+capacitors" switch and a gain-reduction VU.
+
+### Gate
+
+A noise gate: threshold with hysteresis (it opens and closes at two levels, so it doesn't chatter), attack, hold,
+release, a range floor, up to 5 ms of lookahead, a sidechain high-pass and low-pass with a listen switch, peak or
+RMS detection, an external sidechain and mix.
+
+### Limiter
+
+A brickwall limiter: ceiling, input gain, release or auto release, up to 5 ms of lookahead, true-peak detection,
+three modes (transparent, punch, aggressive), mix and a delta switch that plays only what the limiter takes away.
 
 ### Stereo Width
 
@@ -201,7 +218,8 @@ scales them all with one dial. It needs js_ReaScriptAPI; its panel needs ReaImGu
 Saturation, 3-Band EQ and DDC keep their DSP author's terms, Michael Gruhn (LOSER); the De-Esser's crossover and
 detector are Lubomir I. Ivanov's (Liteon), under the GPL as he released it, with the GPL's full text beside it
 ([DeEsser_ReaKit.GPL-3.0.md](Eon_JSFX/FX/DeEsser_ReaKit.GPL-3.0.md)). Each plugin file carries its author's
-original header, word for word. GainKit, Stereo Width, Filter, Quezy, the GainKit Plus scripts, EON Floatter,
+original header, word for word. The 1175's compressor is Thomas Scott Stillwell's, under his BSD licence, printed
+in the plugin. GainKit, Stereo Width, Filter, Quezy, the Gate, the Limiter, the 1175's interface, the GainKit Plus scripts, EON Floatter,
 the templates and the track icons are EON Studios' own work under the EON Free Licence 1.0
 ([LICENSE-EON-FREE.md](LICENSE-EON-FREE.md)): free to use in any work, not for sale or redistribution. The
 `ReaKit/` includes stay MIT, except Quezy's own `qz_*` files (`qz_face`, `qz_engine` and the generated `qz_rec_*`

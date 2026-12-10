@@ -34,7 +34,11 @@ meter in DSP", which is acknowledged here as the published reference for it.
 
 ## The effects
 
-GainKit, Stereo Width, Filter and Quezy are EON Studios' own code (EON Free Licence 1.0).
+GainKit, Stereo Width, Filter, Quezy, Gate and Limiter are EON Studios' own code (EON Free Licence 1.0).
+
+The **1175 Compressor** runs **Thomas Scott Stillwell's** "1175 Compressor" (REAPER's stock
+`sstillwell/1175`), (C) 2006, under his BSD licence, printed in full in the plugin file. EON
+Studios wrote the interface.
 
 **Quezy** follows **Justin Johnson's ReEQ** (MIT): its band shapes, its
 state-variable filter engine (`rk_svf`, a port of his svf_filter include), its

@@ -1,0 +1,1012 @@
+desc:EON: Gate
+author:EON Studios
+version:1.1.0
+tags:dynamics gate noise-gate
+about:
+  Professional noise gate with lookahead, hysteresis, 4-state FSM,
+  sidechain filtering, and range/floor control.
+
+// (C) 2026 EON Studios
+// Licence: EON Free Licence 1.0: free to use in any work; not for sale, redistribution or reuse of its code (the
+// licence file beside this release, LICENSE-EON-FREE.md).
+
+in_pin:left input
+in_pin:right input
+in_pin:left sidechain
+in_pin:right sidechain
+out_pin:left output
+out_pin:right output
+
+options:gmem=ReaKitGate
+options:gfx_hz=60
+options:no_meter
+
+import ../../ReaKit/utils_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p2.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p3.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p4.jsfx-inc
+import ../../ReaKit/buttons_kbsg.jsfx-inc
+import ../../ReaKit/meters_kbsg.jsfx-inc
+import ../../ReaKit/rk_playstate.jsfx-inc
+import ../../ReaKit/rk_gmem_link.jsfx-inc
+import ../../ReaKit/rk_theme.jsfx-inc
+
+slider1:-40<-80,0,0.1>-Threshold (dB)
+slider2:6<0,20,0.1>-Hysteresis (dB)
+slider3:0.5<0.01,5,0.01>-Attack (ms)
+slider4:50<0,500,1>-Hold (ms)
+slider5:100<5,2000,1>-Release (ms)
+slider6:-80<-80,0,0.5>-Range / Floor (dB)
+slider7:1<0,5,0.1>-Lookahead (ms)
+slider8:80<20,2000,1>-SC HPF (Hz)
+slider9:12000<200,20000,10>-SC LPF (Hz)
+slider10:0<0,1,1{Off,On}>-SC Listen
+slider11:0<0,1,1{Peak,RMS}>-Detector
+slider12:0<0,1,1{Internal,External}>-SC Source
+slider13:100<0,100,1>-Mix (%)
+slider14:0<0,16,1{Off,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}>-Link Group
+slider15:gt_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR row; 0 = borderless embed, house rule 1; persists via FX chunk, no @serialize touch)
+
+@init
+
+KS = 16; BS = 8;
+tau = 2 * $pi;
+cDenorm = pow(10,-30);
+mtr_pk_decay = exp(-1 / (srate * 0.015));  // ~15ms decay, matches 0.9995 at 44.1kHz
+
+GATE_CLOSED = 0; GATE_ATTACK = 1; GATE_OPEN = 2;
+GATE_HOLD = 3; GATE_RELEASE = 4;
+
+ext_tail_size = -1;
+ext_gr_meter = 0;  // host GR meter (updated in @block)
+gfx_ext_retina = 1;
+// Render the embedded UI without REAPER's frame/title-bar decoration
+// (REAPER 7.45+, gfx_ext_flags 0x100). Must be set in @init, not @gfx.
+gfx_ext_flags |= 0x400; // 0x400 = no MCP hover tooltip (7.79+; older ignores)
+// 0x100 now follows the THEME panel's NAME BAR row (slider15), default
+// 0 = borderless, house rule 1 unchanged. REAPER documents 0x100 as an
+// @init decision, so it is applied HERE from the restored value; the
+// re-apply in the @gfx tail is what makes the row take effect without a
+// reload (measured both ways on 7.79 and 7.80).
+// ⚠️INVERTED SENSE: the row ON (bar SHOWN) means 0x100 CLEARED.
+gt_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+dsp_dirty = 0;
+snap_params = 1;
+
+gate_state = GATE_CLOSED;
+gate_gain = 0;
+gate_hold_count = 0;
+gate_gr_db = 0;
+gr_peak_gain = 0;  // per-block min gate_gain for GR meter
+
+// Sidechain biquad state (Direct Form I)
+sc_hp_x1_l = 0; sc_hp_x2_l = 0; sc_hp_y1_l = 0; sc_hp_y2_l = 0;
+sc_hp_x1_r = 0; sc_hp_x2_r = 0; sc_hp_y1_r = 0; sc_hp_y2_r = 0;
+sc_lp_x1_l = 0; sc_lp_x2_l = 0; sc_lp_y1_l = 0; sc_lp_y2_l = 0;
+sc_lp_x1_r = 0; sc_lp_x2_r = 0; sc_lp_y1_r = 0; sc_lp_y2_r = 0;
+
+sc_hp_a0 = 1; sc_hp_a1 = 0; sc_hp_a2 = 0; sc_hp_b1 = 0; sc_hp_b2 = 0;
+sc_lp_a0 = 1; sc_lp_a1 = 0; sc_lp_a2 = 0; sc_lp_b1 = 0; sc_lp_b2 = 0;
+
+det_env = 0;
+det_rms_pwr = 0;  // separate RMS power accumulator
+gate_rms_amp = 0; // block-rate sqrt(det_rms_pwr) — avoids sqrt in @sample
+
+// ── Freemem allocator ──
+// All heap memory goes through freemem so imports can't collide.
+freemem = 0;
+
+// Knob interaction state (14 knobs × 16 slots each)
+km = freemem; freemem += 14 * KS;
+// Button interaction state (3 toggles × 8 slots each)
+bm = freemem; freemem += 3 * BS;
+
+// Lookahead ring buffers (max 5ms @ 192kHz = 960 samples, round to 1024)
+LA_MAX = 1024;
+la_buf_l = freemem; freemem += LA_MAX;
+la_buf_r = freemem; freemem += LA_MAX;
+la_write = 0; la_len = 0;
+la_tap = la_tap0 = 0; la_xf = 1; la_xf_step = 1;   // the read point @sample uses, the one it fades from, the fade (1 = none)
+la_snap = 1;   // the first sample takes the lookahead as it is then (the saved one at load, or after a rate change), no fade
+memset(la_buf_l, 0, LA_MAX);
+memset(la_buf_r, 0, LA_MAX);
+
+// Meter library gets the rest
+meter_init(freemem); freemem += 1380;
+
+input_peak_l = 0; input_peak_r = 0;
+output_peak_l = 0; output_peak_r = 0;
+gr_meter_db = 0;
+gate_open_flag = 0;
+prev_LMB = 0; prev_RMB = 0; frame_last_timer = 0;
+
+rk_ps_init(200);
+rk_link_init(14, 14, freemem); freemem += 64;
+rk_link_exclude(14);
+
+
+function calc_biquad_hpf(fc, q)
+  local(w0, alpha, cs, a0i)
+(
+  w0 = 2 * $pi * fc / srate;
+  alpha = sin(w0) / (2 * q);
+  cs = cos(w0);
+  a0i = 1 / (1 + alpha);
+  sc_hp_a0 = ((1 + cs) / 2) * a0i;
+  sc_hp_a1 = (-(1 + cs)) * a0i;
+  sc_hp_a2 = ((1 + cs) / 2) * a0i;
+  sc_hp_b1 = (-2 * cs) * a0i;
+  sc_hp_b2 = (1 - alpha) * a0i;
+);
+
+function calc_biquad_lpf(fc, q)
+  local(w0, alpha, cs, a0i)
+(
+  w0 = 2 * $pi * fc / srate;
+  alpha = sin(w0) / (2 * q);
+  cs = cos(w0);
+  a0i = 1 / (1 + alpha);
+  sc_lp_a0 = ((1 - cs) / 2) * a0i;
+  sc_lp_a1 = (1 - cs) * a0i;
+  sc_lp_a2 = ((1 - cs) / 2) * a0i;
+  sc_lp_b1 = (-2 * cs) * a0i;
+  sc_lp_b2 = (1 - alpha) * a0i;
+);
+
+
+function recalc_dsp()
+  local(la_samps)
+(
+  atk_coeff = exp(-1 / max(1, slider3 * 0.001 * srate));
+  rel_coeff = exp(-1 / max(1, slider5 * 0.001 * srate));
+  hold_samps = (slider4 * 0.001 * srate) | 0;
+
+  thresh_db = slider1;
+  hysteresis_db = slider2;
+  close_db = thresh_db - hysteresis_db;
+  thresh_lin = 10 ^ (thresh_db / 20);
+  close_lin = 10 ^ (close_db / 20);
+
+  range_db = slider6;
+  range_lin = range_db <= -79.5 ? 0 : 10 ^ (range_db / 20);
+
+  la_samps = max(0, (slider7 * 0.001 * srate) | 0);
+  la_samps = min(la_samps, LA_MAX - 1);
+  la_len = la_samps;
+  la_xf_step = 1 / max(0.01 * srate, 1);   // @sample fades to a new la_len over 10 ms
+
+  rms_coeff = exp(-1 / max(1, 0.010 * srate));
+  calc_biquad_hpf(slider8, 0.707);
+  calc_biquad_lpf(slider9, 0.707);
+  mix_wet = slider13 / 100;
+  mix_dry = 1 - mix_wet;
+  // Range and Mix glide through a 5 ms one-pole in @sample (gt_range_s, gt_mix_s); SC Listen
+  // crossfades over 5 ms (gt_lw). A jump of any of them stepped the output in one sample (stress
+  // test 2026-10-02; Range shows only while the gate is closed).
+  gt_sm_c    = 1 - exp(-1 / max(0.005 * srate, 1));
+  gt_lw_step = 1 / max(0.005 * srate, 1);
+);
+
+recalc_dsp();
+
+
+@slider
+recalc_dsp();
+rk_link_on_slider();
+
+@serialize
+file_var(0, rk_ps_en_play);
+file_var(0, rk_ps_en_rec);
+file_var(0, rk_ps_en_stop);
+file_var(0, rk_ps_inited);
+
+@block
+// Snap on first block (avoids ramp on load/reset)
+snap_params ? ( recalc_dsp(); snap_params = 0; );
+atomic_get(dsp_dirty) ? ( recalc_dsp(); atomic_set(dsp_dirty, 0); );
+rk_link_pull() ? ( recalc_dsp(); );
+
+// PDC: only written here per REAPER best practice
+pdc_delay = la_len;
+pdc_bot_ch = 0; pdc_top_ch = 2;
+
+// RMS amplitude — computed once per block from power accumulator (no sqrt in @sample)
+gate_rms_amp = sqrt(max(0, det_rms_pwr));
+gr_peak_gain > 0.0001 ? gate_gr_db = 20 * log10(gr_peak_gain) : gate_gr_db = -80;
+gr_peak_gain = 1.0;  // reset — @sample accumulates min(gate_gain) into this
+
+// Host GR meter (negative = reduction)
+ext_gr_meter = min(0, gate_gr_db);
+rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
+
+@sample
+rk_ps_tick();
+rk_ps_active ? (
+
+// Glides (see recalc_dsp). Seated on the first sample after an @init (la_snap, cleared at the
+// lookahead write below), so a project opens at its saved settings with no ramp.
+la_snap ? ( gt_range_s = range_lin; gt_mix_s = mix_wet; gt_lw = slider10 == 1 ? 1 : 0; );
+gt_range_s += (range_lin - gt_range_s) * gt_sm_c;
+gt_mix_s   += (mix_wet - gt_mix_s) * gt_sm_c;
+// Land exactly: Range -INF and Mix 0% are 0, and a one-pole heading to 0 would otherwise sit on a
+// denormal forever (CPU, not sound; independent review 2026-10-04).
+abs(range_lin - gt_range_s) < 0.000001 ? gt_range_s = range_lin;
+abs(mix_wet - gt_mix_s) < 0.000001 ? gt_mix_s = mix_wet;
+
+// Input metering
+input_peak_l = max(input_peak_l * mtr_pk_decay, abs(spl0));
+input_peak_r = max(input_peak_r * mtr_pk_decay, abs(spl1));
+
+// Lookahead write. A Lookahead change fades from the old read point to the new over 10 ms, one change
+// at a time, so a drag follows in 10 ms steps (as DDC and the De-Esser). It used to jump to the new
+// read point: a click on every move (rk_vu_audit/lookahead_run.ps1 -Stem Gate).
+la_buf_l[la_write] = spl0;
+la_buf_r[la_write] = spl1;
+la_snap ? ( la_tap = la_tap0 = la_len; la_xf = 1; la_snap = 0; );
+la_xf >= 1 && la_tap != la_len ? ( la_tap0 = la_tap; la_tap = la_len; la_xf = 0; );
+la_read = (la_write - la_tap + LA_MAX) & (LA_MAX - 1);
+la_xf < 1 ? (
+  la_read0 = (la_write - la_tap0 + LA_MAX) & (LA_MAX - 1);
+  dry_l = la_buf_l[la_read0] + (la_buf_l[la_read] - la_buf_l[la_read0]) * la_xf;
+  dry_r = la_buf_r[la_read0] + (la_buf_r[la_read] - la_buf_r[la_read0]) * la_xf;
+  la_xf = min(la_xf + la_xf_step, 1);
+) : (
+  dry_l = la_buf_l[la_read];
+  dry_r = la_buf_r[la_read];
+);
+la_write = (la_write + 1) & (LA_MAX - 1);
+
+// Sidechain source
+slider12 == 0 ? ( sc_l = spl0; sc_r = spl1; ) : ( sc_l = spl2; sc_r = spl3; );
+
+// SC HPF biquad (DF1)
+sc_hp_out_l = sc_hp_a0 * (sc_l + cDenorm) + sc_hp_a1 * sc_hp_x1_l + sc_hp_a2 * sc_hp_x2_l
+            - sc_hp_b1 * sc_hp_y1_l - sc_hp_b2 * sc_hp_y2_l;
+sc_hp_x2_l = sc_hp_x1_l; sc_hp_x1_l = sc_l;
+sc_hp_y2_l = sc_hp_y1_l; sc_hp_y1_l = sc_hp_out_l;
+
+sc_hp_out_r = sc_hp_a0 * (sc_r + cDenorm) + sc_hp_a1 * sc_hp_x1_r + sc_hp_a2 * sc_hp_x2_r
+            - sc_hp_b1 * sc_hp_y1_r - sc_hp_b2 * sc_hp_y2_r;
+sc_hp_x2_r = sc_hp_x1_r; sc_hp_x1_r = sc_r;
+sc_hp_y2_r = sc_hp_y1_r; sc_hp_y1_r = sc_hp_out_r;
+
+// SC LPF biquad (DF1)
+sc_filt_l = sc_lp_a0 * (sc_hp_out_l + cDenorm) + sc_lp_a1 * sc_lp_x1_l + sc_lp_a2 * sc_lp_x2_l
+          - sc_lp_b1 * sc_lp_y1_l - sc_lp_b2 * sc_lp_y2_l;
+sc_lp_x2_l = sc_lp_x1_l; sc_lp_x1_l = sc_hp_out_l;
+sc_lp_y2_l = sc_lp_y1_l; sc_lp_y1_l = sc_filt_l;
+
+sc_filt_r = sc_lp_a0 * (sc_hp_out_r + cDenorm) + sc_lp_a1 * sc_lp_x1_r + sc_lp_a2 * sc_lp_x2_r
+          - sc_lp_b1 * sc_lp_y1_r - sc_lp_b2 * sc_lp_y2_r;
+sc_lp_x2_r = sc_lp_x1_r; sc_lp_x1_r = sc_hp_out_r;
+sc_lp_y2_r = sc_lp_y1_r; sc_lp_y1_r = sc_filt_r;
+
+// Detector
+slider11 == 0 ? (
+  // Peak
+  det_in = max(abs(sc_filt_l), abs(sc_filt_r));
+  det_in > det_env ? det_env = det_in
+                   : det_env += (det_in - det_env) * (1 - rel_coeff);
+) : (
+  // RMS — smooth in power domain; sqrt done once per block (gate_rms_amp)
+  det_in = (sc_filt_l * sc_filt_l + sc_filt_r * sc_filt_r) * 0.5;
+  det_rms_pwr += (det_in - det_rms_pwr) * (1 - rms_coeff);
+  det_env = gate_rms_amp;  // amplitude updated each @block, 1 block latency (acceptable)
+);
+det_level = det_env;
+
+// Gate FSM
+gate_state == GATE_CLOSED ? (
+  det_level >= thresh_lin ? gate_state = GATE_ATTACK;
+) : gate_state == GATE_ATTACK ? (
+  gate_gain += (1 - gate_gain) * (1 - atk_coeff);
+  gate_gain >= 0.999 ? ( gate_gain = 1; gate_state = GATE_OPEN; );
+  det_level < close_lin ? ( gate_state = GATE_HOLD; gate_hold_count = hold_samps; );
+) : gate_state == GATE_OPEN ? (
+  gate_gain = 1;
+  det_level < close_lin ? ( gate_state = GATE_HOLD; gate_hold_count = hold_samps; );
+) : gate_state == GATE_HOLD ? (
+  gate_gain = 1;
+  det_level >= thresh_lin ? gate_state = GATE_OPEN
+  : ( gate_hold_count -= 1; gate_hold_count <= 0 ? gate_state = GATE_RELEASE; );
+) : gate_state == GATE_RELEASE ? (
+  gate_gain += (gt_range_s - gate_gain) * (1 - rel_coeff);
+  gate_gain <= gt_range_s + 0.001 ? ( gate_gain = gt_range_s; gate_state = GATE_CLOSED; );
+  det_level >= thresh_lin ? gate_state = GATE_ATTACK;
+);
+
+gate_gain = max(gt_range_s, min(1, gate_gain));
+
+// GR metering — track worst gate_gain this block (log10 computed in @block)
+gate_gain < gr_peak_gain ? gr_peak_gain = gate_gain;
+gate_open_flag = (gate_state == GATE_OPEN || gate_state == GATE_HOLD || gate_state == GATE_ATTACK);
+
+// Apply. SC Listen crossfades over 5 ms (gt_lw 0..1); at rest the output is exactly the gated
+// mix (0) or the filtered sidechain (1). The gated mix runs every sample so the fade has both.
+wet_l = dry_l * gate_gain;
+wet_r = dry_r * gate_gain;
+gt_out_l = wet_l * gt_mix_s + dry_l * (1 - gt_mix_s);
+gt_out_r = wet_r * gt_mix_s + dry_r * (1 - gt_mix_s);
+gt_lw = slider10 == 1 ? min(gt_lw + gt_lw_step, 1) : max(gt_lw - gt_lw_step, 0);
+gt_lw <= 0 ? (
+  spl0 = gt_out_l; spl1 = gt_out_r;
+) : gt_lw >= 1 ? (
+  spl0 = sc_filt_l; spl1 = sc_filt_r;
+) : (
+  spl0 = gt_out_l + (sc_filt_l - gt_out_l) * gt_lw;
+  spl1 = gt_out_r + (sc_filt_r - gt_out_r) * gt_lw;
+);
+
+output_peak_l = max(output_peak_l * mtr_pk_decay, abs(spl0));
+output_peak_r = max(output_peak_r * mtr_pk_decay, abs(spl1));
+gr_meter_db += (gate_gr_db - gr_meter_db) * 0.15;
+meter_process_sample(spl0, spl1);
+
+);
+
+
+@gfx 560 520
+gfx_clear = 0x443D38;
+// 0x200 (embedded click-through) is now armed conditionally inside the
+// embedded branch — only over dead zones — see below.
+
+rk_link_key = gfx_getchar();
+mx = mouse_x; my = mouse_y;
+LMB = mouse_cap & 1; RMB = mouse_cap & 2;
+CTRL = mouse_cap & 4; SHIFT = mouse_cap & 8;
+lmb_down = LMB && !prev_LMB;
+rmb_down = RMB && !prev_RMB;
+frame_wheel = mouse_wheel / 120; mouse_wheel = 0;
+timer = time_precise();
+dt = min(timer - frame_last_timer, 0.05);
+frame_last_timer = timer;
+hv_speed = 11;
+ret = max(1, gfx_ext_retina);
+rk_link_menu_gate();
+
+// C1-inspired palette
+bg_r = 0.22; bg_g = 0.24; bg_b = 0.27;
+ac_r = 0.00; ac_g = 0.70; ac_b = 0.85;
+gr_r = 0.90; gr_g = 0.35; gr_b = 0.15;
+op_r = 0.15; op_g = 0.85; op_b = 0.35;
+gn_r = 0.20; gn_g = 0.78; gn_b = 0.35;  // green for gate knobs
+// EON theme: the bridge mirrors the theme band into this plugin's own gmem
+// segment (ReaKitGate); follow it when live. The native palette above is
+// re-set every frame, so only the themed branch is needed (no else).
+rk_theme_apply();
+sk_kp = (gmem[GS_THEME_ID] > 0 && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
+gmem[GS_THEME_ID] > 0 ? (
+  bg_r=gmem[GS_THEME_BASE   ]; bg_g=gmem[GS_THEME_BASE+1 ]; bg_b=gmem[GS_THEME_BASE+2 ];  // BG
+  ac_r=gmem[GS_THEME_BASE+12]; ac_g=gmem[GS_THEME_BASE+13]; ac_b=gmem[GS_THEME_BASE+14];  // ACCENT
+  gn_r=gmem[GS_THEME_BASE+12]; gn_g=gmem[GS_THEME_BASE+13]; gn_b=gmem[GS_THEME_BASE+14];  // ACCENT (gate knobs)
+  gr_r=gmem[GS_THEME_BASE+15]; gr_g=gmem[GS_THEME_BASE+16]; gr_b=gmem[GS_THEME_BASE+17];  // ACCENT2
+  _th_tx_r=gmem[GS_THEME_BASE+6]; _th_tx_g=gmem[GS_THEME_BASE+7]; _th_tx_b=gmem[GS_THEME_BASE+8]; // TEXT
+  _th_td_r=gmem[GS_THEME_BASE+9]; _th_td_g=gmem[GS_THEME_BASE+10]; _th_td_b=gmem[GS_THEME_BASE+11]; // TEXT_DIM
+) : (
+  _th_tx_r=0.92; _th_tx_g=0.90; _th_tx_b=0.86;   // native title cream
+  _th_td_r=0.50; _th_td_g=0.50; _th_td_b=0.52;   // native dim grey
+);
+
+gfx_set(bg_r, bg_g, bg_b, 1);
+gfx_rect(0, 0, gfx_w, gfx_h);
+
+is_embedded = (gfx_ext_flags & 1);
+
+is_embedded ? (
+
+// ═══════════════════════════════════════════════════════════════════
+//  EMBEDDED — Threshold knob + GR bar + gate state + Floor knob
+// ═══════════════════════════════════════════════════════════════════
+
+  gfx_ext_flags & 0x200 ? gfx_ext_flags -= 0x200;
+  emb_widget_active = 0;
+
+  emb_cx = gfx_w * 0.5;
+
+  emb_top_h = gfx_h * 0.50;
+  emb_kr = min(gfx_w * 0.28, emb_top_h * 0.30);
+  emb_kr = max(emb_kr, 10);
+  emb_ky = emb_top_h * 0.38;
+
+  m = km + 0 * KS;
+  nv = ssl_knob_interact(m, emb_cx, emb_ky, emb_kr, slider1, -80, 0, -40, 81);
+  emb_widget_active |= m[6];
+  nv = floor(nv * 2 + 0.5) / 2; nv = max(-80, min(0, nv));
+  nv != slider1 ? ( slider1 = nv; slider_automate(1); atomic_set(dsp_dirty, 1); );
+  rk_role_col(4, 1, gn_r, gn_g, gn_b);  // THRESHOLD — dynamics role
+  rk_knob_draw(sk_kp,emb_cx, emb_ky, emb_kr, slider1, -80, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 9, bg_r, bg_g, bg_b);
+
+  emb_lf = max(7, floor(min(gfx_w * 0.12, emb_top_h * 0.08) * ret));
+  emb_vf = max(7, floor(min(gfx_w * 0.10, emb_top_h * 0.07) * ret));
+  gfx_setfont(1, "Arial", emb_lf, 'b'); gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
+  gfx_measurestr("THRESH", tw, th);
+  gfx_x = emb_cx - tw / 2; gfx_y = emb_ky + emb_kr + max(4, emb_top_h * 0.05);
+  gfx_drawstr("THRESH");
+  sprintf(#tv, "%.1f dB", slider1);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", emb_vf);
+  gfx_measurestr(#tv, tw, th); gfx_x = emb_cx - tw / 2; gfx_y += emb_lf + 2;
+  gfx_drawstr(#tv);
+
+  // GR bar
+  emb_gr_y = emb_top_h + 4;
+  emb_gr_h = max(8, gfx_h * 0.08);
+  emb_gr_w = gfx_w - 12;
+  gfx_set(0.05, 0.05, 0.07, 1);
+  gfx_rect(6, emb_gr_y, emb_gr_w, emb_gr_h);
+  gr_norm = max(0, min(1, -gr_meter_db / 40));
+  gr_fill_w = gr_norm * emb_gr_w;
+  gr_fill_w > 0 ? (
+    gfx_set(gr_r, gr_g, gr_b, 0.85);
+    gfx_rect(6 + emb_gr_w - gr_fill_w, emb_gr_y, gr_fill_w, emb_gr_h);
+  );
+  gfx_set(0.50, 0.50, 0.52, 1);
+  gfx_setfont(1, "Arial", max(6, floor(emb_gr_h * 0.65 * ret)));
+  sprintf(#grl, "GR: %.1f dB", gr_meter_db);
+  gfx_measurestr(#grl, tw, th);
+  gfx_x = 6 + (emb_gr_w - tw) / 2; gfx_y = emb_gr_y + (emb_gr_h - th) / 2;
+  gfx_drawstr(#grl);
+
+  // Gate state
+  emb_st_y = emb_gr_y + emb_gr_h + 6;
+  emb_st_h = max(10, gfx_h * 0.06);
+  gate_open_flag ? (
+    gfx_set(op_r, op_g, op_b, 0.90);
+    gfx_circle(emb_cx - 20, emb_st_y + emb_st_h / 2, max(3, emb_st_h * 0.35), 1);
+    gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
+    gfx_setfont(1, "Arial", max(7, floor(emb_st_h * 0.75 * ret)), 'b');
+    gfx_x = emb_cx - 10; gfx_y = emb_st_y + (emb_st_h - 8) / 2;
+    gfx_drawstr("OPEN");
+  ) : (
+    gfx_set(0.30, 0.12, 0.08, 0.90);
+    gfx_circle(emb_cx - 20, emb_st_y + emb_st_h / 2, max(3, emb_st_h * 0.35), 1);
+    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
+    gfx_setfont(1, "Arial", max(7, floor(emb_st_h * 0.75 * ret)), 'b');
+    gfx_x = emb_cx - 16; gfx_y = emb_st_y + (emb_st_h - 8) / 2;
+    gfx_drawstr("CLOSED");
+  );
+
+  // Floor knob if space
+  emb_bot_y = emb_st_y + emb_st_h + 4;
+  emb_bot_h = gfx_h - emb_bot_y;
+  emb_bot_h > 40 ? (
+    emb_br = min(gfx_w * 0.22, emb_bot_h * 0.30); emb_br = max(emb_br, 9);
+    emb_by = emb_bot_y + emb_bot_h * 0.40;
+    m = km + 5 * KS;
+    nv = ssl_knob_interact(m, emb_cx, emb_by, emb_br, slider6, -80, 0, -80, 81);
+    emb_widget_active |= m[6];
+    nv = floor(nv + 0.5); nv = max(-80, min(0, nv));
+    nv != slider6 ? ( slider6 = nv; slider_automate(32); atomic_set(dsp_dirty, 1); );
+    rk_role_col(4, 1, gn_r, gn_g, gn_b);  // FLOOR/RANGE — dynamics role (dimmed)
+    rk_knob_draw(sk_kp,emb_cx, emb_by, emb_br, slider6, -80, 0, 0, m[0], sk_kbr * 0.65, sk_kbg * 0.65, sk_kbb * 0.65, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1, "Arial", max(7, floor(min(gfx_w * 0.10, emb_bot_h * 0.10) * ret)), 'b');
+    gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
+    gfx_measurestr("FLOOR", tw, th);
+    gfx_x = emb_cx - tw / 2; gfx_y = emb_by + emb_br + 3;
+    gfx_drawstr("FLOOR");
+  );
+
+  rk_link_draw_badge(gfx_w - 16*ret, gfx_h - 16*ret, 12*ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  emb_widget_active |= (mx >= gfx_w - 16*ret - 2 && mx <= gfx_w - 16*ret + 12*ret + 2 &&
+                        my >= gfx_h - 16*ret - 2 && my <= gfx_h - 16*ret + 12*ret + 2);
+
+  !emb_widget_active ? gfx_ext_flags |= 0x200;
+
+) : (
+  // House rule 3 (wiki 4.5): window up -> arm 0x200 always. The flag only routes
+  // clicks on the EMBED, which runs no @gfx pass while a window is open, so this
+  // is the only pass that can set it; a click on the strip then closes the window.
+  // An idle pass (& 2) leaves the flag alone.
+  !(gfx_ext_flags & 2) ? gfx_ext_flags |= 0x200;
+
+// ═══════════════════════════════════════════════════════════════════
+//  FLOATING — C1-style gate layout (optimized)
+// ═══════════════════════════════════════════════════════════════════
+
+  // ── Header bar ──
+  hdr_h = 28*ret;
+  gfx_set(0.27, 0.29, 0.32, 1);
+  gfx_rect(0, 0, gfx_w, hdr_h);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
+  gfx_setfont(1, "Arial", floor(max(10, hdr_h * 0.48) * ret), 'b');
+  gfx_x = 10*ret; gfx_y = (hdr_h - 12*ret) / 2;
+  gfx_drawstr("GATE");
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
+  gfx_setfont(1, "Arial", floor(max(8, hdr_h * 0.34) * ret));
+  gfx_x += 8*ret; gfx_drawstr("ReaKit");
+
+  // Gate state LED
+  gate_ind_x = 68*ret; gate_ind_y = hdr_h / 2;
+  gate_open_flag ? (
+    gfx_set(op_r, op_g, op_b, 0.90);
+    gfx_circle(gate_ind_x, gate_ind_y, 4*ret, 1);
+    gfx_set(op_r, op_g, op_b, 0.20);
+    gfx_circle(gate_ind_x, gate_ind_y, 7*ret, 0);
+  ) : (
+    gfx_set(0.30, 0.12, 0.10, 0.90);
+    gfx_circle(gate_ind_x, gate_ind_y, 4*ret, 1);
+  );
+
+  // ▸EON appearance cluster (shared lib): THEME · KNOB chips, no VU/SYNC
+  // (has_vu = 0). Interaction runs INSIDE rkth_cluster FIRST — an open
+  // panel swallows the click/wheel before the gear/badge or body widgets.
+  // NAME BAR row: opt-in, per instance. rkth_namebar() every frame so the
+  // chip tracks the slider even when it is changed from REAPER's own param
+  // list; the cluster never writes a host slider, it surfaces the pick.
+  rkth_namebar(gt_name_bar);
+  rkth_cluster_hdr(140*ret, 10*ret, 0, 0);
+  rkth_nb_pick >= 0 ? (
+    gt_name_bar = rkth_nb_pick; slider_automate(gt_name_bar); rkth_nb_pick = -1;
+  );
+
+  // Gear + badge
+  rk_gear_r = max(5*ret, hdr_h * 0.20);
+  rk_gear_x = gfx_w - rk_gear_r - 8*ret;
+  rk_gear_y = hdr_h / 2;
+  rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  rk_badge_sz = max(9*ret, hdr_h * 0.36);
+  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5*ret, rk_gear_y - rk_badge_sz / 2,
+                     rk_badge_sz, ac_r, ac_g, ac_b, mx, my, lmb_down);
+
+  gfx_set(0.15, 0.16, 0.19, 1);
+  gfx_line(0, hdr_h - 1, gfx_w, hdr_h - 1);
+
+
+  // ── Layout zones ──
+  body_y = hdr_h;
+  body_h = gfx_h - hdr_h;
+  mtr_strip_w = 44*ret;               // right meter strip
+  main_w = gfx_w - mtr_strip_w;       // everything left of meters
+  top_frac = 0.50;                     // top = curve area, bottom = knobs
+  top_h = floor(body_h * top_frac);
+  bot_h = body_h - top_h;
+  top_y = body_y;
+  bot_y = body_y + top_h;
+
+  // Left knob column width
+  left_w = floor(main_w * 0.18);
+  left_w = max(left_w, 70*ret);
+  left_cx = left_w / 2;
+
+  // Curve zone (right of left column)
+  cv_pad = 6*ret;
+  cv_x = left_w + cv_pad;
+  cv_y = top_y + cv_pad;
+  cv_w = main_w - left_w - cv_pad * 2;
+  cv_h = top_h - cv_pad * 2;
+  // Keep it roughly square but allow wider
+  cv_h = min(cv_h, cv_w * 1.0);
+  cv_w = max(cv_w, 80);
+  cv_h = max(cv_h, 80);
+
+
+  // ═══════════════════════════════════════════════════════════════
+  //  LEFT COLUMN: Threshold, Hysteresis, Floor
+  // ═══════════════════════════════════════════════════════════════
+  lk_r = min(left_w * 0.20, top_h * 0.09);
+  lk_r = max(lk_r, 11);
+  lk_lf = max(7, floor(lk_r * 0.34 * ret));
+  lk_vf = max(6, floor(lk_r * 0.26 * ret));
+  lk_small = lk_r * 0.62; lk_small = max(lk_small, 9);
+
+  // Threshold (green, compact)
+  thr_cx = left_cx; thr_cy = top_y + top_h * 0.20;
+  m = km + 0 * KS;
+  nv = ssl_knob_interact(m, thr_cx, thr_cy, lk_r, slider1, -80, 0, -40, 81);
+  nv = floor(nv * 2 + 0.5) / 2; nv = max(-80, min(0, nv));
+  nv != slider1 ? ( slider1 = nv; slider_automate(1); atomic_set(dsp_dirty, 1); );
+  rk_role_col(4, 1, gn_r, gn_g, gn_b);  // THRESHOLD — dynamics role
+  rk_knob_draw(sk_kp,thr_cx, thr_cy, lk_r, slider1, -80, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 9, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", lk_lf, 'b');
+  gfx_measurestr("THRESH", tw, th);
+  gfx_x = thr_cx - tw / 2; gfx_y = thr_cy + lk_r + 4*ret; gfx_drawstr("THRESH");
+  sprintf(#t1, "%.1f dB", slider1);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", lk_vf);
+  gfx_measurestr(#t1, tw, th);
+  gfx_x = thr_cx - tw / 2; gfx_y += lk_lf + 1; gfx_drawstr(#t1);
+
+  // Hysteresis (small)
+  hyst_cx = left_cx; hyst_cy = top_y + top_h * 0.48;
+  m = km + 1 * KS;
+  nv = ssl_knob_interact(m, hyst_cx, hyst_cy, lk_small, slider2, 0, 20, 6, 21);
+  nv = floor(nv * 2 + 0.5) / 2; nv = max(0, min(20, nv));
+  nv != slider2 ? ( slider2 = nv; slider_automate(2); atomic_set(dsp_dirty, 1); );
+  rk_role_col(4, 1, gn_r, gn_g, gn_b);  // HYSTERESIS — dynamics role (threshold-adjunct, dimmed)
+  rk_knob_draw(sk_kp,hyst_cx, hyst_cy, lk_small, slider2, 0, 20, 0, m[0], sk_kbr * 0.50, sk_kbg * 0.50, sk_kbb * 0.50, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", max(6, floor(lk_small * 0.38 * ret)), 'b');
+  gfx_measurestr("HYST", tw, th);
+  gfx_x = hyst_cx - tw / 2; gfx_y = hyst_cy + lk_small + 2*ret; gfx_drawstr("HYST");
+  sprintf(#h1, "%.1f", slider2);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", max(6, floor(lk_small * 0.30 * ret)));
+  gfx_measurestr(#h1, tw, th);
+  gfx_x = hyst_cx - tw / 2; gfx_y += max(6, floor(lk_small * 0.38 * ret)) + 1; gfx_drawstr(#h1);
+
+  // Floor (green, compact — same size as threshold)
+  flr_cx = left_cx; flr_cy = top_y + top_h * 0.76;
+  m = km + 5 * KS;
+  nv = ssl_knob_interact(m, flr_cx, flr_cy, lk_r, slider6, -80, 0, -80, 81);
+  nv = floor(nv + 0.5); nv = max(-80, min(0, nv));
+  nv != slider6 ? ( slider6 = nv; slider_automate(32); atomic_set(dsp_dirty, 1); );
+  rk_role_col(4, 1, gn_r, gn_g, gn_b);  // FLOOR/RANGE — dynamics role (dimmed)
+  rk_knob_draw(sk_kp,flr_cx, flr_cy, lk_r, slider6, -80, 0, 0, m[0], sk_kbr * 0.65, sk_kbg * 0.65, sk_kbb * 0.65, 9, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", lk_lf, 'b');
+  gfx_measurestr("FLOOR", tw, th);
+  gfx_x = flr_cx - tw / 2; gfx_y = flr_cy + lk_r + 4*ret; gfx_drawstr("FLOOR");
+  slider6 <= -79.5 ? sprintf(#f1, "-INF") : sprintf(#f1, "%.0f dB", slider6);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", lk_vf);
+  gfx_measurestr(#f1, tw, th);
+  gfx_x = flr_cx - tw / 2; gfx_y += lk_lf + 1; gfx_drawstr(#f1);
+
+  // Left column divider
+  gfx_set(0.14, 0.15, 0.18, 0.6);
+  gfx_line(left_w - 1, top_y + 4*ret, left_w - 1, top_y + top_h - 4*ret);
+
+
+  // ═══════════════════════════════════════════════════════════════
+  //  TRANSFER CURVE
+  // ═══════════════════════════════════════════════════════════════
+  // Dark inset background
+  gfx_set(0.04, 0.04, 0.06, 1);
+  gfx_rect(cv_x, cv_y, cv_w, cv_h);
+
+  // Grid
+  gfx_set(0.14, 0.14, 0.17, 0.5);
+  db_min = -80; db_max = 0;
+  i = 1; loop(7,
+    gx_pos = cv_x + (i / 8) * cv_w;
+    gy_pos = cv_y + cv_h - (i / 8) * cv_h;
+    gfx_line(gx_pos, cv_y, gx_pos, cv_y + cv_h);
+    gfx_line(cv_x, gy_pos, cv_x + cv_w, gy_pos);
+    i += 1;
+  );
+
+  // Unity diagonal
+  gfx_set(0.22, 0.22, 0.26, 0.4);
+  gfx_line(cv_x, cv_y + cv_h, cv_x + cv_w, cv_y);
+
+  // Gate transfer curve
+  gfx_set(ac_r, ac_g, ac_b, 1);
+  cv_first = 1;
+  cv_steps = max(cv_w, 80);
+  x = 0;
+  while (
+    in_db = db_min + x * (db_max - db_min);
+    in_db >= thresh_db ? out_db = in_db
+    : in_db >= close_db ? (
+      hyst_frac = (in_db - close_db) / max(0.01, thresh_db - close_db);
+      out_db = range_db + hyst_frac * (in_db - range_db);
+    ) : out_db = range_db;
+    px = cv_x + x * cv_w;
+    py = cv_y + cv_h - (out_db - db_min) / (db_max - db_min) * cv_h;
+    py = max(cv_y, min(cv_y + cv_h, py));
+    cv_first ? ( gfx_x = px; gfx_y = py; cv_first = 0; ) : gfx_lineto(px, py, 1);
+    (x += 1.0 / cv_steps) <= 1;
+  );
+
+  // Threshold + close threshold horizontal lines
+  thr_norm = (thresh_db - db_min) / (db_max - db_min);
+  thr_py = cv_y + cv_h - thr_norm * cv_h;
+  gfx_set(ac_r, ac_g, ac_b, 0.25);
+  gfx_line(cv_x, thr_py, cv_x + cv_w, thr_py);
+
+  close_norm = (close_db - db_min) / (db_max - db_min);
+  cls_py = cv_y + cv_h - close_norm * cv_h;
+  hysteresis_db > 0.5 ? (
+    gfx_set(ac_r * 0.4, ac_g * 0.4, ac_b * 0.4, 0.18);
+    gfx_line(cv_x, cls_py, cv_x + cv_w, cls_py);
+    // Hysteresis zone tint
+    gfx_set(ac_r, ac_g, ac_b, 0.03);
+    hz_x = cv_x + close_norm * cv_w;
+    hz_w = (thr_norm - close_norm) * cv_w;
+    gfx_rect(hz_x, cv_y, hz_w, cv_h);
+  );
+
+  // Operating point dot
+  det_level > 0.000001 ? (
+    det_db = 20 * log10(det_level);
+    det_db = max(-80, min(0, det_db));
+    actual_out_db = det_db + gate_gr_db;
+    actual_out_db = max(-80, min(0, actual_out_db));
+    dot_x = cv_x + (det_db - db_min) / (db_max - db_min) * cv_w;
+    dot_y = cv_y + cv_h - (actual_out_db - db_min) / (db_max - db_min) * cv_h;
+    dot_y = max(cv_y, min(cv_y + cv_h, dot_y));
+    gate_open_flag ? gfx_set(op_r, op_g, op_b, 1) : gfx_set(gr_r, gr_g, gr_b, 1);
+    gfx_circle(dot_x, dot_y, 3, 1);
+    gfx_set(gfx_r, gfx_g, gfx_b, 0.18);
+    gfx_circle(dot_x, dot_y, 6, 0);
+  );
+
+  // Axis labels
+  cv_af = max(7, floor(min(cv_w * 0.04, 9) * ret));
+  gfx_set(0.38, 0.38, 0.42, 0.8);
+  gfx_setfont(1, "Arial", cv_af);
+  gfx_measurestr("IN", tw, th);
+  gfx_x = cv_x + cv_w - tw - 3; gfx_y = cv_y + cv_h - th - 2; gfx_drawstr("IN");
+  gfx_measurestr("OUT", tw, th);
+  gfx_x = cv_x + 3; gfx_y = cv_y + 2; gfx_drawstr("OUT");
+
+  // dB scale labels on left edge
+  gfx_setfont(1, "Arial", max(6, floor(min(cv_w * 0.035, 7) * ret)));
+  gfx_set(0.35, 0.35, 0.38, 0.6);
+  i = 0; loop(5,
+    db_val = -80 + i * 20;
+    sprintf(#axl, "%d", db_val);
+    gfx_measurestr(#axl, tw, th);
+    ax_y = cv_y + cv_h - (i / 4) * cv_h;
+    gfx_x = cv_x - tw - 2; gfx_y = ax_y - th / 2;
+    gfx_drawstr(#axl);
+    i += 1;
+  );
+
+  // Curve border
+  gfx_set(0.22, 0.22, 0.26, 0.5);
+  gfx_rect(cv_x, cv_y, cv_w, 1);
+  gfx_rect(cv_x, cv_y + cv_h - 1, cv_w, 1);
+  gfx_rect(cv_x, cv_y, 1, cv_h);
+  gfx_rect(cv_x + cv_w - 1, cv_y, 1, cv_h);
+
+
+  // ═══════════════════════════════════════════════════════════════
+  //  RIGHT METER STRIP (custom vertical bars: GR + IN + OUT)
+  // ═══════════════════════════════════════════════════════════════
+  ms_x = main_w + 2*ret;
+  ms_y = top_y + 6*ret;
+  ms_h = body_h - 24*ret;
+  ms_bar_w = 8*ret;
+  ms_gap = 3*ret;
+  ms_label_font = max(6, floor(6 * ret));
+
+  // Vertical separator
+  gfx_set(0.14, 0.15, 0.18, 0.5);
+  gfx_line(main_w, top_y + 3*ret, main_w, gfx_h - 3*ret);
+
+  // ── GR bar (custom vertical, red, fills downward from top) ──
+  gr_bar_x = ms_x + 2;
+  gfx_set(0.05, 0.05, 0.07, 1);
+  gfx_rect(gr_bar_x, ms_y, ms_bar_w, ms_h);
+  gr_norm = max(0, min(1, -gr_meter_db / 40));
+  gr_fill_h = gr_norm * ms_h;
+  gr_fill_h > 0.5 ? (
+    gfx_set(gr_r, gr_g, gr_b, 0.85);
+    gfx_rect(gr_bar_x + 1, ms_y + 1, ms_bar_w - 2, gr_fill_h);
+  );
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", ms_label_font);
+  gfx_measurestr("GR", tw, th);
+  gfx_x = gr_bar_x + (ms_bar_w - tw) / 2; gfx_y = ms_y + ms_h + 2; gfx_drawstr("GR");
+
+  // ── IN level bar (teal, fills upward from bottom) ──
+  in_bar_x = gr_bar_x + ms_bar_w + ms_gap;
+  gfx_set(0.05, 0.05, 0.07, 1);
+  gfx_rect(in_bar_x, ms_y, ms_bar_w, ms_h);
+  in_pk = max(input_peak_l, input_peak_r);
+  in_pk_db = in_pk > 0.000001 ? 20 * log10(in_pk) : -80;
+  in_norm = max(0, min(1, (in_pk_db + 60) / 60));
+  in_fill_h = in_norm * ms_h;
+  in_fill_h > 0.5 ? (
+    gfx_set(ac_r * 0.6, ac_g * 0.6, ac_b * 0.6, 0.80);
+    gfx_rect(in_bar_x + 1, ms_y + ms_h - in_fill_h, ms_bar_w - 2, in_fill_h - 1);
+  );
+  // Threshold tick
+  thr_tick_norm = max(0, min(1, (thresh_db + 60) / 60));
+  thr_tick_y = ms_y + ms_h - thr_tick_norm * ms_h;
+  gfx_set(1, 1, 1, 0.5);
+  gfx_line(in_bar_x, thr_tick_y, in_bar_x + ms_bar_w, thr_tick_y);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
+  gfx_measurestr("IN", tw, th);
+  gfx_x = in_bar_x + (ms_bar_w - tw) / 2; gfx_y = ms_y + ms_h + 2; gfx_drawstr("IN");
+
+  // ── OUT level bar (green/teal, fills upward) ──
+  out_bar_x = in_bar_x + ms_bar_w + ms_gap;
+  gfx_set(0.05, 0.05, 0.07, 1);
+  gfx_rect(out_bar_x, ms_y, ms_bar_w, ms_h);
+  out_pk = max(output_peak_l, output_peak_r);
+  out_pk_db = out_pk > 0.000001 ? 20 * log10(out_pk) : -80;
+  out_norm = max(0, min(1, (out_pk_db + 60) / 60));
+  out_fill_h = out_norm * ms_h;
+  out_fill_h > 0.5 ? (
+    gfx_set(op_r * 0.7, op_g * 0.7, op_b * 0.7, 0.75);
+    gfx_rect(out_bar_x + 1, ms_y + ms_h - out_fill_h, ms_bar_w - 2, out_fill_h - 1);
+  );
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
+  gfx_measurestr("OUT", tw, th);
+  gfx_x = out_bar_x + (ms_bar_w - tw) / 2; gfx_y = ms_y + ms_h + 2; gfx_drawstr("OUT");
+
+  // dB scale ticks (shared, right of OUT bar)
+  gfx_setfont(1, "Arial", max(5, floor(5 * ret)));
+  gfx_set(0.38, 0.38, 0.40, 0.5);
+  i = 0; loop(4,
+    tick_db = -i * 20;
+    tick_y = ms_y + ms_h - ((tick_db + 60) / 60) * ms_h;
+    tick_y >= ms_y && tick_y <= ms_y + ms_h ? (
+      gfx_line(out_bar_x + ms_bar_w + 1, tick_y, out_bar_x + ms_bar_w + 3, tick_y);
+    );
+    i += 1;
+  );
+
+
+  // ═══════════════════════════════════════════════════════════════
+  //  BOTTOM: divider + time knobs row + SC/toggle row
+  // ═══════════════════════════════════════════════════════════════
+  gfx_set(0.14, 0.15, 0.18, 0.6);
+  gfx_line(6*ret, bot_y, main_w - 6*ret, bot_y);
+
+  brow1_h = bot_h * 0.48;
+  brow2_h = bot_h * 0.38;
+  legend_h = bot_h - brow1_h - brow2_h;  // remaining for legend
+  brow1_y = bot_y + 4*ret;
+  brow2_y = brow1_y + brow1_h + 2*ret;
+
+  // Row 1 knob sizing
+  bk_r = min(main_w * 0.038, brow1_h * 0.24);
+  bk_r = max(bk_r, 11);
+  bk_lf = max(7, floor(bk_r * 0.32 * ret));
+  bk_vf = max(6, floor(bk_r * 0.24 * ret));
+  bk_cy = brow1_y + brow1_h * 0.38;
+  bk_label_y = bk_cy + bk_r + 4*ret;
+  col5 = main_w / 5;
+
+  // Attack
+  bk_cx = col5 * 0.5;
+  m = km + 2 * KS;
+  nv = ssl_knob_interact(m, bk_cx, bk_cy, bk_r, slider3, 0.01, 5, 0.5, 50);
+  nv = floor(nv * 100 + 0.5) / 100; nv = max(0.01, min(5, nv));
+  nv != slider3 ? ( slider3 = nv; slider_automate(4); atomic_set(dsp_dirty, 1); );
+  rk_role_col(5, 1, ac_r, ac_g, ac_b);  // ATTACK — time role
+  rk_knob_draw(sk_kp,bk_cx, bk_cy, bk_r, slider3, 0.01, 5, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", bk_lf, 'b');
+  gfx_measurestr("ATK", tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y; gfx_drawstr("ATK");
+  sprintf(#ba, "%.2f ms", slider3);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", bk_vf);
+  gfx_measurestr(#ba, tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y + bk_lf + 1; gfx_drawstr(#ba);
+
+  // Hold
+  bk_cx = col5 * 1.5;
+  m = km + 3 * KS;
+  nv = ssl_knob_interact(m, bk_cx, bk_cy, bk_r, slider4, 0, 500, 50, 51);
+  nv = floor(nv + 0.5); nv = max(0, min(500, nv));
+  nv != slider4 ? ( slider4 = nv; slider_automate(8); atomic_set(dsp_dirty, 1); );
+  rk_role_col(5, 1, ac_r, ac_g, ac_b);  // HOLD — time role
+  rk_knob_draw(sk_kp,bk_cx, bk_cy, bk_r, slider4, 0, 500, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", bk_lf, 'b');
+  gfx_measurestr("HOLD", tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y; gfx_drawstr("HOLD");
+  sprintf(#bh, "%d ms", slider4);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", bk_vf);
+  gfx_measurestr(#bh, tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y + bk_lf + 1; gfx_drawstr(#bh);
+
+  // Release
+  bk_cx = col5 * 2.5;
+  m = km + 4 * KS;
+  nv = ssl_knob_interact(m, bk_cx, bk_cy, bk_r, slider5, 5, 2000, 100, 40);
+  nv = floor(nv + 0.5); nv = max(5, min(2000, nv));
+  nv != slider5 ? ( slider5 = nv; slider_automate(16); atomic_set(dsp_dirty, 1); );
+  rk_role_col(5, 1, ac_r, ac_g, ac_b);  // RELEASE — time role
+  rk_knob_draw(sk_kp,bk_cx, bk_cy, bk_r, slider5, 5, 2000, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", bk_lf, 'b');
+  gfx_measurestr("REL", tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y; gfx_drawstr("REL");
+  sprintf(#br, "%d ms", slider5);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", bk_vf);
+  gfx_measurestr(#br, tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y + bk_lf + 1; gfx_drawstr(#br);
+
+  // Lookahead
+  bk_cx = col5 * 3.5;
+  m = km + 6 * KS;
+  nv = ssl_knob_interact(m, bk_cx, bk_cy, bk_r, slider7, 0, 5, 1, 51);
+  nv = floor(nv * 10 + 0.5) / 10; nv = max(0, min(5, nv));
+  nv != slider7 ? ( slider7 = nv; slider_automate(64); atomic_set(dsp_dirty, 1); );
+  rk_knob_draw(sk_kp,bk_cx, bk_cy, bk_r, slider7, 0, 5, 0, m[0], 0.50, 0.55, 0.62, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", bk_lf, 'b');
+  gfx_measurestr("LOOK", tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y; gfx_drawstr("LOOK");
+  sprintf(#bl, "%.1f ms", slider7);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", bk_vf);
+  gfx_measurestr(#bl, tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y + bk_lf + 1; gfx_drawstr(#bl);
+
+  // Mix
+  bk_cx = col5 * 4.5;
+  m = km + 12 * KS;
+  nv = ssl_knob_interact(m, bk_cx, bk_cy, bk_r, slider13, 0, 100, 100, 101);
+  nv = floor(nv + 0.5); nv = max(0, min(100, nv));
+  nv != slider13 ? ( slider13 = nv; slider_automate(4096); atomic_set(dsp_dirty, 1); );
+  rk_knob_draw(sk_kp,bk_cx, bk_cy, bk_r, slider13, 0, 100, 0, m[0], 0.50, 0.55, 0.62, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", bk_lf, 'b');
+  gfx_measurestr("MIX", tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y; gfx_drawstr("MIX");
+  sprintf(#mx, "%d%%", slider13);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", bk_vf);
+  gfx_measurestr(#mx, tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk_label_y + bk_lf + 1; gfx_drawstr(#mx);
+
+
+  // ── Row 2: SC HPF, SC LPF, toggles ──
+  gfx_set(0.14, 0.15, 0.18, 0.5);
+  gfx_line(6*ret, brow2_y - 2*ret, main_w - 6*ret, brow2_y - 2*ret);
+
+  bk2_r = bk_r * 0.80; bk2_r = max(bk2_r, 9*ret);
+  bk2_cy = brow2_y + brow2_h * 0.38;
+  bk2_label_y = bk2_cy + bk2_r + 3*ret;
+  bk2_lf = max(6, floor(bk2_r * 0.32 * ret));
+  bk2_vf = max(6, floor(bk2_r * 0.24 * ret));
+
+  // SC HPF
+  bk_cx = col5 * 0.50;
+  m = km + 7 * KS;
+  nv = ssl_knob_interact(m, bk_cx, bk2_cy, bk2_r, slider8, 20, 2000, 80, 40);
+  nv = floor(nv + 0.5); nv = max(20, min(2000, nv));
+  nv != slider8 ? ( slider8 = nv; slider_automate(128); atomic_set(dsp_dirty, 1); );
+  rk_knob_draw(sk_kp,bk_cx, bk2_cy, bk2_r, slider8, 20, 2000, 0, m[0], 0.45, 0.48, 0.55, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", bk2_lf, 'b');
+  gfx_measurestr("SC HP", tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk2_label_y; gfx_drawstr("SC HP");
+  slider8 >= 1000 ? sprintf(#sh, "%.1fk", slider8 / 1000) : sprintf(#sh, "%d Hz", slider8);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", bk2_vf);
+  gfx_measurestr(#sh, tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk2_label_y + bk2_lf + 1; gfx_drawstr(#sh);
+
+  // SC LPF
+  bk_cx = col5 * 1.50;
+  m = km + 8 * KS;
+  nv = ssl_knob_interact(m, bk_cx, bk2_cy, bk2_r, slider9, 200, 20000, 12000, 40);
+  nv = floor(nv / 10 + 0.5) * 10; nv = max(200, min(20000, nv));
+  nv != slider9 ? ( slider9 = nv; slider_automate(256); atomic_set(dsp_dirty, 1); );
+  rk_knob_draw(sk_kp,bk_cx, bk2_cy, bk2_r, slider9, 200, 20000, 0, m[0], 0.45, 0.48, 0.55, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", bk2_lf, 'b');
+  gfx_measurestr("SC LP", tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk2_label_y; gfx_drawstr("SC LP");
+  slider9 >= 1000 ? sprintf(#sl, "%.1fk", slider9 / 1000) : sprintf(#sl, "%d Hz", slider9);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", bk2_vf);
+  gfx_measurestr(#sl, tw, th); gfx_x = bk_cx - tw / 2; gfx_y = bk2_label_y + bk2_lf + 1; gfx_drawstr(#sl);
+
+  // Toggle buttons — centered in space right of SC LP knob
+  tog_font = max(7, floor(min(main_w * 0.016, 9) * ret));
+  tog_w = max(38*ret, col5 * 0.55);
+  tog_h = max(14*ret, brow2_h * 0.22);
+  tog_y = bk2_cy - tog_h / 2;
+  tog_gap = max(4*ret, col5 * 0.06);
+  tog_area_l = col5 * 1.5 + bk2_r + 8*ret;  // clear SC LP knob
+  tog_total_w = tog_w * 3 + tog_gap * 2;
+  tog_x = tog_area_l + (main_w - tog_area_l - tog_total_w) / 2;
+  tog_x = max(tog_x, tog_area_l);
+  gfx_setfont(1, "Arial", tog_font, 'b');
+
+  // SC Listen
+  mb = bm + 0 * BS;
+  nv = btn_pill_interact(mb, tog_x, tog_y, tog_w, tog_h, slider10);
+  nv != slider10 ? ( slider10 = nv; slider_automate(512); atomic_set(dsp_dirty, 1); );
+  btn_pill_draw(tog_x, tog_y, tog_w, tog_h, slider10, "SC LSN", mb[0], ac_r, ac_g, ac_b);
+
+  // Peak / RMS
+  tog_x += tog_w + tog_gap;
+  mb = bm + 1 * BS;
+  nv = btn_pill_interact(mb, tog_x, tog_y, tog_w, tog_h, slider11);
+  nv != slider11 ? ( slider11 = nv; slider_automate(1024); atomic_set(dsp_dirty, 1); );
+  slider11 == 0 ?
+    btn_pill_draw(tog_x, tog_y, tog_w, tog_h, 0, "PEAK", mb[0], 0.42, 0.44, 0.50)
+  : btn_pill_draw(tog_x, tog_y, tog_w, tog_h, 1, "RMS", mb[0], ac_r * 0.6, ac_g * 0.6, ac_b * 0.6);
+
+  // Ext SC
+  tog_x += tog_w + tog_gap;
+  mb = bm + 2 * BS;
+  nv = btn_pill_interact(mb, tog_x, tog_y, tog_w, tog_h, slider12);
+  nv != slider12 ? ( slider12 = nv; slider_automate(2048); atomic_set(dsp_dirty, 1); );
+  btn_pill_draw(tog_x, tog_y, tog_w, tog_h, slider12, "EXT SC", mb[0], ac_r * 0.6, ac_g * 0.6, ac_b * 0.6);
+
+  // Legend
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.8);
+  gfx_setfont(1, "Arial", floor(max(7, 8) * ret));
+  gfx_x = 8*ret; gfx_y = gfx_h - 13*ret;
+  gfx_drawstr("Drag = value  |  Ctrl = fine  |  Scroll = step  |  Dbl-click = reset");
+
+);
+
+// Menu overlay (floating only — rk_gear_x is undefined in embedded mode)
+rk_link_draw_menu(rk_gear_x - 165*ret, rk_gear_y + rk_gear_r + 4*ret, ret,
+                  ac_r, ac_g, ac_b, mx, my, lmb_down);
+
+// Theme list + KNOB panel on top of everything (floating only — the
+// bit-test gate lives inside rkth_cluster_overlay)
+rkth_cluster_overlay();
+
+// NAME BAR re-applied every VISIBLE pass — that, not the @init line, is what
+// makes the row take effect without a reload. An idle pass (& 2) leaves the
+// flag alone (house rule 4). ⚠️INVERTED SENSE: the row ON means 0x100 CLEARED.
+!(gfx_ext_flags & 2) ? (
+  gt_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+);
+
+rk_link_on_gfx_change();
+prev_LMB = LMB;
+prev_RMB = RMB;

@@ -1,0 +1,934 @@
+desc:EON: Limiter
+// EON Studios — Limiter
+// (C) 2026 EON Studios
+// Licence: EON Free Licence 1.0: free to use in any work; not for sale, redistribution or reuse of its code (the
+// licence file beside this release, LICENSE-EON-FREE.md).
+// Version: 1.0.0
+// Brickwall feed-forward limiter with true peak detection,
+// lookahead, three character modes, and auto release.
+
+in_pin:Input L
+in_pin:Input R
+out_pin:Output L
+out_pin:Output R
+
+options:gfx_hz=60
+options:no_meter
+options:gmem=ReaKitLimiter
+
+import ../../ReaKit/utils_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p2.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p3.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p4.jsfx-inc
+import ../../ReaKit/buttons_kbsg.jsfx-inc
+import ../../ReaKit/meters_kbsg.jsfx-inc
+import ../../ReaKit/rk_playstate.jsfx-inc
+import ../../ReaKit/rk_gmem_link.jsfx-inc
+import ../../ReaKit/rk_theme.jsfx-inc
+
+// ── SLIDERS ──────────────────────────────────────────────────────────────────
+
+slider1:-0.3<-20,0,0.1>-Ceiling (dBTP)
+slider2:100<1,1000,1>-Release (ms)
+slider3:1<0,5,0.1>-Lookahead (ms)
+slider4:0<-12,24,0.1>-Input Gain (dB)
+slider5:100<0,100,1>-Mix (%)
+slider6:0<0,2,1{TRANSPARENT,PUNCH,AGGRESSIVE}>-Mode
+slider7:0<0,1,1{Off,On}>-Auto Release
+slider8:1<0,1,1{Off,On}>-True Peak
+slider9:0<0,1,1{Off,On}>-Delta (Diff)
+slider10:0<0,1,1{Active,Bypass}>-Bypass
+slider11:0<0,8,1{Off,1,2,3,4,5,6,7,8}>-Link Group
+slider12:lim_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR row; 0 = borderless embed, house rule 1; persists via FX chunk, no @serialize touch)
+
+// ── @INIT ─────────────────────────────────────────────────────────────────────
+
+@init
+
+ext_tail_size = -1;
+gfx_ext_retina = 1;
+// Render the embedded UI without REAPER's frame/title-bar decoration
+// (REAPER 7.45+, gfx_ext_flags 0x100). Must be set in @init, not @gfx.
+gfx_ext_flags |= 0x400; // 0x400 = no MCP hover tooltip (7.79+; older ignores)
+// 0x100 now follows the THEME panel's NAME BAR row (slider12), default
+// 0 = borderless, house rule 1 unchanged. REAPER documents 0x100 as an
+// @init decision, so it is applied HERE from the restored value; the
+// re-apply in the @gfx tail is what makes the row take effect without a
+// reload (measured both ways on 7.79 and 7.80).
+// ⚠️INVERTED SENSE: the row ON (bar SHOWN) means 0x100 CLEARED.
+lim_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+cDenorm = 10^(-30);
+
+// ── Utility ──────────────────────────────────────────────────────────────────
+function db2lin(db) ( exp(db * 0.11512925465) );
+function lin2db(lin) ( log(max(lin, 0.000001)) * 8.68588963806 );
+
+// ── Memory allocation (freemem pattern) ──────────────────────────────────────
+freemem = 0;
+
+LA_MAX = 4096;
+la_buf_L = freemem; freemem += LA_MAX;
+la_buf_R = freemem; freemem += LA_MAX;
+
+GR_HIST_LEN = 640;
+gr_hist = freemem; freemem += GR_HIST_LEN;
+
+// True peak sample history (4 per channel)
+tp_hist_L = freemem; freemem += 4;
+tp_hist_R = freemem; freemem += 4;
+
+// GUI knob / button memory
+KS = 16; BS = 8;
+NUM_KNOBS   = 6;
+NUM_BUTTONS = 10;
+km = freemem; freemem += NUM_KNOBS   * KS;
+bm = freemem; freemem += NUM_BUTTONS * BS;
+
+// Meter library (needs 1380 slots)
+meter_start = freemem;
+meter_init(meter_start);
+freemem += 1380;
+
+// ── Framework ────────────────────────────────────────────────────────────────
+rk_ps_init(200);
+rk_link_init(11, 11, freemem);
+freemem += 64;
+
+rk_link_exclude(9);    // Delta — monitoring
+rk_link_exclude(10);   // Bypass — per-instance
+
+// ── DSP runtime state ────────────────────────────────────────────────────────
+gr_env     = 1.0;       // current gain envelope (1.0 = no reduction)
+gr_min_blk = 1.0;       // minimum gain in current block (feeds display)
+la_write   = 0;
+la_len     = 0;
+la_tap = la_tap0 = 0; la_xf = 1; la_xf_step = 1;   // the read point @sample uses, the one it fades from, the fade (1 = none)
+la_snap    = 1;   // the first sample takes the lookahead as it is then (the saved one at load, or after a rate change), no fade
+
+// Auto release
+prog_env = 1.0;
+
+// Host GR meter
+ext_gr_meter = 0;
+
+// GFX → DSP bridge (mark_dirty signals recalc_dsp from @gfx)
+function mark_dirty() ( dsp_dirty = 1; );
+dsp_dirty  = 0;
+snap_params = 1;
+
+// GFX state
+gr_hist_pos = 0;
+gr_db_disp  = 0;
+prev_LMB    = 0;
+prev_wheel  = 0;
+
+// ── Color palette ────────────────────────────────────────────────────────────
+bg_r = 0.12; bg_g = 0.13; bg_b = 0.16;
+pn_r = 0.18; pn_g = 0.20; pn_b = 0.25;
+kn_r = 0.62; kn_g = 0.62; kn_b = 0.65;
+tx_r = 0.85; tx_g = 0.85; tx_b = 0.88;
+am_r = 0.90; am_g = 0.55; am_b = 0.12;     // amber (GR bar)
+ac_r = 0.20; ac_g = 0.65; ac_b = 0.95;     // accent blue
+rd_r = 0.95; rd_g = 0.25; rd_b = 0.25;     // red (clip)
+gn_r = 0.30; gn_g = 0.80; gn_b = 0.35;     // green (safe)
+
+
+// ── recalc_dsp ───────────────────────────────────────────────────────────────
+// All transcendental math here — never in @sample.
+
+function recalc_dsp()
+  local(mode, la_samps)
+(
+  srate <= 0 ? exit;
+
+  // ── Gain staging ─────────────────────────────────────────────────────────
+  in_gain_lin  = db2lin(slider4);
+  ceiling_lin  = db2lin(slider1);
+  ceiling_db   = slider1;
+  mix_frac     = slider5 * 0.01;
+
+  mode = slider6 | 0;
+
+  // ── Lookahead ────────────────────────────────────────────────────────────
+  la_samps = floor(slider3 * 0.001 * srate + 0.5);
+  la_samps = min(la_samps, LA_MAX - 1);
+  la_len   = max(la_samps, 0);
+  la_xf_step = 1 / max(0.01 * srate, 1);   // lim_la_step fades to a new la_len over 10 ms
+  // Input gain, ceiling and Mix glide through a 5 ms one-pole in @sample; Delta crossfades over 5 ms.
+  // A jump of any of them stepped the output in one sample (stress test 2026-10-02). After a
+  // downward Ceiling move the output can sit above the NEW ceiling (never the old) for ~5 ms.
+  lim_sm_c    = 1 - exp(-1 / max(0.005 * srate, 1));
+  lim_dw_step = 1 / max(0.005 * srate, 1);
+
+  // ── Attack / release coefficients (mode-dependent) ───────────────────────
+  //   TRANSPARENT — smooth, gentle; 1ms attack, full user release
+  //   PUNCH       — faster release (×0.6), lets dynamics breathe
+  //   AGGRESSIVE  — fastest release (×0.3), near-instant attack
+  mode == 0 ? (
+    atk_coeff = exp(-1 / (srate * 0.001));
+    rel_coeff = exp(-1 / (srate * slider2 * 0.001));
+  ) :
+  mode == 1 ? (
+    atk_coeff = exp(-1 / (srate * 0.0005));
+    rel_coeff = exp(-1 / (srate * slider2 * 0.001 * 0.6));
+  ) :
+  /* mode == 2 */ (
+    atk_coeff = exp(-1 / (srate * 0.0001));
+    rel_coeff = exp(-1 / (srate * slider2 * 0.001 * 0.3));
+  );
+
+  // Auto release blend coefficients
+  auto_fast_coeff = exp(-1 / (srate * 0.005));
+  auto_slow_coeff = exp(-1 / (srate * 0.300));
+  auto_env_coeff  = exp(-1 / (srate * 0.050));
+
+  // GR display smoothing (block-rate, ~30ms)
+  gr_disp_coeff = exp(-samplesblock / max(1, srate * 0.030));
+
+  // True peak state
+  tp_enabled = slider8;
+);
+
+// ── lim_la_step ──────────────────────────────────────────────────────────────
+// One sample through the lookahead ring: writes xl / xr, returns the delayed pair in la_out_l / la_out_r.
+// Both @sample paths (Bypass and the limiter) go through it, so they share one read point and one fade.
+// A Lookahead change fades from the old read point to the new over 10 ms, one change at a time, so a
+// drag follows in 10 ms steps (as DDC and the De-Esser). Both paths used to jump to the new read point:
+// a click on every move (rk_vu_audit/lookahead_run.ps1 -Stem Limiter).
+function lim_la_step(xl, xr)
+  local(_rd, _rd0)
+(
+  la_buf_L[la_write] = xl;
+  la_buf_R[la_write] = xr;
+  la_snap ? ( la_tap = la_tap0 = la_len; la_xf = 1; la_snap = 0; );
+  la_xf >= 1 && la_tap != la_len ? ( la_tap0 = la_tap; la_tap = la_len; la_xf = 0; );
+  _rd = (la_write - la_tap + LA_MAX) & (LA_MAX - 1);
+  la_xf < 1 ? (
+    _rd0 = (la_write - la_tap0 + LA_MAX) & (LA_MAX - 1);
+    la_out_l = la_buf_L[_rd0] + (la_buf_L[_rd] - la_buf_L[_rd0]) * la_xf;
+    la_out_r = la_buf_R[_rd0] + (la_buf_R[_rd] - la_buf_R[_rd0]) * la_xf;
+    la_xf = min(la_xf + la_xf_step, 1);
+  ) : (
+    la_out_l = la_buf_L[_rd];
+    la_out_r = la_buf_R[_rd];
+  );
+  la_write = (la_write + 1) & (LA_MAX - 1);
+);
+
+recalc_dsp();
+
+// ── @SLIDER ──────────────────────────────────────────────────────────────────
+
+@slider
+recalc_dsp();
+rk_link_on_slider();
+
+// ── @BLOCK ───────────────────────────────────────────────────────────────────
+
+@block
+
+// PDC — must live in @block per REAPER spec
+pdc_delay  = la_len;
+pdc_bot_ch = 0;
+pdc_top_ch = 2;
+
+// Snap on first block
+snap_params ? (
+  recalc_dsp();
+  snap_params = 0;
+);
+
+// GFX → DSP bridge
+dsp_dirty ? ( recalc_dsp(); dsp_dirty = 0; );
+
+// Parameter linking
+rk_link_pull() ? ( recalc_dsp(); );
+
+// GR display: convert min-gain-in-block to dB (log is fine in @block)
+_gr_db_raw = gr_min_blk > 0.00001 ? lin2db(gr_min_blk) : -60;
+gr_db_disp += (_gr_db_raw - gr_db_disp) * (1 - gr_disp_coeff);
+gr_min_blk = 1.0;
+
+// Host GR meter (negative = gain reduction)
+ext_gr_meter = min(0, gr_db_disp);
+
+
+// ── @SAMPLE ──────────────────────────────────────────────────────────────────
+rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
+
+@sample
+
+rk_ps_tick();
+
+rk_ps_active ? (
+
+// Glides (see recalc_dsp). Seated on the first sample after an @init (la_snap, which lim_la_step
+// clears on either path below), so a project opens at its saved settings with no ramp.
+la_snap ? ( lim_in_s = in_gain_lin; lim_ceil_s = ceiling_lin; lim_mix_s = mix_frac; lim_dw = slider9 ? 1 : 0; );
+lim_in_s   += (in_gain_lin - lim_in_s) * lim_sm_c;
+lim_ceil_s += (ceiling_lin - lim_ceil_s) * lim_sm_c;
+lim_mix_s  += (mix_frac - lim_mix_s) * lim_sm_c;
+abs(mix_frac - lim_mix_s) < 0.000001 ? lim_mix_s = mix_frac;   // land exactly (Mix 0% = 0: no denormal tail)
+
+slider10 == 1 ? (
+  // ── Bypass — maintain lookahead latency ────────────────────────────────
+  lim_la_step(spl0, spl1);
+  spl0 = la_out_l;
+  spl1 = la_out_r;
+) : (
+
+  // ── 1. Input gain (glided) ─────────────────────────────────────────────
+  inL = spl0 * lim_in_s;
+  inR = spl1 * lim_in_s;
+
+  // ── 2. True peak detection (Hermite 4-point, no transcendentals) ───────
+  // Shift history
+  tp_hist_L[0] = tp_hist_L[1];
+  tp_hist_L[1] = tp_hist_L[2];
+  tp_hist_L[2] = tp_hist_L[3];
+  tp_hist_L[3] = inL;
+  tp_hist_R[0] = tp_hist_R[1];
+  tp_hist_R[1] = tp_hist_R[2];
+  tp_hist_R[2] = tp_hist_R[3];
+  tp_hist_R[3] = inR;
+
+  tp_enabled ? (
+    // L channel — interpolate between hist[1] and hist[2]
+    _y0 = tp_hist_L[0]; _y1 = tp_hist_L[1];
+    _y2 = tp_hist_L[2]; _y3 = tp_hist_L[3];
+    _c0 = _y1;
+    _c1 = 0.5 * (_y2 - _y0);
+    _c2 = _y0 - 2.5 * _y1 + 2.0 * _y2 - 0.5 * _y3;
+    _c3 = 0.5 * (_y3 - _y0) + 1.5 * (_y1 - _y2);
+    // t = 0.25
+    _v = ((_c3 * 0.25 + _c2) * 0.25 + _c1) * 0.25 + _c0;
+    pk_L = abs(_v);
+    // t = 0.50
+    _v = ((_c3 * 0.50 + _c2) * 0.50 + _c1) * 0.50 + _c0;
+    pk_L = max(pk_L, abs(_v));
+    // t = 0.75
+    _v = ((_c3 * 0.75 + _c2) * 0.75 + _c1) * 0.75 + _c0;
+    pk_L = max(pk_L, abs(_v));
+    pk_L = max(pk_L, max(abs(_y1), abs(_y2)));
+
+    // R channel
+    _y0 = tp_hist_R[0]; _y1 = tp_hist_R[1];
+    _y2 = tp_hist_R[2]; _y3 = tp_hist_R[3];
+    _c0 = _y1;
+    _c1 = 0.5 * (_y2 - _y0);
+    _c2 = _y0 - 2.5 * _y1 + 2.0 * _y2 - 0.5 * _y3;
+    _c3 = 0.5 * (_y3 - _y0) + 1.5 * (_y1 - _y2);
+    _v = ((_c3 * 0.25 + _c2) * 0.25 + _c1) * 0.25 + _c0;
+    pk_R = abs(_v);
+    _v = ((_c3 * 0.50 + _c2) * 0.50 + _c1) * 0.50 + _c0;
+    pk_R = max(pk_R, abs(_v));
+    _v = ((_c3 * 0.75 + _c2) * 0.75 + _c1) * 0.75 + _c0;
+    pk_R = max(pk_R, abs(_v));
+    pk_R = max(pk_R, max(abs(_y1), abs(_y2)));
+  ) : (
+    // Sample peak only
+    pk_L = abs(inL);
+    pk_R = abs(inR);
+  );
+
+  // ── 3. Stereo-linked peak (100% linked — preserves image) ─────────────
+  peak = max(pk_L, pk_R);
+
+  // ── 4. Gain target (brickwall — just division, no transcendentals) ─────
+  peak > lim_ceil_s ? (
+    gain_target = lim_ceil_s / peak;
+  ) : (
+    gain_target = 1.0;
+  );
+
+  // ── 5. Envelope follower (attack / release) ───────────────────────────
+  gain_target < gr_env ? (
+    // Attack — fast (mode-dependent coefficient)
+    gr_env = gain_target + atk_coeff * (gr_env - gain_target);
+  ) : (
+    // Release
+    slider7 ? (
+      // Auto release: blend fast/slow based on GR depth
+      prog_env += (gr_env - prog_env) * (1 - auto_env_coeff);
+      _fast = gain_target + auto_fast_coeff * (gr_env - gain_target);
+      _slow = gain_target + auto_slow_coeff * (gr_env - gain_target);
+      gr_env = _slow + prog_env * (_fast - _slow);
+    ) : (
+      gr_env = gain_target + rel_coeff * (gr_env - gain_target);
+    );
+  );
+
+  // Clamp: never boost, never go negative
+  gr_env = min(max(gr_env, 0.0001), 1.0);
+
+  // Track minimum for display
+  gr_min_blk = min(gr_min_blk, gr_env);
+
+  // ── 6. Lookahead ring buffer (lim_la_step: one read point, faded) ──────
+  lim_la_step(inL, inR);
+  dlyL = la_out_l;
+  dlyR = la_out_r;
+
+  // ── 7. Apply gain reduction ────────────────────────────────────────────
+  procL = dlyL * gr_env;
+  procR = dlyR * gr_env;
+
+  // ── 8. Safety hard clip at ceiling (catches edge cases) ────────────────
+  procL = min(lim_ceil_s, max(-lim_ceil_s, procL));
+  procR = min(lim_ceil_s, max(-lim_ceil_s, procR));
+
+  // ── 9. Mix (parallel dry/wet, glided) ──────────────────────────────────
+  outL = dlyL + lim_mix_s * (procL - dlyL);
+  outR = dlyR + lim_mix_s * (procR - dlyR);
+
+  // ── 10. Output ─────────────────────────────────────────────────────────
+  // Delta = what the limiter removed. Switching it crossfades over 5 ms (lim_dw 0..1);
+  // at rest the output is exactly the normal path (0) or the delta (1).
+  lim_dw = slider9 ? min(lim_dw + lim_dw_step, 1) : max(lim_dw - lim_dw_step, 0);
+  lim_dw <= 0 ? (
+    spl0 = outL;
+    spl1 = outR;
+  ) : lim_dw >= 1 ? (
+    spl0 = dlyL - procL;
+    spl1 = dlyR - procR;
+  ) : (
+    spl0 = outL + (dlyL - procL - outL) * lim_dw;
+    spl1 = outR + (dlyR - procR - outR) * lim_dw;
+  );
+
+); // end !bypass
+
+// ── 11. Level metering ───────────────────────────────────────────────────
+meter_process_sample(spl0, spl1);
+
+); // end rk_ps_active
+
+
+// ── @SERIALIZE ───────────────────────────────────────────────────────────────
+
+@serialize
+
+// Play-state enable toggles (persist across sessions)
+file_var(0, rk_ps_en_play);
+file_var(0, rk_ps_en_rec);
+file_var(0, rk_ps_en_stop);
+file_var(0, rk_ps_inited);
+
+
+// ── @GFX ─────────────────────────────────────────────────────────────────────
+
+@gfx 680 560
+// 0x200 (embedded click-through) is now armed conditionally inside the
+// embedded branch — only over dead zones — see below.
+
+rk_link_key = gfx_getchar();
+// EON theme: bridge mirrors the band into ReaKitLimiter; follow when live.
+// am/rd/gn (GR amber, clip red, safe green) stay semantic.
+rk_theme_apply();
+sk_kp = (gmem[GS_THEME_ID] > 0 && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
+gmem[GS_THEME_ID] > 0 ? (
+  bg_r=gmem[GS_THEME_BASE]; bg_g=gmem[GS_THEME_BASE+1]; bg_b=gmem[GS_THEME_BASE+2]; // BG
+  tx_r=gmem[GS_THEME_BASE+6]; tx_g=gmem[GS_THEME_BASE+7]; tx_b=gmem[GS_THEME_BASE+8]; // TEXT
+  _th_td_r=gmem[GS_THEME_BASE+9]; _th_td_g=gmem[GS_THEME_BASE+10]; _th_td_b=gmem[GS_THEME_BASE+11]; // TEXT_DIM
+  kn_r=gmem[GS_THEME_BASE+12]; kn_g=gmem[GS_THEME_BASE+13]; kn_b=gmem[GS_THEME_BASE+14]; // ACCENT
+  ac_r=gmem[GS_THEME_BASE+12]; ac_g=gmem[GS_THEME_BASE+13]; ac_b=gmem[GS_THEME_BASE+14]; // ACCENT
+) : (
+  bg_r=0.12; bg_g=0.13; bg_b=0.16; kn_r=0.62; kn_g=0.62; kn_b=0.65; ac_r=0.20; ac_g=0.65; ac_b=0.95;
+  tx_r=0.85; tx_g=0.85; tx_b=0.88;             // native title/label grey
+  _th_td_r=0.51; _th_td_g=0.51; _th_td_b=0.53; // native dim grey (tx * 0.6)
+);
+mx = mouse_x; my = mouse_y;
+LMB = mouse_cap & 1; RMB = mouse_cap & 2;
+CTRL = mouse_cap & 4; SHIFT = mouse_cap & 8;
+lmb_down = LMB && !prev_LMB;
+rmb_down = RMB && !prev_RMB;
+frame_wheel = mouse_wheel / 120;
+mouse_wheel = 0;
+ret = max(1, gfx_ext_retina);
+rk_link_menu_gate();
+
+// Update meter dB values
+mtr_update_db();
+
+// ── GR history update (display-rate) ────────────────────────────────────────
+gr_hist[gr_hist_pos] = gr_db_disp;
+gr_hist_pos = (gr_hist_pos + 1) % GR_HIST_LEN;
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  HELPER: GR history scrolling bar
+// ═══════════════════════════════════════════════════════════════════════
+function draw_gr_history(bx, by, bw, bh, hist_ptr, hist_len, hist_pos)
+  local(i, idx, db, fill_h, px, gf)
+(
+  // Background
+  gfx_set(0.06, 0.06, 0.08, 1);
+  gfx_rect(bx, by, bw, bh);
+
+  // Bars (one column per pixel, latest on the right)
+  i = 0;
+  loop(min(bw, hist_len),
+    idx = (hist_pos - bw + i + hist_len * 2) % hist_len;
+    db = hist_ptr[idx];
+    db < -0.05 ? (
+      fill_h = min((-db / 20) * bh, bh);
+      fill_h > 0.5 ? (
+        db < -12 ? gfx_set(rd_r, rd_g * 0.6, rd_b * 0.3, 0.9)
+                  : gfx_set(am_r, am_g, am_b, 0.85);
+        px = bx + i;
+        gfx_rect(px, by, 1, fill_h);
+      );
+    );
+    i += 1;
+  );
+
+  // Border
+  gfx_set(0.22, 0.24, 0.30, 0.6);
+  gfx_rect(bx, by, bw, 1);
+  gfx_rect(bx, by + bh - 1, bw, 1);
+  gfx_rect(bx, by, 1, bh);
+  gfx_rect(bx + bw - 1, by, 1, bh);
+
+  // GR readout (top-left of bar). Bold from 10 px only: a bold 8-9 px "5"
+  // draws as a "6" (wiki 4.7).
+  gfx_set(am_r, am_g, am_b, 1);
+  gf = max(9, floor(bh * 0.32 * ret));
+  gfx_setfont(1, "Arial", gf, gf >= 10 ? 'b' : 0);
+  gr_db_disp < -0.05 ? (
+    sprintf(#gr_txt, "%.1f dB", gr_db_disp);
+  ) : (
+    #gr_txt = "0.0 dB";
+  );
+  gfx_measurestr(#gr_txt, tw, th);
+  gfx_x = bx + 4; gfx_y = by + (bh - th) * 0.5;
+  gfx_drawstr(#gr_txt);
+
+  // "GR" label (top-right)
+  gfx_set(tx_r * 0.5, tx_g * 0.5, tx_b * 0.5, 0.6);
+  gfx_setfont(1, "Arial", max(8, floor(bh * 0.26 * ret)));
+  gfx_measurestr("GR", tw, th);
+  gfx_x = bx + bw - tw - 4; gfx_y = by + (bh - th) * 0.5;
+  gfx_drawstr("GR");
+);
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  HELPER: mode button
+// ═══════════════════════════════════════════════════════════════════════
+function draw_mode_btn(bx, by, bw, bh, label, active, ar, ag, ab)
+  local(tw, th)
+(
+  active ? gfx_set(ar * 0.25, ag * 0.25, ab * 0.25, 1)
+         : gfx_set(0.08, 0.08, 0.10, 1);
+  gfx_rect(bx, by, bw, bh);
+
+  // LED dot
+  active ? (
+    gfx_set(ar, ag, ab, 0.95);
+    gfx_circle(bx + bw * 0.5, by + bh * 0.20, max(2, min(bw, bh) * 0.07), 1);
+    gfx_set(ar, ag, ab, 0.15);
+    gfx_circle(bx + bw * 0.5, by + bh * 0.20, max(4, min(bw, bh) * 0.14), 1);
+  ) : (
+    gfx_set(0.18, 0.18, 0.22, 1);
+    gfx_circle(bx + bw * 0.5, by + bh * 0.20, max(2, min(bw, bh) * 0.07), 1);
+  );
+
+  // Label
+  active ? gfx_set(0.95, 0.95, 0.97, 1) : gfx_set(0.42, 0.42, 0.45, 1);
+  gfx_measurestr(label, tw, th);
+  gfx_x = bx + (bw - tw) * 0.5; gfx_y = by + bh * 0.50;
+  gfx_drawstr(label);
+
+  // Border
+  active ? gfx_set(ar * 0.4, ag * 0.4, ab * 0.4, 0.7)
+         : gfx_set(0.18, 0.18, 0.22, 0.5);
+  gfx_rect(bx, by, bw, 1); gfx_rect(bx, by + bh - 1, bw, 1);
+  gfx_rect(bx, by, 1, bh); gfx_rect(bx + bw - 1, by, 1, bh);
+);
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  HELPER: toggle button (small)
+// ═══════════════════════════════════════════════════════════════════════
+function draw_toggle_btn(bx, by, bw, bh, label, active)
+  local(tw, th)
+(
+  active ? gfx_set(ac_r * 0.20, ac_g * 0.20, ac_b * 0.20, 1)
+         : gfx_set(0.06, 0.06, 0.08, 1);
+  gfx_rect(bx, by, bw, bh);
+
+  active ? gfx_set(ac_r, ac_g, ac_b, 1)
+         : gfx_set(0.38, 0.38, 0.42, 1);
+  gfx_measurestr(label, tw, th);
+  gfx_x = bx + (bw - tw) * 0.5; gfx_y = by + (bh - th) * 0.5;
+  gfx_drawstr(label);
+
+  gfx_set(0.18, 0.18, 0.22, 0.5);
+  gfx_rect(bx, by, bw, 1); gfx_rect(bx, by + bh - 1, bw, 1);
+  gfx_rect(bx, by, 1, bh); gfx_rect(bx + bw - 1, by, 1, bh);
+);
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  BACKGROUND
+// ═══════════════════════════════════════════════════════════════════════
+gfx_set(bg_r, bg_g, bg_b, 1);
+gfx_rect(0, 0, gfx_w, gfx_h);
+
+
+gfx_ext_flags & 1 ? (
+
+// ╔═══════════════════════════════════════════════════════════════════════╗
+// ║  EMBEDDED MODE (MCP / docker)                                        ║
+// ╚═══════════════════════════════════════════════════════════════════════╝
+
+  gfx_ext_flags & 0x200 ? gfx_ext_flags -= 0x200;
+  emb_widget_active = 0;
+
+  emb_pad = max(3, gfx_w * 0.04);
+
+  // ── GR bar (top 18%) ──
+  emb_gr_h = max(24, floor(gfx_h * 0.18));
+  draw_gr_history(0, 0, gfx_w, emb_gr_h, gr_hist, GR_HIST_LEN, gr_hist_pos);
+
+  // ── Ceiling knob (main) ──
+  emb_knob_top = emb_gr_h + emb_pad;
+  emb_knob_avail = gfx_h * 0.38;
+  emb_kr = min(gfx_w * 0.28, emb_knob_avail * 0.42);
+  emb_kr = max(14, floor(emb_kr));
+  emb_cx = gfx_w * 0.5;
+  emb_cy = emb_knob_top + emb_knob_avail * 0.35;
+  emb_lf = max(7, floor(min(gfx_w * 0.065, emb_kr * 0.35) * ret));
+  emb_vf = max(6, floor(emb_lf * 0.80));
+
+  m = km + 0 * KS;
+  nv = ssl_knob_interact(m, emb_cx, emb_cy, emb_kr, slider1, -20, 0, -0.3, 21);
+  emb_widget_active |= m[6];
+  nv = floor(nv * 10 + 0.5) / 10; nv = clamp(nv, -20, 0);
+  nv != slider1 ? ( slider1 = nv; slider_automate(slider1); mark_dirty(); );
+  rk_role_col(4, 1, kn_r, kn_g, kn_b);  // CEILING — dynamics role
+  rk_knob_draw(sk_kp,emb_cx, emb_cy, emb_kr, slider1, -20, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", emb_lf, 'b');
+  gfx_measurestr("CEIL", tw, th);
+  gfx_x = emb_cx - tw / 2; gfx_y = emb_cy + emb_kr * 1.35 + 2;
+  gfx_drawstr("CEIL");
+  sprintf(#sv_ceil, "%.1f dB", slider1);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", emb_vf);
+  gfx_measurestr(#sv_ceil, tw, th);
+  gfx_x = emb_cx - tw / 2; gfx_y = emb_cy + emb_kr * 1.35 + emb_lf + 3;
+  gfx_drawstr(#sv_ceil);
+
+  // ── Release knob (smaller) ──
+  emb_sm_kr = max(10, floor(emb_kr * 0.65));
+  emb_rel_cy = emb_cy + emb_kr + emb_lf * 2 + emb_sm_kr + emb_pad * 2;
+  emb_rel_cy = min(emb_rel_cy, gfx_h * 0.72);
+  m = km + 1 * KS;
+  nv = ssl_knob_interact(m, emb_cx, emb_rel_cy, emb_sm_kr, slider2, 1, 1000, 100, 21);
+  emb_widget_active |= m[6];
+  nv = floor(nv + 0.5); nv = clamp(nv, 1, 1000);
+  nv != slider2 ? ( slider2 = nv; slider_automate(slider2); mark_dirty(); );
+  rk_role_col(5, 1, kn_r, kn_g, kn_b);  // RELEASE — time role (dimmed)
+  rk_knob_draw(sk_kp,emb_cx, emb_rel_cy, emb_sm_kr, slider2, 1, 1000, 0, m[0],
+                sk_kbr * 0.85, sk_kbg * 0.85, sk_kbb * 0.85, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", emb_vf, 'b');
+  gfx_measurestr("REL", tw, th);
+  gfx_x = emb_cx - tw / 2; gfx_y = emb_rel_cy + emb_sm_kr + 2;
+  gfx_drawstr("REL");
+
+  // ── Mode buttons (bottom) ──
+  emb_btn_y = gfx_h - max(22, gfx_h * 0.08) - emb_pad;
+  emb_btn_h = max(22, gfx_h * 0.08);
+  emb_btn_w = floor((gfx_w - emb_pad * 2 - 4) / 3);
+  emb_btn_font = max(6, floor(min(emb_btn_w * 0.18, emb_btn_h * 0.36) * ret));
+  gfx_setfont(1, "Arial", emb_btn_font, 'b');
+
+  i = 0;
+  loop(3,
+    ebx = emb_pad + i * (emb_btn_w + 2);
+    lbl = (i == 0 ? "TRN" : (i == 1 ? "PUN" : "AGG"));
+    hov = (mx >= ebx && mx <= ebx + emb_btn_w && my >= emb_btn_y && my <= emb_btn_y + emb_btn_h);
+    emb_widget_active |= hov;
+    lmb_down && hov && slider6 != i ? (
+      slider6 = i; slider_automate(slider6); mark_dirty();
+    );
+    draw_mode_btn(ebx, emb_btn_y, emb_btn_w, emb_btn_h, lbl, slider6 == i, ac_r, ac_g, ac_b);
+    i += 1;
+  );
+
+  // ── Link badge ──
+  rk_link_draw_badge(gfx_w - 14*ret, emb_btn_y - 16*ret, 10*ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  emb_widget_active |= (mx >= gfx_w - 14*ret - 10*ret && mx <= gfx_w - 14*ret + 10*ret &&
+                        my >= emb_btn_y - 16*ret - 10*ret && my <= emb_btn_y - 16*ret + 10*ret);
+
+  !emb_widget_active ? gfx_ext_flags |= 0x200;
+
+
+) : (
+  // House rule 3 (wiki 4.5): window up -> arm 0x200 always. The flag only routes
+  // clicks on the EMBED, which runs no @gfx pass while a window is open, so this
+  // is the only pass that can set it; a click on the strip then closes the window.
+  // An idle pass (& 2) leaves the flag alone.
+  !(gfx_ext_flags & 2) ? gfx_ext_flags |= 0x200;
+
+// ╔═══════════════════════════════════════════════════════════════════════╗
+// ║  STANDALONE MODE                                                      ║
+// ╚═══════════════════════════════════════════════════════════════════════╝
+
+  pad = max(6, gfx_w * 0.015);
+  mtr_w = max(36, gfx_w * 0.065);
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  ZONE 1: GR history bar (top strip)
+  // ═══════════════════════════════════════════════════════════════════
+  gr_bar_h = max(40, floor(gfx_h * 0.11));
+  draw_gr_history(0, 0, gfx_w, gr_bar_h, gr_hist, GR_HIST_LEN, gr_hist_pos);
+
+  // ▸EON appearance cluster (shared lib): THEME · KNOB chips, no VU/SYNC
+  // (has_vu = 0). No header bar in this layout — the row sits just below
+  // the GR strip, above the knob row. Interaction runs INSIDE rkth_cluster
+  // FIRST — an open panel swallows the click/wheel before the knobs.
+  // NAME BAR row: opt-in, per instance. rkth_namebar() every frame so the
+  // chip tracks the slider even when it is changed from REAPER's own param
+  // list; the cluster never writes a host slider, it surfaces the pick.
+  rkth_namebar(lim_name_bar);
+  rkth_cluster_hdr(pad, gr_bar_h + 11, 0, 0);
+  rkth_nb_pick >= 0 ? (
+    lim_name_bar = rkth_nb_pick; slider_automate(lim_name_bar); rkth_nb_pick = -1;
+  );
+
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  ZONE 2: Main knobs
+  // ═══════════════════════════════════════════════════════════════════
+  knob_area_x = pad;
+  knob_area_w = gfx_w - mtr_w - pad * 3;
+  knob_area_y = gr_bar_h + pad;
+  knob_area_h = gfx_h * 0.55;
+
+  // Row 1: CEILING (big), RELEASE (medium), LOOKAHEAD (medium)
+  row1_cy = knob_area_y + knob_area_h * 0.30;
+  col_w = knob_area_w / 3;
+  ceil_cx = knob_area_x + col_w * 0.5;
+  rel_cx  = knob_area_x + col_w * 1.5;
+  la_cx   = knob_area_x + col_w * 2.5;
+
+  big_r = min(col_w * 0.30, knob_area_h * 0.22);
+  big_r = max(big_r, 18);
+  med_r = floor(big_r * 0.78);
+  med_r = max(med_r, 14);
+  sm_r  = floor(big_r * 0.58);
+  sm_r  = max(sm_r, 10);
+
+  lbl_font = max(8, floor(min(col_w * 0.065, big_r * 0.30) * ret));
+  val_font = max(7, floor(lbl_font * 0.80));
+
+  // CEILING
+  m = km + 0 * KS;
+  nv = ssl_knob_interact(m, ceil_cx, row1_cy, big_r, slider1, -20, 0, -0.3, 21);
+  nv = floor(nv * 10 + 0.5) / 10; nv = clamp(nv, -20, 0);
+  nv != slider1 ? ( slider1 = nv; slider_automate(slider1); mark_dirty(); );
+  rk_role_col(4, 1, kn_r, kn_g, kn_b);  // CEILING — dynamics role
+  rk_knob_draw(sk_kp,ceil_cx, row1_cy, big_r, slider1, -20, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_measurestr("CEILING", tw, th);
+  gfx_x = ceil_cx - tw / 2; gfx_y = row1_cy + big_r * 1.38 + 2;
+  gfx_drawstr("CEILING");
+  sprintf(#sv1, "%.1f dBTP", slider1);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_measurestr(#sv1, tw, th);
+  gfx_x = ceil_cx - tw / 2; gfx_y = row1_cy + big_r * 1.38 + lbl_font + 4;
+  gfx_drawstr(#sv1);
+
+  // RELEASE
+  m = km + 1 * KS;
+  nv = ssl_knob_interact(m, rel_cx, row1_cy, med_r, slider2, 1, 1000, 100, 21);
+  nv = floor(nv + 0.5); nv = clamp(nv, 1, 1000);
+  nv != slider2 ? ( slider2 = nv; slider_automate(slider2); mark_dirty(); );
+  rk_role_col(5, 1, kn_r, kn_g, kn_b);  // RELEASE — time role
+  rk_knob_draw(sk_kp,rel_cx, row1_cy, med_r, slider2, 1, 1000, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_measurestr("RELEASE", tw, th);
+  gfx_x = rel_cx - tw / 2; gfx_y = row1_cy + med_r * 1.38 + 2;
+  gfx_drawstr("RELEASE");
+  sprintf(#sv2, "%d ms", slider2);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_measurestr(#sv2, tw, th);
+  gfx_x = rel_cx - tw / 2; gfx_y = row1_cy + med_r * 1.38 + lbl_font + 4;
+  gfx_drawstr(#sv2);
+
+  // LOOKAHEAD
+  m = km + 2 * KS;
+  nv = ssl_knob_interact(m, la_cx, row1_cy, med_r, slider3, 0, 5, 1, 11);
+  nv = floor(nv * 10 + 0.5) / 10; nv = clamp(nv, 0, 5);
+  nv != slider3 ? ( slider3 = nv; slider_automate(slider3); mark_dirty(); );
+  rk_role_col(5, 1, kn_r, kn_g, kn_b);  // LOOKAHEAD — time role
+  rk_knob_draw(sk_kp,la_cx, row1_cy, med_r, slider3, 0, 5, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_measurestr("LOOK", tw, th);
+  gfx_x = la_cx - tw / 2; gfx_y = row1_cy + med_r * 1.38 + 2;
+  gfx_drawstr("LOOK");
+  sprintf(#sv3, "%.1f ms", slider3);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_measurestr(#sv3, tw, th);
+  gfx_x = la_cx - tw / 2; gfx_y = row1_cy + med_r * 1.38 + lbl_font + 4;
+  gfx_drawstr(#sv3);
+
+  // Row 2: INPUT GAIN (small), MIX (small)
+  row2_cy = row1_cy + big_r * 1.38 + lbl_font * 2 + sm_r + pad * 3;
+  row2_cy = min(row2_cy, knob_area_y + knob_area_h * 0.82);
+  ing_cx = knob_area_x + col_w * 0.5;
+  mix_cx = knob_area_x + col_w * 1.5;
+
+  // INPUT GAIN
+  m = km + 3 * KS;
+  nv = ssl_knob_interact(m, ing_cx, row2_cy, sm_r, slider4, -12, 24, 0, 21);
+  nv = floor(nv * 10 + 0.5) / 10; nv = clamp(nv, -12, 24);
+  nv != slider4 ? ( slider4 = nv; slider_automate(slider4); mark_dirty(); );
+  rk_role_col(1, 1, kn_r, kn_g, kn_b);  // INPUT GAIN — gain role (dimmed)
+  // 12/36 = value-anchored sym: 0 dB anchor on the -12..+24 range
+  rk_knob_draw(sk_kp,ing_cx, row2_cy, sm_r, slider4, -12, 24, 12/36, m[0],
+                sk_kbr * 0.85, sk_kbg * 0.85, sk_kbb * 0.85, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font, 'b');
+  gfx_measurestr("INPUT", tw, th);
+  gfx_x = ing_cx - tw / 2; gfx_y = row2_cy + sm_r + 2;
+  gfx_drawstr("INPUT");
+
+  // MIX
+  m = km + 4 * KS;
+  nv = ssl_knob_interact(m, mix_cx, row2_cy, sm_r, slider5, 0, 100, 100, 21);
+  nv = floor(nv + 0.5); nv = clamp(nv, 0, 100);
+  nv != slider5 ? ( slider5 = nv; slider_automate(slider5); mark_dirty(); );
+  rk_role_col(5, 1, kn_r, kn_g, kn_b);  // MIX — time/mix role (dimmed)
+  rk_knob_draw(sk_kp,mix_cx, row2_cy, sm_r, slider5, 0, 100, 0, m[0],
+                sk_kbr * 0.85, sk_kbg * 0.85, sk_kbb * 0.85, 5, bg_r, bg_g, bg_b);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font, 'b');
+  gfx_measurestr("MIX", tw, th);
+  gfx_x = mix_cx - tw / 2; gfx_y = row2_cy + sm_r + 2;
+  gfx_drawstr("MIX");
+
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  ZONE 3: Meters (right strip)
+  // ═══════════════════════════════════════════════════════════════════
+  mtr_x = gfx_w - mtr_w - pad;
+  mtr_y = gr_bar_h + pad;
+  mtr_h = gfx_h - gr_bar_h - pad * 2 - 50;
+
+  // Level meters (uses meter library)
+  mtr_led_bar_draw(mtr_x, mtr_y, mtr_w, mtr_h,
+                   mtr_peak_l, mtr_peak_r, -48, 0);
+
+  // Clip indicators
+  mtr_clip_draw(mtr_x + mtr_w * 0.5, mtr_y - 6, max(3, mtr_w * 0.12),
+                mtr_clip_l, mtr_clip_r);
+  mtr_clip_interact(mtr_x + mtr_w * 0.5, mtr_y - 6, max(3, mtr_w * 0.12));
+
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  ZONE 4: Mode buttons + toggles (bottom strip)
+  // ═══════════════════════════════════════════════════════════════════
+  btn_strip_y = gfx_h - 44;
+  btn_h = 32;
+  btn_font = max(7, floor(min(gfx_w * 0.02, btn_h * 0.38) * ret));
+  gfx_setfont(1, "Arial", btn_font, 'b');
+
+  // Mode buttons (3)
+  mode_w = max(48, floor((knob_area_w * 0.48) / 3));
+  mode_x0 = pad;
+  i = 0;
+  loop(3,
+    mbx = mode_x0 + i * (mode_w + 2);
+    lbl = (i == 0 ? "TRANS" : (i == 1 ? "PUNCH" : "AGGRO"));
+    hov = (mx >= mbx && mx <= mbx + mode_w && my >= btn_strip_y && my <= btn_strip_y + btn_h);
+    lmb_down && hov && slider6 != i ? (
+      slider6 = i; slider_automate(slider6); mark_dirty();
+    );
+    draw_mode_btn(mbx, btn_strip_y, mode_w, btn_h, lbl, slider6 == i, ac_r, ac_g, ac_b);
+    i += 1;
+  );
+
+  // Toggle buttons
+  tog_w = max(32, floor((knob_area_w * 0.44) / 4));
+  tog_x0 = mode_x0 + 3 * (mode_w + 2) + pad;
+
+  // AUTO
+  tbx = tog_x0;
+  hov = (mx >= tbx && mx <= tbx + tog_w && my >= btn_strip_y && my <= btn_strip_y + btn_h);
+  lmb_down && hov ? ( slider7 = 1 - slider7; slider_automate(slider7); mark_dirty(); );
+  draw_toggle_btn(tbx, btn_strip_y, tog_w, btn_h, "AUTO", slider7);
+
+  // TP
+  tbx += tog_w + 2;
+  hov = (mx >= tbx && mx <= tbx + tog_w && my >= btn_strip_y && my <= btn_strip_y + btn_h);
+  lmb_down && hov ? ( slider8 = 1 - slider8; slider_automate(slider8); mark_dirty(); );
+  draw_toggle_btn(tbx, btn_strip_y, tog_w, btn_h, "TP", slider8);
+
+  // DLT
+  tbx += tog_w + 2;
+  hov = (mx >= tbx && mx <= tbx + tog_w && my >= btn_strip_y && my <= btn_strip_y + btn_h);
+  lmb_down && hov ? ( slider9 = 1 - slider9; slider_automate(slider9); mark_dirty(); );
+  draw_toggle_btn(tbx, btn_strip_y, tog_w, btn_h, "DLT", slider9);
+
+  // BY
+  tbx += tog_w + 2;
+  hov = (mx >= tbx && mx <= tbx + tog_w && my >= btn_strip_y && my <= btn_strip_y + btn_h);
+  lmb_down && hov ? ( slider10 = 1 - slider10; slider_automate(slider10); mark_dirty(); );
+  draw_toggle_btn(tbx, btn_strip_y, tog_w, btn_h, "BY", slider10);
+
+
+  // ═══════════════════════════════════════════════════════════════════
+  //  ZONE 5: Branding + gear / link
+  // ═══════════════════════════════════════════════════════════════════
+  // "Limiter" branding (bottom-left)
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.6);
+  gfx_setfont(1, "Arial", max(9, floor(gfx_w * 0.022 * ret)), 'i');
+  gfx_measurestr("EON: Limiter", tw, th);
+  gfx_x = pad; gfx_y = btn_strip_y - th - 4;
+  gfx_drawstr("EON: Limiter");
+
+  // Gear + link badge (bottom-right, above meters)
+  rk_gear_r = max(8 * ret, min(mtr_w * 0.30, btn_h * 0.40));  // was max(5,...): sub-6px gear vanished next to the meter
+  rk_gear_x = mtr_x + mtr_w * 0.5;
+  rk_gear_y = btn_strip_y + btn_h * 0.35;
+  rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  rk_badge_sz = max(9, mtr_w * 0.35);
+  rk_badge_y = rk_gear_y + rk_gear_r + 4;
+  rk_link_draw_badge(rk_gear_x - rk_badge_sz / 2, rk_badge_y, rk_badge_sz,
+                     ac_r, ac_g, ac_b, mx, my, lmb_down);
+
+  // Options menu
+  rk_link_draw_menu(mtr_x - 185*ret, rk_gear_y - 10*ret, ret,
+                    ac_r, ac_g, ac_b, mx, my, lmb_down);
+
+);
+
+
+// ═══════════════════════════════════════════════════════════════════════
+//  COMMON: Bypass overlay
+// ═══════════════════════════════════════════════════════════════════════
+slider10 == 1 ? (
+  gfx_set(0, 0, 0, 0.35);
+  gfx_rect(0, 0, gfx_w, gfx_h);
+  gfx_set(am_r, am_g, am_b, 1);
+  gfx_setfont(1, "Arial", max(14, floor(min(gfx_w * 0.06, gfx_h * 0.10) * ret)), 'b');
+  gfx_measurestr("BYPASS", tw, th);
+  gfx_x = (gfx_w - tw) * 0.5; gfx_y = (gfx_h - th) * 0.5;
+  gfx_drawstr("BYPASS");
+);
+
+// Theme list + KNOB panel on top of everything (floating only — the
+// bit-test gate lives inside rkth_cluster_overlay; drawn after the menu
+// overlay and the bypass scrim so open panels stay readable)
+rkth_cluster_overlay();
+
+// NAME BAR re-applied every VISIBLE pass — that, not the @init line, is what
+// makes the row take effect without a reload. An idle pass (& 2) leaves the
+// flag alone (house rule 4). ⚠️INVERTED SENSE: the row ON means 0x100 CLEARED.
+!(gfx_ext_flags & 2) ? (
+  lim_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+);
+
+rk_link_on_gfx_change();
+prev_LMB = LMB;
+prev_RMB = RMB;

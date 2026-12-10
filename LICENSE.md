@@ -1,7 +1,7 @@
 # ReaKit FX — licence
 
-Eight effects. **GainKit** (gain staging on a VU), **Stereo Width** (a mid/side width
-control), **Filter** (a high-pass and a low-pass) and **Quezy** (a parametric EQ) are EON
+**GainKit** (gain staging on a VU), **Stereo Width** (a mid/side width control), **Filter**
+(a high-pass and a low-pass), **Quezy** (a parametric EQ), **Gate** and **Limiter** are EON
 Studios' own code, under the **EON Free Licence 1.0** (`LICENSE-EON-FREE.md`): use them
 free in any work; don't sell, redistribute or reuse their code. So are the **GainKit
 Plus** and ReaKit FX scripts, **EON Floatter**, the templates and the track icons.
@@ -11,7 +11,12 @@ Quezy's band engine and gestures follow Justin Johnson's ReEQ (MIT), and its mat
 filters follow Yuriy Ivantsov's maps (MIT); those parts keep their authors' MIT notices,
 printed in `Quezy_ReaKit.jsfx`, `rk_svf.jsfx-inc` and `rk_svf_match.jsfx-inc`.
 
-The other four, **Saturation**, **3-Band EQ**, **DDC** and **De-Esser**: their
+The **1175 Compressor**'s sound is Thomas Scott Stillwell's "1175 Compressor", released
+with REAPER under his BSD licence, (C) 2006. The plugin file prints his copyright notice,
+conditions and disclaimer in full, as that licence asks; EON Studios' interface in the same
+file is under the EON Free Licence 1.0.
+
+The others, **Saturation**, **3-Band EQ**, **DDC** and **De-Esser**: their
 sound is other people's code, released free with REAPER, and each plugin file
 keeps its author's original header, word for word:
 
