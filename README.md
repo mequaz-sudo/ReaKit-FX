@@ -55,7 +55,8 @@ A parametric EQ with up to sixteen bands. Double-click the graph to add a band, 
 band picks one of seventeen shapes (bell, shelves, cuts with slopes up to 120 dB per octave, notch, band-pass,
 tilt and more) and works on both sides, the mid, the side, the left or the right. Any band can react to the music:
 **WHEN LOUD** moves the band as that part gets loud, **WHEN QUIET** as it gets quiet (Range sets how far, and
-which way), with threshold, ratio, attack and release beside the band's own settings, and lookahead. A live spectrum, auto gain,
+which way), with threshold, ratio, attack and release beside the band's own settings, and lookahead. **SIDECHAIN**
+makes the reacting bands follow another track instead: send that track to channels 3/4. A live spectrum, auto gain,
 a LISTEN key to hear one band alone, and the **0** key (or the right-click menus) to set every band's gain to zero.
 **SIMPLE** turns it into a console strip of eight bands on knobs: low cut, low shelf, four bells, high shelf and high cut.
 Dots always show by default, and the text comes in three sizes. Its own action **Quezy helper** lets it dock and

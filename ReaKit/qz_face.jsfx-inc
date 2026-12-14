@@ -2424,9 +2424,10 @@ function qzg_la_field(x, y, w, h) local(s, hot) (
     frame_wheel != 0 ? ( qzg_set(223, max(0, min(3, (qz_look | 0) + sign(frame_wheel)))); frame_wheel = 0; );
   );
 );
-// the panel's width: its button row in words, and five fields
+// the panel's width: its button row in words, and five fields. The sidechain chip counts by its SHORT name (SC): the
+// full word would take the room the peaks' column has at the default window (1.0.6, 2026-12-14)
 function qzg_dyn_need() ( max(250 * qzg_s, qzg_chip_w("WHEN QUIET") + qzg_chip_w("AUTO") + qzg_chip_w("OWN BAND") +
-                                           qzg_chip_w("LISTEN") + 9 * qzg_s); );
+                                           qzg_chip_w("SC") + qzg_chip_w("LISTEN") + 12 * qzg_s); );
 // where the band editor puts the dynamics (qzg_dpm): 1 beside the column (the column narrowing to 280 px for it; the
 // user, 2026-11-03: "i liked dynamics on the same page as the peaks"), 2 on a page of its own behind the header's
 // DYNAMICS button (only a window too narrow for both: never gone), 3 the "bells and shelves" note
@@ -2441,11 +2442,11 @@ function qzg_dcol(k) local(s, dn) (
     gfx_w - 306 * s >= dn ? ( qzg_dpm = 1; qzg_dcw = gfx_w - 26 * s - dn; qzg_dc0 = 4 * s; ) : qzg_dpm = 2;
   ) : gfx_w >= 600 * s && gfx_w - 26 * s - qzg_dcw >= 170 * s ? qzg_dpm = 3;
 );
-function qzg_dyn_panel(k, x, y, w) local(s, m, j, fw, bx, bw, on, lk, au) (
+function qzg_dyn_panel(k, x, y, w) local(s, m, j, fw, bx, bw, on, lk, au, sc) (
   s = qzg_s; m = qzg_mode(k);
   qz_dyn_able(qzg_shape(k)) ? (
     // row 1 in words (the user, 2026-11-03: "the labels are confusing"): the mode (a click steps off -> WHEN LOUD ->
-    // WHEN QUIET), AUTO, OWN BAND, LISTEN (the detector's headphones); the lookahead is a field
+    // WHEN QUIET), AUTO, OWN BAND, SIDECHAIN (every band), LISTEN (the detector's headphones); the lookahead is a field
     bx = x; bw = qzg_chip_w("WHEN QUIET");
     strcpy(#qzg_t, m == 3 ? "WHEN LOUD" : m == 4 ? "WHEN QUIET" : "DYN OFF");
     qzg_chip(#qzg_t, bx, y + 28 * s, bw, 16 * s, m >= 3, qzg_bcol(k)) ? (
@@ -2461,6 +2462,14 @@ function qzg_dyn_panel(k, x, y, w) local(s, m, j, fw, bx, bw, on, lk, au) (
       bx += bw + 3 * s; bw = qzg_chip_w("OWN BAND");
       qzg_chip("OWN BAND", bx, y + 28 * s, bw, 16 * s, lk, qzg_bcol(k)) ? qzg_dyp_set(k, 16, !lk);
       qzg_in(mx, my, bx, y + 28 * s, bw, 16 * s) ? qzg_hlp("Own band: the band reacts to its own frequencies; off: to Listens at and Width");
+      // the sidechain (1.0.6; slider 218, Dynamics listen: ONE switch for every band, as the lookahead): SIDECHAIN where
+      // the row has room, SC where it has not. No "nothing is routed" warning: num_ch does not follow the track's
+      // channel count reliably (sandbox REAPER 7.86, 2026-12-14: 2 -> 4 seen, 4 -> 2 not), so the help names the routing
+      bx += bw + 3 * s; sc = qz_dyn_listen >= 0.5;
+      strcpy(#qzg_t, bx - x + qzg_chip_w("SIDECHAIN") + 3 * s + qzg_chip_w("LISTEN") <= w ? "SIDECHAIN" : "SC");
+      bw = qzg_chip_w(#qzg_t);
+      qzg_chip(#qzg_t, bx, y + 28 * s, bw, 16 * s, sc, qzg_bcol(k)) ? qzg_set(218, sc ? 0 : 1);
+      qzg_in(mx, my, bx, y + 28 * s, bw, 16 * s) ? qzg_hlp("Sidechain (every band): the bands react to inputs 3/4, not this track; send the key there");
       bx += bw + 3 * s; bw = qzg_chip_w("LISTEN");
       on = qz_dlsn == k;
       qzg_chip("LISTEN", bx, y + 28 * s, bw, 16 * s, on, qzg_bcol(k)) ? qz_dlsn = on ? -1 : k;

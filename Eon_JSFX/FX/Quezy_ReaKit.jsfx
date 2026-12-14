@@ -34,7 +34,12 @@ desc:EON: Quezy
 // DSP, the rest (the reacting bands' detectors, the listen): Simper SVF via rk_svf.jsfx-inc
 //      (ReEQ's svf_filter) + rk_svf_match.jsfx-inc (magnitude-matched coefficients, Ivantsov's maps, MIT) +
 //      qz_engine.jsfx-inc (ReEQ's shape dispatch, Quezy's own Flat Tilt / Flat Gain / Bell Prop Q).
-// Version: 1.0.5 (2026-12-10: the bands and the window's curves on ReEQ2 2.4.0's filter engine, one engine: older
+// Version: 1.0.6 (2026-12-14: a SIDECHAIN chip in the dynamics panel for slider 218, Dynamics listen; and two things
+//      the move to the 1.0.5 engine had lost: a gain jump over 18 dB fades instead of gliding (it overshot for 15 ms)
+//      on a Low Shelf or Pultec band when it starts or ends at a boost, and on a Low Channel band only when the
+//      larger gain is over 15 dB; and a band is at its setting from the first sample after a load (it faded in over
+//      15 ms)).
+//      1.0.5 (2026-12-10: the bands and the window's curves on ReEQ2 2.4.0's filter engine, one engine: older
 //      projects move to it, their top end shifts slightly; a changed value glides 10 ms; the phase curve is gone, as
 //      in ReEQ2; an old project's bypassed Quezy saved again keeps its steep-cut law; about 100 MB a copy).
 //      1.0.4 (2026-11-09: reacting bands cheaper and idle bands free (the band code compiled once, on one workspace);
@@ -562,7 +567,7 @@ function qz_listen_block(src, ff, w, lg)
 gfx_ext_retina = 1;
 gfx_ext_flags |= 0x400;
 qz_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
-#qz_ver = "1.0.5";                 // the graph menu's greyed Version line (ReEQ's); keep with the header's Version
+#qz_ver = "1.0.6";                // the graph menu's greyed Version line (ReEQ's); keep with the header's Version
 freemem = 0;
 freemem = qzg_setup(freemem);
 freemem = rkm_setup(freemem);      // the drawn menu's row tables (rk_menu.jsfx-inc)

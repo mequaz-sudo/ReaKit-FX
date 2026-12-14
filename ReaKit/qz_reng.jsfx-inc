@@ -28,6 +28,17 @@
 //     octaves 19x -> 1.4x. Dragging a control is as before: each small step glides.
 //   - a gain jump over 6 dB on a resonant shelf (Q over 1) or a Tilt Shelf FADES like a new structure: its glide
 //     overshoots at any length (a low shelf Q 4 from -12 to +12: +10 dB over; a Tilt Q 3 +12 -> -12: +20 dB).
+// And two more, 2026-12-14 (1.0.5 had lost them; .dev_tests/quezy/qz_features.py, sections startup and glides):
+//   - a gain jump over 18 dB (1.0.4's number) on a Low Shelf at any Q or a Pultec fades too when the larger of the two
+//     gains is a boost: glided, -24 -> +24 came out 5 to 10 dB over the boost for 15 ms. A jump that neither starts
+//     nor ends at a boost glides clean, so those keep the glide.
+//     The Low Channel fades only when the larger gain is over 15 dB. It is a low cut, and the fade passes through
+//     dry, where the sound under its corner is back at full level for those 30 ms: faded, -24 -> +3 with the band at
+//     800 Hz read +6 to +11 dB over both settings, and still +4.5 at +12; glided, those read 0.0. Its glide
+//     overshoots only towards a big boost (-24 -> +15: +2.5 at worst, +18: +3.3, +24: +7.0), and there the fade
+//     reads +0.4 or under (the boosted corner is louder than dry). Measured 2026-12-14, five corners, two tones.
+//   - the first qzr_step after qzr_band_init lands at once (fresh): the engine's own first set fades in from dry over
+//     15 ms, heard when the first audio after a load is the music (a render straight after opening a project).
 //
 // Names the engine's adapter reads from its host (they are ReEQ2.jsfx's own globals, so they keep its spelling):
 //   AF_Bank AF_Notch AF_Anchor AF_Wide AF_Requests AF_CurveSlots AF_Curves AF_Scratch AF_Job AF_Next AF_Pending
@@ -99,9 +110,10 @@ function qzr_block_end() ( AF_Pending || AF_Job >= 0 ? ri_block_work(); );
  */
 function qzr_band_init(b)
   instance(filter, p, pl, pw, pw_pl, quick, c_mode, c_shape, c_f, c_g, c_q, c_sl, c_law, bidx, xf, due,
-           dlive, dg, dgap, dg1, dg2, fg_c, fg_t, fg_w, fg_step, fg_left, det, det2, dlink, ddf, ddw)
+           dlive, dg, dgap, dg1, dg2, fg_c, fg_t, fg_w, fg_step, fg_left, det, det2, dlink, ddf, ddw, fresh)
 (
   due = 0;
+  fresh = 1;                           // the first qzr_step lands at once (no fade in after a load)
   filter.ri_bind(qzr_plans + QZR_PLAN_N * b, AF_Curves + b * AF_CurveSlots, b, 1);
   // the detector's two filters (qz_engine qz_aud_init, the same lines; rk_svf's rate is the plugin's, set here)
   det.rk_svf_set_sample_rate(srate); det.rk_svf_bypass(); det.rk_svf_set_to_target();
@@ -260,7 +272,8 @@ function qzr_fg_to(v)
  * engine's one-section path, ReEQ2's band_block) for @sample.
  *   Off / Bypassed    the filter fades out (ri_off)
  *   a value change    glides over 10 ms (qzr_glide), no sooner than 32 samples after the band was last set (ReEQ2's
- *                     rule, band_audio_update); a big gain jump on a resonant shelf or a Tilt fades (the header);
+ *                     rule, band_audio_update); a big gain jump on a shelf, a Tilt, a Pultec or a Low Channel fades
+ *                     (the header's rules);
  *                     a reacting band's Frequency, Gain and Q become its tick's targets (no set here)
  *   a placement change while the band sounds   the filter fades out, pl changes on the silent sample (qzr_run), the
  *                     filter starts clean and fades in; value changes wait those 15 ms
@@ -269,7 +282,7 @@ function qzr_step(o, gs)
   instance(filter, p, pl, pw, pw_pl, quick, c_mode, c_shape, c_f, c_g, c_q, c_sl, c_law, fg_c, fg_w, fg_left, due,
            dlive, dg, dgap, dms0, dms1, dcnt, dthr, dratio, drange, datt, drel, dbelow, dgs, dsh, dsl, dfmax, dpl,
            dsf, dsq, dsg, dtf, dtq, dtg, dkrms, dsmooth, bidx, dauto, dlink, ddf, ddw, dlo, dfd, dqd, datt2, drel2,
-           dg1, dg2, dds)
+           dg1, dg2, dds, fresh, fg_t)
   local(mode, npl, sh, f, g, q, sl, live, dyn, vchg, nl, nf, nw, rel, tms, kk, a, big, tg)
 (
   mode = max(0, min(4, slider(o) | 0));
@@ -319,8 +332,9 @@ function qzr_step(o, gs)
       // (a change that comes sooner than 32 samples after the last set is found again next block: c_* untouched)
       vchg && (dlive || qzr_clock >= due) ? (
         due = qzr_clock + 32;
-        big = live && c_mode >= 2 && !dlive && sh === c_shape && abs(g - c_g) > 6 &&
-              (sh == 9 || ((sh == 3 || sh == 4) && max(q, c_q) > 1));
+        big = live && c_mode >= 2 && !dlive && sh === c_shape &&
+              ((abs(g - c_g) > 6 && (sh == 9 || ((sh == 3 || sh == 4) && max(q, c_q) > 1))) ||
+               (abs(g - c_g) > 18 && ((max(g, c_g) > 0 && (sh == 3 || sh == 10)) || (max(g, c_g) > 15 && sh == 12))));
         dlive ? ( dlive = 0; dg = dgap = dg1 = dg2 = 0; );    // stops reacting: back to its static shape
         c_mode = mode; c_shape = sh; c_f = f; c_g = g; c_q = q; c_sl = sl; c_law = qz_cut_law;
         tg = filter.tag;
@@ -353,6 +367,13 @@ function qzr_step(o, gs)
     dsmooth = 1 - exp(-QZ_DYN_STEP / (0.01 * srate));
   ) : ( Band_Dynamic_Range[bidx] = 0; );
 
+  // the first step after an init lands at once: a load never fades in (Quezy 1.0.4's `fresh`; the engine's own first
+  // set fades from dry over 15 ms, and so would the plain gain)
+  fresh ? (
+    fresh = 0;
+    filter.fade_left > 0 && filter.goal === 1 ? ( filter.wet = 1; filter.fade_left = 0; );
+    fg_c = fg_t; fg_left = 0;
+  );
   p = filter.nrun > 0 || !filter.ri_resting() || pw || dlive || fg_c !== 1 || fg_left > 0;
   quick = pl == 0 && !pw ? filter.ri_fast_kind() : 0;
 );
