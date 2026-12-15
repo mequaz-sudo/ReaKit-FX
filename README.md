@@ -68,7 +68,7 @@ An EQ where every band has its job: a high-pass, a low shelf, four bells, a high
 output level. The window draws the curve over a live spectrum with a dot per band to drag; **STRIP** puts the
 bands on knobs under the curve instead. In the mixer it shows the curve with its dots, or a column of knobs.
 
-![The 4-Band EQ: the curve, a dot per band and the shape each band adds](screenshots/session/4bandeq.png)
+![The 4-Band EQ at work: the curve, a dot per band, the shape each band adds, and the live spectrum behind them](screenshots/session/4bandeq.png)
 
 ### De-Esser
 
@@ -107,7 +107,7 @@ capacitors" switch and a gain-reduction VU.
 A character compressor on three knobs, threshold, ratio and gain, with **AUTO GAIN** to make up the level for
 you and a gain-reduction VU.
 
-![Dirt Squeeze: three knobs, the gain-reduction VU and AUTO GAIN](screenshots/session/dirtsqueeze.png)
+![Dirt Squeeze at work: three knobs, the gain-reduction VU and AUTO GAIN](screenshots/session/dirtsqueeze.png)
 
 ### Express Bus
 
@@ -115,7 +115,7 @@ A bus compressor: threshold, ratio, attack, release, knee and makeup; an interna
 sidechain with a high-pass; feed-forward or feedback detection; a manual, classic or auto release; stereo link,
 saturation, mix and a gain-reduction VU.
 
-![Express Bus: the gain-reduction VU over its knobs and switches](screenshots/session/expressbus.png)
+![Express Bus at work: the gain-reduction VU over its knobs and switches](screenshots/session/expressbus.png)
 
 ### Gate
 
