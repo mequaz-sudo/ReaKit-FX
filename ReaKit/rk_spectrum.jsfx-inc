@@ -103,6 +103,13 @@ function rk_spectrum.alloc_memory(amount) instance(mem_index) local(i) (
 );
 
 /*
+ * EON (2026-12-15): if the next `amount` slots would cross a 65536-slot boundary, move the allocator up to it
+ */
+function rk_spectrum.align_memory(amount) instance(mem_index) (
+  floor(mem_index / 65536) != floor((mem_index + amount - 1) / 65536) ? mem_index = ceil(mem_index / 65536) * 65536;
+);
+
+/*
  * Return the memory index so that we can integrate with other allocaters
  */
 function rk_spectrum.get_memory_index() instance(mem_index) (
@@ -428,6 +435,10 @@ function rk_spectrum.init() (
 
   rk_spectrum.window = rk_spectrum.alloc_memory(rk_spectrum.histsize);
 
+  // EON (2026-12-15): the FFT's buffer must not cross a 65536-slot boundary (wiki 5: fft_real / fft_permute give a
+  // wrong result on one that does, with no error). The 4-Band EQ's layout put it at 58164, so its 8192-point FFT ran
+  // across 65536 and the display showed a hump above 5 kHz whatever came in. Step over the boundary when it is in the way.
+  rk_spectrum.align_memory(rk_spectrum.max_fft_size * 0.5 + 1);
   rk_spectrum.fftworkspace = rk_spectrum.alloc_memory(rk_spectrum.max_fft_size * 0.5 + 1);
 
   rk_spectrum.default_r = 46 / 255;
