@@ -100,6 +100,15 @@ local KINDS = {
   { key = "qzy", name = "Quezy",        long = "QUEZY",    short = "QZ",  file = "quezy_reakit.jsfx",       w = 648, minw = 489, h = 534, minh = 260, src = "Quezy_ReaKit.jsfx" },
   { key = "ddc", name = "DDC",          long = "DDC",      short = "DDC", file = "ddc_reakit.jsfx",         w = 600, minw = 260, h = 319, minh = 140, src = "DDC_ReaKit.jsfx" },
   { key = "c75", name = "1175 Compressor", long = "1175",  short = "75",  file = "1175_reakit.jsfx",        w = 545, minw = 260, h = 204, minh = 140, src = "1175_ReaKit.jsfx" },
+  -- Dirt Squeeze and Express Bus (free since ReaKit FX 1.6.8, 2026-12-14), beside the other compressors. w / h:
+  -- Dirt Squeeze's designed window (its @gfx line), Express Bus's window from EON Floatter. minw / minh are
+  -- ESTIMATES, not measured: no size pictures were taken for these two (the other rows were measured). Express Bus
+  -- is listed "JS: EON: ExpressBus": the right-click add finds it by its file (the second and third names tried).
+  { key = "dsq", name = "Dirt Squeeze", long = "DIRT SQ",  short = "DSQ", file = "dirtsqueeze_reakit.jsfx", w = 420, minw = 300, h = 200, minh = 160, src = "DirtSqueeze_ReaKit.jsfx" },
+  { key = "ebs", name = "Express Bus",  long = "EXPRESS",  short = "EXB", file = "expressbus_reakit.jsfx",  w = 726, minw = 420, h = 261, minh = 200, src = "ExpressBus_ReaKit.jsfx" },
+  -- the 4-Band EQ (back, and free, since ReaKit FX 1.6.8, 2026-12-15). w / h and minw / minh are all ESTIMATES (a wide
+  -- EQ shape; its own window opens upright, about 489 x 580): no size pictures were taken for it.
+  { key = "eq4", name = "4-Band EQ",    long = "4-BAND",   short = "EQ4", file = "4bandeq_reakit.jsfx",     w = 760, minw = 420, h = 420, minh = 240, src = "4BandEQ_ReaKit.jsfx" },
   { key = "wid", name = "Stereo Width", long = "WIDTH",    short = "W",   file = "stereowidth_reakit.jsfx", w = 300, minw = 280, h = 364, minh = 140, src = "StereoWidth_ReaKit.jsfx" },
   { key = "lim", name = "Limiter",      long = "LIMITER",  short = "LIM", file = "limiter_reakit.jsfx",     w = 680, minw = 400, h = 560, minh = 300, src = "Limiter_ReaKit.jsfx" },
 }

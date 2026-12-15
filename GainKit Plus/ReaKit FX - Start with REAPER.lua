@@ -137,9 +137,11 @@ local FREE8 = { "ChannelTool_ReaKit.jsfx", "Saturation_ReaKit.jsfx", "3BandEQ_Re
                 "Quezy_ReaKit.jsfx",                  -- the eighth (ReaKit FX 1.6.0; in this list since 1.6.3)
                 -- the Gate, the 1175 and the Limiter (free since 2026-12-10; the owner: "yes they should" open in
                 -- the mixer strip by default). The names FREE8 / FREE8_NAME stay: the lists are the free set
-                "Gate_ReaKit.jsfx", "1175_ReaKit.jsfx", "Limiter_ReaKit.jsfx" }
+                "Gate_ReaKit.jsfx", "1175_ReaKit.jsfx", "Limiter_ReaKit.jsfx",
+                -- Dirt Squeeze, Express Bus and the 4-Band EQ (free since ReaKit FX 1.6.8, 2026-12-14 / 15), as those three
+                "DirtSqueeze_ReaKit.jsfx", "ExpressBus_ReaKit.jsfx", "4BandEQ_ReaKit.jsfx" }
 local FREE8_NAME = { "GainKit", "Saturation", "3-Band EQ", "DDC", "De-Esser", "Stereo Width", "Filter", "Quezy",
-                     "Gate", "1175 Compressor", "Limiter" }
+                     "Gate", "1175 Compressor", "Limiter", "Dirt Squeeze", "Express Bus", "4-Band EQ" }
 local BUSY = "REAPER was busy, so the effects weren't set to open in the mixer strip. Run this again."
 -- returns ok, the line to show (nil, nil when it was done on an earlier run)
 local function embed_defaults()

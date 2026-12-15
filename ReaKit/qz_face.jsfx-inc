@@ -1773,7 +1773,14 @@ function qzg_simple_fits() local(k, ok) (
   loop(16, qzg_live(k) ? ( (k > 7 || qzg_place(k) != 0 || !qzg_sjob_fits(k, qzg_shape(k))) ? ok = 0; ); k += 1; );
   ok;
 );
-function qzg_simple_on() ( qzv_simple == 1 && qzg_simple_fits(); );
+// SIMPLE IS SWITCHED OFF (Quezy 1.0.7, the owner, 2026-12-14: "I wanna take simple out of Quezy and add the 4band back
+// to the bundle"). This one answer turns every simple pass off: the window shows the full face, the strips the curve,
+// and a tall copy still in a project asks GainKit Plus for the short one (qzg_long_tick). The SIMPLE | FULL chips, the
+// strip's SIMPLE chip and the theme panel's WHEEL row are gone with it. qzv_simple and qzv_swheel are still saved and
+// loaded (gates 9 and 10), read by nothing: a project saved in simple mode opens in the full face and sounds the same
+// (simple mode never changed the sound, only which face showed). The deck and knob-strip code below is left in place,
+// unreached, until the owner says to cut it.
+function qzg_simple_on() ( 0; );
 // the knob column on a strip: simple mode on and a strip tall enough for it (the tall twin, or a tall track panel).
 // A shorter strip (no GainKit Plus to swap, or the swap held while the song plays) keeps the curve, its SIMPLE chip
 // lit: nine knobs and their names cannot share 70 px without piling up (the user's picture, 2026-10-31)
@@ -1943,7 +1950,7 @@ function qzg_topbar_hist(x1) local(s, y, h, w, x, hot, on) (
   qzg_hist_arrow(x + h / 2, y + h / 2, 5 * s, -1, on, hot);
   hot && on ? ( qzg_cur = 32649; lmb_down ? ( qzg_undo(); lmb_down = 0; ); );
   hot ? qzg_hlp(on ? "Undo your last change" : "Undo (nothing to undo)");
-  qzg_simple_chips(x - 8 * s, y, h);   // SIMPLE | FULL (simple mode, spec §10b)
+  x;                                   // (the SIMPLE | FULL chips sat left of here until 1.0.7: qzg_simple_chips)
 );
 // a native look's name for the theme panel's LOOK row (string literals, as rkth_xrow wants)
 function qzg_nl_name(v) (
@@ -2027,8 +2034,7 @@ function qzg_topbar() local(s, w, hot, tx, thw, thx, thy, p) (
   rkth_xhint(6, "The window's dots: always, or", "only while the pointer is over it");
   rkth_xrow(8, "TEXT", qzv_txt | 0, 3, "NORMAL", "LARGE", "LARGER");
   rkth_xhint(8, "The window's text size", "");
-  rkth_xrow(7, "WHEEL", qzv_swheel ? 1 : 0, 2, "STEPS", "SWEEP", "");
-  rkth_xpage(7, 1); rkth_xhint(7, "Simple mode's bells: the wheel", "in steps or a smooth sweep");
+  // (slot 7 was simple mode's WHEEL row until 1.0.7; not named any more, so the panel has no such row)
   rkth_cluster_hdr(thx, thy, 0, 0);    // rows THEME, KNOB, NAME BAR, the look rows (no meter here)
   rkth_nb_pick >= 0 ? ( qzg_set(220, rkth_nb_pick); rkth_nb_pick = -1; );   // the NAME BAR row (0x100 follows in the host)
   (p = rkth_xpick(0)) >= 0 ? (
@@ -2040,7 +2046,6 @@ function qzg_topbar() local(s, w, hot, tx, thw, thx, thy, p) (
   (p = rkth_xpick(3)) >= 0 ? qzv_sb = p == 0 ? 2 : p - 1;
   (p = rkth_xpick(4)) >= 0 ? qzv_sn = p == 0 ? 1 : p == 1 ? 0 : 2;
   (p = rkth_xpick(5)) >= 0 ? qzv_an_strip = p == 0;
-  (p = rkth_xpick(7)) >= 0 ? qzv_swheel = p;
   (p = rkth_xpick(6)) >= 0 ? qzv_dots = p;
   (p = rkth_xpick(8)) >= 0 ? qzv_txt = p;
   qzg_set(221, rkth_local_off);        // NATIVE back to its row at once (the host head does it next pass anyway)
@@ -3155,7 +3160,7 @@ function qzg_window_full() local(s, k, hov, ret, r, t) (
     // sees a click or the wheel (rk_link_menu_gate; Esc closes it)
     qzg_lkrr = 6 * s; qzg_lkbs = 11 * s; qzg_lky = 15 * s; qzg_lkx = gfx_w - 8 * s - qzg_lkrr;
     qzg_lkw = 2 * qzg_lkrr + qzg_lkbs + 5 * s + 12 * s + 10 * s + 2 * 18 * s + 10 * s + 2 * 18 * s + 2 * s;   // + undo / redo / A | B
-    qzg_font(11 * s, 1); qzg_lkw += qzg_tw("SIMPLE") + qzg_tw("FULL") + 36 * s;                                // + SIMPLE | FULL
+    // (until 1.0.7 the SIMPLE | FULL chips' room was added here; the track name has that width back)
     qzg_type_keys();                   // a field being typed into takes the key (and a click off it sets the value)
     // the 0 key: every band's gain to 0 dB (not while a menu or the theme panel is open, or a field takes the key)
     qzg_ch == '0' && !rkm_on && !rkth_open && !qzg_th_st && !rk_menu_open ? ( qzg_zero_all(); qzg_ch = 0; );   // + the link grid
@@ -3587,7 +3592,7 @@ function qzg_emb_input() local(k, dbl) (
   // 4-Band layout (greyed while the setup does not fit); like the badge, never a dot's, a double-click's or the bar's
   qzg_font(max(8, 9 * qzg_s), 1); qzg_esw = qzg_tw("SIMPLE") + 8 * qzg_s;
   qzg_esm = !_srf_foreign && qzg_ed < 0 && qzg_in(mx, my, 0, gfx_h - 15 * qzg_s, qzg_esw + 2 * qzg_s, 15 * qzg_s);
-  qzg_esm ? ( qzg_elk = 1; lmb_down && qzg_simple_fits() ? ( qzv_simple = qzg_simple_on() ? 0 : 1; lmb_down = 0; ); );
+  qzg_esm = 0;                         // the strip's SIMPLE chip is gone (1.0.7): its corner is the curve's again
   qzg_ed >= 0 && (qzg_now - qzg_et > 0.4 || !qzg_live(qzg_ed)) ? qzg_ed = -1;   // its strip stopped running, or the band went
   qzg_ed >= 0 ? (
     !_srf_foreign && _srf == qzg_eo ? (
@@ -3733,7 +3738,7 @@ function qzg_embed() local(s, k, j, n, y0, r, w, h, f, sr, zone, want, t, fill) 
     );
     // the SIMPLE chip (bottom left, under the OPEN bar's way; the strip in full mode): lit while the pointer is on it, greyed when the setup does
     // not fit simple mode's jobs; lit too while simple mode is on (a short strip), where a click goes back to FULL
-    !qzg_sstrip() ? (
+    0 ? (                              // not drawn since 1.0.7 (simple mode switched off: see qzg_simple_on)
       qzg_font(max(8, 9 * qzg_s), 1);
       qzg_col((qzg_esm || qzg_simple_on()) && qzg_simple_fits() ? qzg_p_pillh : qzg_p_pill, 0.9); qzg_pill(2 * qzg_s, gfx_h - 13 * qzg_s, qzg_esw, 11 * qzg_s);
       qzg_col(qzg_simple_fits() ? qzg_p_tx2 : qzg_p_dim, qzg_simple_fits() ? 1 : 0.6); qzg_text_c("SIMPLE", 2 * qzg_s, gfx_h - 13 * qzg_s, qzg_esw, 11 * qzg_s);

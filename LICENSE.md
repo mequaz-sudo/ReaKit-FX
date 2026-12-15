@@ -18,6 +18,16 @@ with REAPER under his BSD licence, (C) 2006. The plugin file prints his copyrigh
 conditions and disclaimer in full, as that licence asks; EON Studios' interface in the same
 file is under the EON Free Licence 1.0.
 
+**Dirt Squeeze**'s sound is Thomas Scott Stillwell's "Dirt Squeeze Compressor", released
+with REAPER under his BSD licence, (C) 2006, changed by EON Studios as the plugin's header
+lists. **Express Bus** is built from three compressors: chokehold's "Bus Compressor" (MIT,
+Copyright (c) 2019-2025 chokehold), the soft-knee gain computer of Saike's "Tight
+Compressor" (MIT, Copyright (c) 2022 Joep Vanlier), and the classic release and feedback
+detection of Stillwell's "Express Bus Compressor" (BSD, (C) 2006). The **4-Band EQ** runs
+on the filter of Justin Johnson's ReEQ (MIT), through `rk_svf`. Each plugin file prints its
+sources' copyright notices and licence texts in full; EON Studios' interface and own code in
+those files are under the EON Free Licence 1.0.
+
 The others, **Saturation**, **3-Band EQ**, **DDC** and **De-Esser**: their
 sound is other people's code, released free with REAPER, and each plugin file
 keeps its author's original header, word for word:

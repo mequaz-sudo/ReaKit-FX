@@ -40,6 +40,14 @@ The **1175 Compressor** runs **Thomas Scott Stillwell's** "1175 Compressor" (REA
 `sstillwell/1175`), (C) 2006, under his BSD licence, printed in full in the plugin file. EON
 Studios wrote the interface.
 
+**Dirt Squeeze** runs **Thomas Scott Stillwell's** "Dirt Squeeze Compressor" (REAPER's stock
+`sstillwell/dirtsqueeze`), (C) 2006, under his BSD licence, changed by EON Studios as the
+plugin's header lists. **Express Bus** is built on **chokehold's** "Bus Compressor" (MIT), the
+soft-knee gain computer of **Saike's** (Joep Vanlier) "Tight Compressor" (MIT) and the classic
+release and feedback detection of **Stillwell's** "Express Bus Compressor" (BSD). The **4-Band
+EQ** runs on the state-variable filter of **Justin Johnson's ReEQ** (MIT), through `rk_svf`.
+Their notices are printed in full in each plugin file. EON Studios wrote the interfaces.
+
 **Quezy** follows **Justin Johnson's ReEQ** (MIT). Since Quezy 1.0.5 its bands run on
 the filter engine of his **ReEQ 2** (version 2.4.0), shipped unchanged as the six
 `reeq2_*` files; that engine is built on **Yuriy Ivantsov's** `ivantsov-filters` model

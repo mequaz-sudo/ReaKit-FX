@@ -1,7 +1,8 @@
 # ReaKit FX
 
 Free effects for REAPER that live right in your mixer strip: **GainKit**, **Filter**, **Quezy**,
-**De-Esser**, **Saturation**, **3-Band EQ**, **DDC**, the **1175 Compressor**, **Gate**, **Limiter** and **Stereo Width**. Pick a theme or a knob style on one and
+**4-Band EQ**, **De-Esser**, **Saturation**, **3-Band EQ**, **DDC**, the **1175 Compressor**, **Dirt Squeeze**, **Express Bus**,
+**Gate**, **Limiter** and **Stereo Width**. Pick a theme or a knob style on one and
 the rest follow. Every face is drawn in code, so it stays sharp at any size and on HiDPI screens. **GainKit Plus** adds
 actions and a dock that keeps the selected track's effects in view.
 
@@ -58,9 +59,16 @@ tilt and more) and works on both sides, the mid, the side, the left or the right
 which way), with threshold, ratio, attack and release beside the band's own settings, and lookahead. **SIDECHAIN**
 makes the reacting bands follow another track instead: send that track to channels 3/4. A live spectrum, auto gain,
 a LISTEN key to hear one band alone, and the **0** key (or the right-click menus) to set every band's gain to zero.
-**SIMPLE** turns it into a console strip of eight bands on knobs: low cut, low shelf, four bells, high shelf and high cut.
 Dots always show by default, and the text comes in three sizes. Its own action **Quezy helper** lets it dock and
 float with a double-click on its name at the top, without GainKit Plus.
+
+### 4-Band EQ
+
+An EQ where every band has its job: a high-pass, a low shelf, four bells, a high shelf and a low-pass, with an
+output level. The window draws the curve over a live spectrum with a dot per band to drag; **STRIP** puts the
+bands on knobs under the curve instead. In the mixer it shows the curve with its dots, or a column of knobs.
+
+![The 4-Band EQ: the curve, a dot per band and the shape each band adds](screenshots/session/4bandeq.png)
 
 ### De-Esser
 
@@ -93,6 +101,21 @@ A FET-style compressor on a VU face: threshold, ratio
 capacitors" switch and a gain-reduction VU.
 
 ![The 1175 Compressor at work: the gain-reduction needle moving](screenshots/session/1175.png)
+
+### Dirt Squeeze
+
+A character compressor on three knobs, threshold, ratio and gain, with **AUTO GAIN** to make up the level for
+you and a gain-reduction VU.
+
+![Dirt Squeeze: three knobs, the gain-reduction VU and AUTO GAIN](screenshots/session/dirtsqueeze.png)
+
+### Express Bus
+
+A bus compressor: threshold, ratio, attack, release, knee and makeup; an internal or external
+sidechain with a high-pass; feed-forward or feedback detection; a manual, classic or auto release; stereo link,
+saturation, mix and a gain-reduction VU.
+
+![Express Bus: the gain-reduction VU over its knobs and switches](screenshots/session/expressbus.png)
 
 ### Gate
 
@@ -146,7 +169,7 @@ Select a track and its ReaKit FX open in a docker, whole and working. **PIN** ke
 with none of its effect anywhere in the project closes itself; it opens again when you select a track that has one.
 **STRIP** shows every effect on the track side by side; with it off, the one you pick fills the dock, and the wheel
 over the bar steps to the track's next or previous effect. With GainKit Plus running, double-click a plugin's name
-(at the top of its window; the Limiter's is at the bottom left, the 1175's is its big numerals) to move it into the dock, and double-click it there to pop it back out.
+(at the top of its window; the Limiter's and Express Bus's are at the bottom left, the 1175's is its big numerals) to move it into the dock, and double-click it there to pop it back out.
 The dock runs on Windows and needs js_ReaScriptAPI.
 
 ![The bar, each part named](screenshots/session/dock_bar.png)
@@ -226,7 +249,11 @@ Saturation, 3-Band EQ and DDC keep their DSP author's terms, Michael Gruhn (LOSE
 detector are Lubomir I. Ivanov's (Liteon), under the GPL as he released it, with the GPL's full text beside it
 ([DeEsser_ReaKit.GPL-3.0.md](Eon_JSFX/FX/DeEsser_ReaKit.GPL-3.0.md)). Each plugin file carries its author's
 original header, word for word. The 1175's compressor is Thomas Scott Stillwell's, under his BSD licence, printed
-in the plugin. GainKit, Stereo Width, Filter, Quezy, the Gate, the Limiter, the 1175's interface, the GainKit Plus scripts, EON Floatter,
+in the plugin; Dirt Squeeze's is his too, under the same licence. Express Bus is built on chokehold's Bus
+Compressor and Saike's Tight Compressor (both MIT) and Stillwell's Express Bus Compressor (BSD), and the 4-Band
+EQ runs on the filter of Justin Johnson's ReEQ (MIT); each notice is printed in its plugin. GainKit, Stereo
+Width, Filter, Quezy, the Gate, the Limiter, the interfaces of the 1175, Dirt Squeeze, Express Bus and the 4-Band
+EQ, the GainKit Plus scripts, EON Floatter,
 the templates and the track icons are EON Studios' own work under the EON Free Licence 1.0
 ([LICENSE-EON-FREE.md](LICENSE-EON-FREE.md)): free to use in any work, not for sale or redistribution. The
 `ReaKit/` includes stay MIT, except Quezy's own `qz_*` files (`qz_face`, `qz_engine` and `qz_reng`), which are

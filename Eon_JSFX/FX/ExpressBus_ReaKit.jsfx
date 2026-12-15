@@ -1,0 +1,1172 @@
+desc:EON: ExpressBus
+// EON Studios — ExpressBus
+// SSL-style bus compressor
+// Fixed attack, program-dependent release, feedback/feedforward,
+// quadratic soft knee, dual-release auto mode, GR-dependent saturation,
+// sidechain HP filter, stereo linking, M/S, dry/wet mix.
+//
+// DSP sources, their licences below:
+//   chokehold, "Bus Compressor" (MIT): the signal flow, sidechain SVF
+//     high-pass, stereo link, M/S, attack/release envelope, the Auto
+//     second-release idea, GR-dependent sine-clip saturation, DC blocker.
+//   Saike (Joep Vanlier), "Tight Compressor" (MIT): the quadratic
+//     soft-knee gain computer (after Giannoulis, Massberg & Reiss,
+//     JAES 60(6), 2012).
+//   Thomas Scott Stillwell, "Express Bus Compressor" (BSD): the Classic
+//     program-dependent release (125 dB/s) and feedback detection.
+//   mawi, "mawi Compressor" (MIT): reference.
+//
+// EON Studios' own code in this file (C) 2026 EON Studios, under the EON Free Licence 1.0 (LICENSE-EON-FREE.md,
+// beside this release); the code from the sources above stays under their licences below.
+// Version: 1.1.0 (2026-12-14: joins the free ReaKit FX: the set's shared memory, so its THEME panel picks the
+//      theme for the whole set, with or without Swing, and GainKit Plus hears it; a double-click on the name docks
+//      it; the theme and NATIVE are saved with the project. Its own face keeps its colours. Sound unchanged.)
+//
+// ---- chokehold, Bus Compressor (github.com/chkhld/jsfx) ----
+// MIT License
+//
+// Copyright (c) 2019-2025 chokehold
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+//
+// ---- Saike, Tight Compressor (github.com/JoepVanlier/JSFX) ----
+// MIT License
+//
+// Copyright (c) 2022 Joep Vanlier
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+//
+// ---- Stillwell, Express Bus Compressor (REAPER stock sstillwell/expressbus) ----
+// Copyright 2006, Thomas Scott Stillwell
+// All rights reserved.
+//
+//Redistribution and use in source and binary forms, with or without modification, are permitted 
+//provided that the following conditions are met:
+//
+//Redistributions of source code must retain the above copyright notice, this list of conditions 
+//and the following disclaimer. 
+//
+//Redistributions in binary form must reproduce the above copyright notice, this list of conditions 
+//and the following disclaimer in the documentation and/or other materials provided with the distribution. 
+//
+//The name of Thomas Scott Stillwell may not be used to endorse or 
+//promote products derived from this software without specific prior written permission. 
+//
+
+
+//THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR 
+//IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND 
+//FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS 
+//BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES 
+//(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR 
+//PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, 
+//STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF 
+//THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+in_pin:Input L
+in_pin:Input R
+in_pin:Sidechain L
+in_pin:Sidechain R
+out_pin:Output L
+out_pin:Output R
+
+options:gmem=Swing_Media_Transfer gfx_hz=60 no_meter
+
+// ── SLIDERS ─────────────────────────────────────────────────────────────────
+
+slider1:0<-60,0,0.1>-Threshold (dB)
+slider2:4<1,20,0.1>-Ratio
+slider3:10<0.1,30,0.1>-Attack (ms)
+slider4:200<50,3200,1>-Release (ms)
+slider5:6<0,20,0.1>-Knee (dB)
+slider6:0<-24,24,0.1>-Makeup (dB)
+slider7:0<0,1,1{Internal,External}>-Sidechain
+slider8:75<20,500,1>-SC HP (Hz)
+slider9:100<0,100,1>-Stereo Link (%)
+slider10:0<0,1,1{FeedForward,Feedback}>-Feed
+slider11:0<0,2,1{Manual,Classic,Auto}>-Release Mode
+slider12:0<0,1,1{Stereo,Mid/Side}>-Routing
+slider13:0<0,100,1>-Saturation (%)
+slider14:100<0,100,1>-Mix (%)
+slider15:0<-60,0>-GR Meter (dB)
+slider16:0<0,16,1{Off,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}>-Link Group
+slider17:eb_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR row; 0 = borderless embed, house rule 1; persists via FX chunk, no @serialize touch)
+
+import ../../ReaKit/utils_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p2.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p3.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p4.jsfx-inc
+import ../../ReaKit/meters_kbsg.jsfx-inc
+import ../../ReaKit/rk_vu.jsfx-inc
+import ../../ReaKit/rk_gmem_link.jsfx-inc
+import ../../ReaKit/rk_playstate.jsfx-inc
+import ../../ReaKit/rk_theme.jsfx-inc
+
+// ═══════════════════════════════════════════════════════════════════════════
+@init
+// ═══════════════════════════════════════════════════════════════════════════
+
+// Render the embedded UI without REAPER's frame/title-bar decoration
+// (REAPER 7.45+, gfx_ext_flags 0x100). Must be set in @init, not @gfx.
+gfx_ext_flags |= 0x400; // 0x400 = no MCP hover tooltip (7.79+; older ignores)
+// 0x100 now follows the THEME panel's NAME BAR row (slider17), default
+// 0 = borderless, house rule 1 unchanged. REAPER documents 0x100 as an
+// @init decision, so it is applied HERE from the restored value; the
+// re-apply in the @gfx tail is what makes the row take effect without a
+// reload (measured both ways on 7.79 and 7.80).
+// ⚠️INVERTED SENSE: the row ON (bar SHOWN) means 0x100 CLEARED.
+eb_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+
+ext_noinit = 1;
+
+// ── Constants ───────────────────────────────────────────────────────────────
+
+sr         = srate > 0 ? srate : 44100;
+M_LN10_20  = 8.68588963806503655302257837833210;  // 20/ln(10)
+DB2LOG     = 0.11512925464970228420089957273422;   // ln(10)/20
+tau        = 2 * $pi;
+halfPi     = $pi * 0.5;
+rcpSqrt2   = 0.7071067811865475;                   // 1/sqrt(2)
+floatFloor = 0.0000000630957;                      // ~ -144 dBfs
+cDenorm    = 0.000000000000000000000000000001;
+
+// ── Memory ──────────────────────────────────────────────────────────────────
+// Base kept at 440 from the vu_kbsg days (it squatted 0-437; rk_vu claims nothing)
+// so nothing below moves.
+
+freemem = 440;
+
+KS = 16;
+NUM_KNOBS = 10; // thresh, ratio, attack, release, knee, makeup, schp, link, sat, mix
+km = freemem;
+freemem += NUM_KNOBS * KS;
+memset(km, 0, NUM_KNOBS * KS);
+
+meter_init(freemem);
+freemem += 1380;
+
+rk_link_init(16, 16, freemem);
+rk_ps_init(200);   // play-state gating (ACTIVE row in the link menu), 200ms tail
+freemem += 64;
+// The free ReaKit FX share Swing_Media_Transfer (this one since 2026-12-14, as the 1175 since 2026-12-10): one theme
+// pick reaches them all with or without Swing's bridge, and GainKit Plus hears a double-click on the name
+// (rkth_dock_name). The link band is this plugin's own, in EON_RKFX_LINK3 (.refs/gmem_regions_supplement.tsv).
+rk_link_set_base(31379300);
+rk_link_exclude(15);   // GR meter — don't sync
+rkth_free_only = 1;   // the free set lists EON / Dark / Light only, Swing running or not (rk_theme, 2026-10-07)
+
+// ── GR meter: rk_vu, the ReaKit house VU (clean-room, 300 ms movement run in
+// dB). Fed linear gain, 1.0 = none; gr_vu.pos is then dB of reduction. ──
+
+gr_vu.rk_vu_init_gr();
+// Face default, seen-guarded: a samplerate change re-runs @init but not
+// @serialize, and an unguarded assignment here threw the saved pick away.
+eb_vu_seen ? 0 : ( zm_theme = 0; eb_vu_seen = 1; );
+
+// ── DSP state ───────────────────────────────────────────────────────────────
+
+gr_meter       = 1;
+gr_meter_decay = exp(-1 / (0.3 * sr));
+dsp_dirty      = 0;
+
+// Feedback path memory
+fbL = 0;  fbR = 0;
+
+// SVF filter state (explicit zero for safety with ext_noinit)
+filterL.ic1eq = 0; filterL.ic2eq = 0;
+filterR.ic1eq = 0; filterR.ic2eq = 0;
+
+// ── GUI state ───────────────────────────────────────────────────────────────
+
+gfx_ext_retina = 1;
+prev_LMB   = 0;
+prev_wheel = 0;
+last_t     = time_precise();
+
+// ═════════════════════════════════════════════════════════════════════════════
+// DSP FUNCTIONS
+// ═════════════════════════════════════════════════════════════════════════════
+
+// ── Conversions ─────────────────────────────────────────────────────────────
+
+function dBToGain(dB) ( exp(dB * DB2LOG); );
+
+function gainTodB(lin) local(v) (
+  v = abs(lin);
+  v < floatFloor ? v = floatFloor;
+  log(v) * M_LN10_20;
+);
+
+// ── SVF High-Pass Filter (Simper / chokehold) ───────────────────────────────
+
+function svfHP_setup(Hz, Q)
+  instance(a1, a2, a3, m0, m1, m2)
+  local(g, k)
+(
+  g  = tan(halfPi * Hz / sr);
+  k  = 1 / Q;
+  a1 = 1 / (1 + g * (g + k));
+  a2 = a1 * g;
+  a3 = a2 * g;
+  m0 = 1;   m1 = -k;   m2 = -1;
+);
+
+function svfHP_tick(sample)
+  instance(a1, a2, a3, m0, m1, m2, ic1eq, ic2eq)
+  local(v1, v2, v3)
+(
+  v3 = sample - ic2eq;
+  v1 = a1 * ic1eq + a2 * v3;
+  v2 = ic2eq + a2 * ic1eq + a3 * v3;
+  ic1eq = 2 * v1 - ic1eq;
+  ic2eq = 2 * v2 - ic2eq;
+  m0 * sample + m1 * v1 + m2 * v2;
+);
+
+// ── DC Blocker (chokehold) ──────────────────────────────────────────────────
+
+function dcBlock(sample)
+  instance(stateIn, stateOut)
+(
+  stateOut *= 0.99988487;
+  stateOut += sample - stateIn;
+  stateIn = sample;
+  stateOut;
+);
+
+// ── Sine Clip / Saturation (chokehold) ──────────────────────────────────────
+
+function sineClip(s) (
+  s >  halfPi ?  1.0 :
+  s < -halfPi ? -1.0 :
+  sin(s);
+);
+
+// ── Compressor Core ─────────────────────────────────────────────────────────
+// Combines Saike's quadratic knee gain computer (Tight Compressor) with
+// Stillwell program-dependent release and chokehold dual-release.
+
+function compSetup(dBThreshold, fullRatio, dBKnee, msAttack, msRelease, mode)
+  instance(thresh, iratio, slope, kWidth, quadF,
+           coeffAtt, coeffRel, coeffRel2,
+           relMode, envelope, envelope2, maxover, dynRelCoef, GR)
+(
+  thresh  = dBThreshold;
+  iratio  = 1 / max(fullRatio, 1.001);
+  slope   = 1.0 - iratio;
+  kWidth  = dBKnee;
+  kWidth > 0 ? quadF = (iratio - 1.0) / (2.0 * kWidth) : quadF = 0;
+
+  coeffAtt  = exp(-1000 / (max(msAttack, 0.01) * sr));
+  coeffRel  = exp(-1000 / (max(msRelease, 1) * sr));
+  coeffRel2 = exp(-1000 / (max(msRelease * 4, 1) * sr));
+
+  relMode = mode;
+);
+
+function compTick(absSample)
+  instance(thresh, iratio, slope, kWidth, quadF,
+           coeffAtt, coeffRel, coeffRel2,
+           relMode, envelope, envelope2, maxover, dynRelCoef, GR)
+  local(keyDB, diff, tmp, yG, xL, above, change, reltime)
+(
+  // ── Convert to dB ──
+  keyDB = gainTodB(absSample);
+
+  // ── Gain computer: quadratic knee (Saike, Tight Compressor) ──
+  diff = keyDB - thresh;
+  kWidth > 0 ? (
+    2 * diff < -kWidth ? (
+      yG = keyDB;                              // below knee — no reduction
+    ) : 2 * abs(diff) <= kWidth ? (
+      tmp = diff + kWidth * 0.5;               // inside knee — quadratic
+      yG = keyDB + tmp * tmp * quadF;
+    ) : (
+      yG = thresh + diff * iratio;             // above knee — full ratio
+    );
+  ) : (
+    keyDB >= thresh ? (
+      yG = thresh + diff * iratio;             // hard knee — above
+    ) : (
+      yG = keyDB;                              // hard knee — below
+    );
+  );
+
+  // ── Required reduction in dB (positive = compressing) ──
+  xL = max(0, keyDB - yG);
+
+  // ── Envelope follower (mode-dependent) ──
+  relMode == 0 ? (
+    // MANUAL: fixed attack / release
+    above  = xL > envelope;
+    change = envelope - xL;
+    envelope = above * (xL + coeffAtt * change) + (!above) * (xL + coeffRel * change);
+
+  ) : relMode == 1 ? (
+    // CLASSIC: Stillwell program-dependent release (125 dB/sec)
+    xL > maxover ? (
+      maxover = xL;
+      reltime = max(0.0001, xL / 125);
+      dynRelCoef = exp(-1 / (reltime * sr));
+    ) : (
+      maxover = 0;
+    );
+
+    above  = xL > envelope;
+    change = envelope - xL;
+    above ? (
+      envelope = xL + coeffAtt * change;
+    ) : (
+      envelope = xL + (dynRelCoef > 0 ? dynRelCoef : coeffRel) * change;
+    );
+
+    // Second release pass (Stillwell characteristic dual-stage)
+    envelope = maxover + (dynRelCoef > 0 ? dynRelCoef : coeffRel) * (envelope - maxover);
+    maxover  = envelope;
+
+  ) : (
+    // AUTO: proper dual-release (fast + 4× slower)
+    // Envelope 1: user release
+    above  = xL > envelope;
+    change = envelope - xL;
+    envelope = above * (xL + coeffAtt * change) + (!above) * (xL + coeffRel * change);
+
+    // Envelope 2: 4× slower release
+    above  = xL > envelope2;
+    change = envelope2 - xL;
+    envelope2 = above * (xL + coeffAtt * change) + (!above) * (xL + coeffRel2 * change);
+
+    // Slower envelope dominates (greater reduction wins)
+    envelope = max(envelope, envelope2);
+  );
+
+  // ── Convert to gain factor ──
+  GR = exp(-envelope * DB2LOG);
+  GR;
+);
+
+// ── Coefficient Recalculation ───────────────────────────────────────────────
+
+function recalc_dsp()
+(
+  sr = max(srate, 1);
+  gr_meter_decay = exp(-1 / (0.3 * sr));
+  compL.compSetup(slider1, slider2, slider5, slider3, slider4, slider11);
+  compR.compSetup(slider1, slider2, slider5, slider3, slider4, slider11);
+
+  makeupGain = dBToGain(slider6);
+
+  scExternal = slider7;
+  scHPFreq = min(max(slider8, 20), sr * 0.49);
+  scHPFreq > 20 ? (
+    filterL.svfHP_setup(scHPFreq, 1.5);
+    filterR.svfHP_setup(scHPFreq, 1.5);
+  );
+
+  lnkMix = slider9 * 0.01;
+  splMix = 1.0 - lnkMix;
+
+  feedMode   = slider10;
+  midSide    = slider12;
+  satMix     = slider13 * 0.01;
+  wetDry     = slider14 * 0.01;
+  // Makeup and Mix glide (10 ms one-pole, @sample): a jump stepped the output in
+  // one sample (stress test 2026-10-02; 5 ms still clicked on a 14 -> 24 dB move).
+  xb_sm_c    = 1 - exp(-1 / (0.010 * sr));
+);
+
+recalc_dsp();
+xb_snap = 1;   // seat the Makeup/Mix glides on the first sample (saved values, no ramp)
+
+// ═════════════════════════════════════════════════════════════════════════════
+// GUI FUNCTIONS
+// ═════════════════════════════════════════════════════════════════════════════
+
+function setcol(r, g, b, a) ( gfx_r = r; gfx_g = g; gfx_b = b; gfx_a = a; );
+
+function hit_rect(rx, ry, rw, rh, hmx, hmy) (
+  hmx >= rx && hmx <= rx + rw && hmy >= ry && hmy <= ry + rh;
+);
+
+function eb_button(bx, by, bw, bh, txt, is_on, bmx, bmy, blmb,
+                   r_on, g_on, b_on, r_off, g_off, b_off)
+  local(hit, tw, th)
+(
+  is_on ? setcol(r_on, g_on, b_on, 1) : setcol(r_off, g_off, b_off, 1);
+  gfx_rect(bx, by, bw, bh);
+  setcol(0.95, 0.95, 0.95, 1);
+  gfx_setfont(1, "Arial", max(8, floor(bh * 0.65)));
+  gfx_measurestr(txt, tw, th);
+  gfx_x = bx + (bw - tw) * 0.5;
+  gfx_y = by + (bh - th) * 0.5;
+  gfx_drawstr(txt);
+  hit = hit_rect(bx, by, bw, bh, bmx, bmy);
+  hit && blmb;
+);
+
+function eb_knob(mem, cx, cy, rad, si, vmin, vmax, defval, steps, ticks, cr, cg, cb)
+  local(v, nv)
+(
+  v  = slider(si);
+  nv = ssl_knob_interact(mem, cx, cy, rad, v, vmin, vmax, defval, steps);
+  nv != v ? (
+    slider(si) = nv;
+    slider_automate(1 << (si - 1));
+    atomic_set(dsp_dirty, 1);
+    rk_link_on_gfx_change();
+  );
+  v = slider(si);
+  ssl_knob_draw(cx, cy, rad, v, vmin, vmax, 1, mem[0], cr, cg, cb, ticks);
+);
+
+// Where main knob i (0..5) sits in the window: one row of six in the wide layout (kn_cols = 6, kn_rowh = 0, so
+// exactly kn_x0 + kn_sp * i at kn_y, as before), two rows of three in the tall one. Set per frame in @gfx.
+function eb_kx(i) ( kn_x0 + kn_sp * (i % kn_cols); );
+function eb_ky(i) ( kn_y + kn_rowh * floor(i / kn_cols); );
+
+function eb_label(cx, cy, top_txt, bot_txt)
+  local(tw, th, vf)
+(
+  setcol(0.18, 0.18, 0.18, 0.80);
+  gfx_setfont(1, "Arial", max(8, _lbl_fsz));
+  gfx_measurestr(top_txt, tw, th);
+  gfx_x = cx - tw * 0.5;  gfx_y = cy + _lbl_off;
+  gfx_drawstr(top_txt);
+  setcol(0.98, 0.98, 0.98, 0.90);
+  // The value is bold from 10 px only: a bold 8-9 px "5" draws as a "6"
+  // (wiki 4.7), and both knob rows reach 9.
+  vf = max(7, _val_fsz);
+  gfx_setfont(1, "Arial", vf, vf >= 10 ? 'b' : 0);
+  gfx_measurestr(bot_txt, tw, th);
+  gfx_x = cx - tw * 0.5;  gfx_y = cy + _val_off;
+  gfx_drawstr(bot_txt);
+);
+
+// ═══════════════════════════════════════════════════════════════════════════
+@slider
+// ═══════════════════════════════════════════════════════════════════════════
+
+rk_link_on_slider();
+recalc_dsp();
+
+// ═══════════════════════════════════════════════════════════════════════════
+@block
+// ═══════════════════════════════════════════════════════════════════════════
+
+rk_link_pull() ? recalc_dsp();
+
+atomic_get(dsp_dirty) ? (
+  recalc_dsp();
+  atomic_set(dsp_dirty, 0);
+);
+
+// Reaper7 GR meter (update slider15 once per block, not per sample)
+slider15 = floor(gainTodB(max(gr_meter, cDenorm)) * 10) / 10;
+ext_gr_meter = slider15;
+
+// ═══════════════════════════════════════════════════════════════════════════
+rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
+@sample
+// ═══════════════════════════════════════════════════════════════════════════
+rk_ps_tick();
+rk_ps_active ? (
+
+// ── 1. Store dry input ──
+dryL = spl0;
+dryR = spl1;
+
+// ── 2. Mid/Side encode ──
+midSide ? (
+  tmpM = (spl0 + spl1) * rcpSqrt2;
+  tmpS = (spl0 - spl1) * rcpSqrt2;
+  spl0 = tmpM;  spl1 = tmpS;
+);
+
+// ── 3. Prepare sidechain key signal ──
+scExternal ? (
+  keyL = spl2;  keyR = spl3;
+) : feedMode ? (
+  keyL = fbL;   keyR = fbR;
+) : (
+  keyL = spl0;  keyR = spl1;
+);
+
+// ── 4. Sidechain HP filter ──
+scHPFreq > 20 ? (
+  keyL = filterL.svfHP_tick(keyL);
+  keyR = filterR.svfHP_tick(keyR);
+);
+
+// ── 5. Absolute ──
+keyL = abs(keyL);
+keyR = abs(keyR);
+
+// ── 6. Stereo link ──
+lnkMix > 0 ? (
+  linked = (keyL + keyR) * 0.5 * lnkMix;
+  keyL = keyL * splMix + linked;
+  keyR = keyR * splMix + linked;
+);
+
+// ── 7. Compress ──
+grL = compL.compTick(keyL);
+grR = compR.compTick(keyR);
+
+// ── 8. Apply gain reduction ──
+spl0 *= grL;
+spl1 *= grR;
+
+// ── 8b. Store feedback tap (post-GR, pre-makeup) — classic SSL behavior ──
+fbL = spl0;
+fbR = spl1;
+
+// ── 9. GR-dependent saturation (chokehold sine clip) ──
+satMix > 0 ? (
+  // Drive increases as GR gets deeper (GR closer to 0 = more drive)
+  satDriveL = min(3, 1.0 + (1.0 - grL) * satMix);
+  satDriveR = min(3, 1.0 + (1.0 - grR) * satMix);
+  spl0 = (1.0 - satMix) * spl0 + satMix * sineClip(spl0 * satDriveL);
+  spl1 = (1.0 - satMix) * spl1 + satMix * sineClip(spl1 * satDriveR);
+
+  // DC block after saturation
+  spl0 = dcL.dcBlock(spl0);
+  spl1 = dcR.dcBlock(spl1);
+);
+
+// ── 10. Mid/Side decode ──
+midSide ? (
+  tmpL = (spl0 + spl1) * rcpSqrt2;
+  tmpR = (spl0 - spl1) * rcpSqrt2;
+  spl0 = tmpL;  spl1 = tmpR;
+);
+
+// ── 11. Makeup gain (glided; seated at load, lands exactly on its target) ──
+xb_snap ? ( xb_mk_s = makeupGain; xb_mix_s = wetDry; xb_snap = 0; );
+xb_mk_s += (makeupGain - xb_mk_s) * xb_sm_c;
+abs(makeupGain - xb_mk_s) < 0.000001 ? xb_mk_s = makeupGain;
+spl0 *= xb_mk_s;
+spl1 *= xb_mk_s;
+
+// ── 12. Dry/wet mix (glided the same way) ──
+xb_mix_s += (wetDry - xb_mix_s) * xb_sm_c;
+abs(wetDry - xb_mix_s) < 0.000001 ? xb_mix_s = wetDry;
+xb_mix_s < 1 ? (
+  spl0 = (1.0 - xb_mix_s) * dryL + xb_mix_s * spl0;
+  spl1 = (1.0 - xb_mix_s) * dryR + xb_mix_s * spl1;
+);
+
+// ── 14. GR metering ──
+gr_display = min(grL, grR);
+
+// Feed the VU movement
+gr_vu.rk_vu_sample_gr(gr_display);
+
+// Legacy GR meter for Reaper7 ext_gr_meter (peak hold + 300ms release)
+gr_display < gr_meter ? (
+  gr_meter = gr_display;
+) : (
+  gr_meter = gr_display + gr_meter_decay * (gr_meter - gr_display);
+);
+
+); // end rk_ps_active — inactive = clean passthrough
+
+// ═══════════════════════════════════════════════════════════════════════════
+@gfx 420 850
+// 0x200 (embedded click-through) is now armed conditionally inside the
+// embedded branch — only over dead zones — see below.
+// ═══════════════════════════════════════════════════════════════════════════
+
+rk_link_key = gfx_getchar();
+
+// ── Frame globals (knob library contract) ───────────────────────────────
+mx = mouse_x;  my = mouse_y;
+LMB   = mouse_cap & 1;
+CTRL  = mouse_cap & 4;
+SHIFT = mouse_cap & 8;
+lmb_down    = LMB && !prev_LMB;
+// Face sheet open (rk_vu_picker, called last): widgets drawn before it must
+// not see this click. Stash the press edge; the picker call restores it.
+_eb_pk_lmb = lmb_down; !(gfx_ext_flags & 1) && gr_vu.pk_open ? lmb_down = 0;
+RMB = mouse_cap & 2; rmb_down = RMB && !prev_RMB; prev_RMB = RMB;
+frame_wheel = mouse_wheel != prev_wheel ? (mouse_wheel - prev_wheel) / 120 : 0;
+prev_wheel  = mouse_wheel;
+_t = time_precise(); dt = min(max(_t - last_t, 1/240), 0.05); last_t = _t;
+hv_speed = 11;
+rk_link_menu_gate();
+
+_ui = max(1, gfx_ext_retina);
+is_embedded = (gfx_ext_flags & 1);
+
+// GR in dB for the readouts (negative). rk_vu's GR pos IS dB of reduction.
+gr_vu_db = -gr_vu.pos;
+
+is_embedded ? (
+// ═══════════════════════════════════════════════════════════════════════════
+// EMBEDDED: VU meter + 6 knobs (2 rows) + release buttons + GR bar
+// ═══════════════════════════════════════════════════════════════════════════
+gfx_ext_flags & 0x200 ? gfx_ext_flags -= 0x200;
+emb_widget_active = 0;
+gfx_clear = 0x737677;
+// Appearance cluster: theme re-skin + published knob style, and adopt a VU face
+// broadcast by a SYNC-latched sibling (zm_theme is this instance's face).
+rk_theme_apply();
+// rkth_active(), not a raw band test: NATIVE (for the whole set) keeps this plugin's own knob style
+sk_kp = (rkth_active() && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
+rkth_vu_f = rkth_vu_follow(zm_theme);
+rkth_vu_f >= 0 ? ( zm_theme = rkth_vu_f; );
+
+_ew = gfx_w;  _eh = gfx_h;
+
+// ── VU meter (full width, like GainKit) ──
+_emb_vu_r = floor(_ew / 2.6);
+_emb_vu_r = max(14, _emb_vu_r);
+_emb_vu_cx = floor(_ew * 0.5);
+_emb_vu_cy = _emb_vu_r * 1.34 + 1;
+_vu_zone_h = floor(_emb_vu_r * 1.70) + 4;
+
+rk_vu_theme(zm_theme);
+rk_vu_pal_rgb(2, 0.45, 0.46, 0.47);                       // bezel: the panel grey, as before
+gr_vu.rk_vu_draw_at(_emb_vu_cx, _emb_vu_cy, _emb_vu_r, 1, -1, "GR");   // same box the old call used
+
+// ── Knob sizing (fits remaining height below VU) ──
+_remain_h = _eh - _vu_zone_h;
+_emb_r = min(min(_ew * 0.11, _remain_h * 0.09), 20);
+_emb_r = max(8, _emb_r);
+_lbl_font = max(8, _emb_r * 0.40);
+_val_font = max(7, _emb_r * 0.32);
+_row_h = _emb_r * 2 + 24;
+
+// 3 knobs per row at 20%, 50%, 80% of width
+_kx1 = floor(_ew * 0.20);
+_kx2 = floor(_ew * 0.50);
+_kx3 = floor(_ew * 0.80);
+
+// ── Row 1: THR, RAT, ATK ──
+_r1_cy = _vu_zone_h + _emb_r + 4;
+
+// Threshold (slider1)
+_m = km + 0 * KS;
+_nv = ssl_knob_interact(_m, _kx1, _r1_cy, _emb_r, slider1, -60, 0, 0, 0);
+emb_widget_active |= _m[6];
+_nv != slider1 ? (
+  slider1 = _nv; slider_automate(1); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+ssl_knob_draw(_kx1, _r1_cy, _emb_r, slider1, -60, 0, 0, _m[0], 0.25, 0.80, 0.30, 0);
+setcol(0.95, 0.95, 0.95, 0.90);
+gfx_setfont(1, "Arial", _lbl_font);
+gfx_measurestr("THR", _tw, _th);
+gfx_x = _kx1 - _tw * 0.5;  gfx_y = _r1_cy - _emb_r - _th - 1;
+gfx_drawstr("THR");
+setcol(0.95, 0.95, 0.95, 0.85);
+gfx_setfont(1, "Arial", _val_font, 'b');
+sprintf(#_vs, "%.1f", slider1);
+gfx_measurestr(#_vs, _tw, _th);
+gfx_x = _kx1 - _tw * 0.5;  gfx_y = _r1_cy + _emb_r + 2;
+gfx_drawstr(#_vs);
+
+// Ratio (slider2)
+_m = km + 1 * KS;
+_nv = ssl_knob_interact(_m, _kx2, _r1_cy, _emb_r, slider2, 1, 20, 4, 0);
+emb_widget_active |= _m[6];
+_nv != slider2 ? (
+  slider2 = _nv; slider_automate(slider2); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+ssl_knob_draw(_kx2, _r1_cy, _emb_r, slider2, 1, 20, 0, _m[0], 0.55, 0.65, 0.80, 0);
+setcol(0.95, 0.95, 0.95, 0.90);
+gfx_setfont(1, "Arial", _lbl_font);
+gfx_measurestr("RAT", _tw, _th);
+gfx_x = _kx2 - _tw * 0.5;  gfx_y = _r1_cy - _emb_r - _th - 1;
+gfx_drawstr("RAT");
+setcol(0.95, 0.95, 0.95, 0.85);
+gfx_setfont(1, "Arial", _val_font, 'b');
+sprintf(#_vs, "%.1f:1", slider2);
+gfx_measurestr(#_vs, _tw, _th);
+gfx_x = _kx2 - _tw * 0.5;  gfx_y = _r1_cy + _emb_r + 2;
+gfx_drawstr(#_vs);
+
+// Attack (slider3)
+_m = km + 2 * KS;
+_nv = ssl_knob_interact(_m, _kx3, _r1_cy, _emb_r, slider3, 0.1, 30, 10, 0);
+emb_widget_active |= _m[6];
+_nv != slider3 ? (
+  slider3 = _nv; slider_automate(slider3); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+ssl_knob_draw(_kx3, _r1_cy, _emb_r, slider3, 0.1, 30, 0, _m[0], 0.80, 0.55, 0.25, 0);
+setcol(0.95, 0.95, 0.95, 0.90);
+gfx_setfont(1, "Arial", _lbl_font);
+gfx_measurestr("ATK", _tw, _th);
+gfx_x = _kx3 - _tw * 0.5;  gfx_y = _r1_cy - _emb_r - _th - 1;
+gfx_drawstr("ATK");
+setcol(0.95, 0.95, 0.95, 0.85);
+gfx_setfont(1, "Arial", _val_font, 'b');
+sprintf(#_vs, "%.1f", slider3);
+gfx_measurestr(#_vs, _tw, _th);
+gfx_x = _kx3 - _tw * 0.5;  gfx_y = _r1_cy + _emb_r + 2;
+gfx_drawstr(#_vs);
+
+// ── Row 2: REL, MKP, MIX ──
+_r2_cy = _r1_cy + _row_h;
+
+// Release (slider4)
+_m = km + 3 * KS;
+_nv = ssl_knob_interact(_m, _kx1, _r2_cy, _emb_r, slider4, 50, 3200, 200, 0);
+emb_widget_active |= _m[6];
+_nv != slider4 ? (
+  slider4 = _nv; slider_automate(slider4); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+ssl_knob_draw(_kx1, _r2_cy, _emb_r, slider4, 50, 3200, 0, _m[0], 0.80, 0.55, 0.25, 0);
+setcol(0.95, 0.95, 0.95, 0.90);
+gfx_setfont(1, "Arial", _lbl_font);
+gfx_measurestr("REL", _tw, _th);
+gfx_x = _kx1 - _tw * 0.5;  gfx_y = _r2_cy - _emb_r - _th - 1;
+gfx_drawstr("REL");
+setcol(0.95, 0.95, 0.95, 0.85);
+gfx_setfont(1, "Arial", _val_font, 'b');
+slider4 >= 1000 ? sprintf(#_vs, "%.1fs", slider4 / 1000) : sprintf(#_vs, "%.0fms", slider4);
+gfx_measurestr(#_vs, _tw, _th);
+gfx_x = _kx1 - _tw * 0.5;  gfx_y = _r2_cy + _emb_r + 2;
+gfx_drawstr(#_vs);
+
+// Makeup (slider6)
+_m = km + 5 * KS;
+_nv = ssl_knob_interact(_m, _kx2, _r2_cy, _emb_r, slider6, -24, 24, 0, 0);
+emb_widget_active |= _m[6];
+_nv != slider6 ? (
+  slider6 = _nv; slider_automate(slider6); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+ssl_knob_draw(_kx2, _r2_cy, _emb_r, slider6, -24, 24, 0, _m[0], 0.80, 0.80, 0.80, 0);
+setcol(0.95, 0.95, 0.95, 0.90);
+gfx_setfont(1, "Arial", _lbl_font);
+gfx_measurestr("MKP", _tw, _th);
+gfx_x = _kx2 - _tw * 0.5;  gfx_y = _r2_cy - _emb_r - _th - 1;
+gfx_drawstr("MKP");
+setcol(0.95, 0.95, 0.95, 0.85);
+gfx_setfont(1, "Arial", _val_font, 'b');
+sprintf(#_vs, "%.1f", slider6);
+gfx_measurestr(#_vs, _tw, _th);
+gfx_x = _kx2 - _tw * 0.5;  gfx_y = _r2_cy + _emb_r + 2;
+gfx_drawstr(#_vs);
+
+// Mix (slider14)
+_m = km + 9 * KS;
+_nv = ssl_knob_interact(_m, _kx3, _r2_cy, _emb_r, slider14, 0, 100, 100, 0);
+emb_widget_active |= _m[6];
+_nv != slider14 ? (
+  slider14 = _nv; slider_automate(slider14); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+ssl_knob_draw(_kx3, _r2_cy, _emb_r, slider14, 0, 100, 0, _m[0], 0.80, 0.80, 0.80, 0);
+setcol(0.95, 0.95, 0.95, 0.90);
+gfx_setfont(1, "Arial", _lbl_font);
+gfx_measurestr("MIX", _tw, _th);
+gfx_x = _kx3 - _tw * 0.5;  gfx_y = _r2_cy - _emb_r - _th - 1;
+gfx_drawstr("MIX");
+setcol(0.95, 0.95, 0.95, 0.85);
+gfx_setfont(1, "Arial", _val_font, 'b');
+sprintf(#_vs, "%d%%", slider14 | 0);
+gfx_measurestr(#_vs, _tw, _th);
+gfx_x = _kx3 - _tw * 0.5;  gfx_y = _r2_cy + _emb_r + 2;
+gfx_drawstr(#_vs);
+
+// ── Release mode buttons (below row 2) ──
+_btn_y = _r2_cy + _emb_r + 18;
+_ebw = max(28, floor((_ew - 24) / 3.5));
+_ebh = max(14, min(22, floor(_eh * 0.04)));
+_ebg = max(2, floor(_ew * 0.02));
+_btn_total_w = _ebw * 3 + _ebg * 2;
+_ebx = floor((_ew - _btn_total_w) * 0.5);
+
+gfx_setfont(1, "Arial", max(8, _ebh - 4));
+
+eb_button(_ebx, _btn_y, _ebw, _ebh, "MAN", slider11 == 0, mx, my, lmb_down,
+          0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
+  slider11 = 0; slider_automate(slider11); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+emb_widget_active |= (mx>=_ebx && mx<=_ebx+_ebw && my>=_btn_y && my<=_btn_y+_ebh);
+eb_button(_ebx + _ebw + _ebg, _btn_y, _ebw, _ebh, "CLS", slider11 == 1, mx, my, lmb_down,
+          0.18, 0.55, 0.22, 0.18, 0.18, 0.19) ? (
+  slider11 = 1; slider_automate(slider11); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+emb_widget_active |= (mx>=_ebx+_ebw+_ebg && mx<=_ebx+_ebw+_ebg+_ebw && my>=_btn_y && my<=_btn_y+_ebh);
+eb_button(_ebx + (_ebw + _ebg) * 2, _btn_y, _ebw, _ebh, "AUTO", slider11 == 2, mx, my, lmb_down,
+          0.55, 0.35, 0.15, 0.18, 0.18, 0.19) ? (
+  slider11 = 2; slider_automate(slider11); atomic_set(dsp_dirty, 1); rk_link_on_gfx_change();
+);
+emb_widget_active |= (mx>=_ebx+(_ebw+_ebg)*2 && mx<=_ebx+(_ebw+_ebg)*2+_ebw && my>=_btn_y && my<=_btn_y+_ebh);
+_btn_y += _ebh + 6;
+
+// ── GR horizontal bar at bottom ──
+_gr_bar_h = max(6, min(14, floor(_eh * 0.03)));
+_gr_bar_y = max(_btn_y + 2, _eh - _gr_bar_h - 4);
+_gr_bar_x = 4;  _gr_bar_w = _ew - 8;
+_gr_db_abs = max(0, min(24, -gr_vu_db));
+_gr_frac = _gr_db_abs / 24;
+
+setcol(0.10, 0.11, 0.14, 1);
+gfx_rect(_gr_bar_x, _gr_bar_y, _gr_bar_w, _gr_bar_h);
+_gr_frac > 0 ? (
+  _gr_frac < 0.5 ? (
+    setcol(0.15, 0.80, 0.25, 0.9);
+  ) : _gr_frac < 0.75 ? (
+    setcol(0.80, 0.80, 0.10, 0.9);
+  ) : (
+    setcol(0.90, 0.40, 0.10, 0.9);
+  );
+  gfx_rect(_gr_bar_x, _gr_bar_y, _gr_frac * _gr_bar_w, _gr_bar_h);
+);
+setcol(0.22, 0.23, 0.27, 1);
+gfx_rect(_gr_bar_x, _gr_bar_y, _gr_bar_w, _gr_bar_h, 0);
+
+// GR readout inside bar
+_gr_bar_w > 50 ? (
+  setcol(0.90, 0.92, 0.95, 0.75);
+  gfx_setfont(1, "Arial", max(7, _gr_bar_h - 2));
+  sprintf(#_grs, "%.1f dB GR", gr_vu_db);
+  gfx_measurestr(#_grs, _tw, _th);
+  _tw < _gr_bar_w - 4 ? (
+    gfx_x = _gr_bar_x + (_gr_bar_w - _tw) * 0.5;
+    gfx_y = _gr_bar_y + (_gr_bar_h - _th) * 0.5;
+    gfx_drawstr(#_grs);
+  );
+);
+
+!emb_widget_active ? gfx_ext_flags |= 0x200;
+
+) : (
+  // House rule 3 (wiki 4.5): window up -> arm 0x200 always. The flag only routes
+  // clicks on the EMBED, which runs no @gfx pass while a window is open, so this
+  // is the only pass that can set it; a click on the strip then closes the window.
+  // An idle pass (& 2) leaves the flag alone.
+  !(gfx_ext_flags & 2) ? gfx_ext_flags |= 0x200;
+// ═══════════════════════════════════════════════════════════════════════════
+// FULL GUI
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── Panel background ────────────────────────────────────────────────────
+// rk_theme's per-frame step in the window too (it ran in the mixer strip only): without it, on a machine with no
+// Swing and no strip drawing, a theme picked in this window's own THEME panel was never painted (the request sat
+// unanswered; oldproj_link_two_probe.lua, 2026-12-14). This face keeps its own colours and knobs under any theme.
+rk_theme_apply();
+setcol(0.45, 0.46, 0.47, 1);  gfx_rect(0, 0, gfx_w, gfx_h);
+setcol(0, 0, 0, 0.12);        gfx_rect(0, 0, gfx_w, floor(gfx_h * 0.02));
+setcol(1, 1, 1, 0.08);        gfx_rect(0, gfx_h - floor(gfx_h * 0.02), gfx_w, floor(gfx_h * 0.02));
+
+// Appearance cluster (THEME · KNOB · VU · SYNC). MUST run before the knobs
+// below: its interaction pass swallows the click while a dropdown is open, so
+// placing it after them let a row-click fall through onto a knob.
+// NAME BAR row: opt-in, per instance. rkth_namebar() every frame so the
+// chip tracks the slider even when it is changed from REAPER's own param
+// list; the cluster never writes a host slider, it surfaces the pick.
+rkth_namebar(eb_name_bar);
+rkth_cluster_hdr(6 * rk_sc, 6 * rk_sc, 1, zm_theme);
+rkth_nb_pick >= 0 ? (
+  eb_name_bar = rkth_nb_pick; slider_automate(eb_name_bar); rkth_nb_pick = -1;
+);
+rkth_vu_pick >= 0 ? ( zm_theme = rkth_vu_pick; rkth_vu_pick = -1; );
+
+// ── Logo ────────────────────────────────────────────────────────────────
+setcol(0.22, 0.22, 0.22, 0.60);
+gfx_setfont(1, "Arial", max(10, min(14, floor(gfx_w * 0.02))));
+gfx_measurestr("EXPRESS BUS", _eb_nw, _eb_nh);
+gfx_x = floor(gfx_w * 0.02);  gfx_y = gfx_h - max(16, floor(gfx_w * 0.03));
+gfx_drawstr("EXPRESS BUS");
+// double-click the name: the ReaKit FX dock (rk_theme)
+rkth_dock_name(floor(gfx_w * 0.02), gfx_h - max(16, floor(gfx_w * 0.03)), _eb_nw, _eb_nh);
+
+// ── Compute effective layout height (cap for portrait windows) ──
+// Limit layout height to maintain readable proportions
+_lay_h = min(gfx_h, floor(gfx_w * 0.45));
+_lay_top = floor(gfx_h * 0.05);
+
+// ── VU sizing (computed first so knobs can avoid it) ──────────────────
+vu_r = min(floor(_lay_h * 0.38), floor(gfx_w * 0.12));
+vu_r = max(vu_r, 30);
+vu_zone_w = floor(vu_r * 2.7) + floor(gfx_w * 0.02);
+
+// ── Row 1: Main knobs (in area left of VU) ────────────────────────────
+kn_area_w = gfx_w - vu_zone_w;
+kn_y = _lay_top + floor(_lay_h * 0.28);
+kn_r = min(floor(_lay_h * 0.10), floor(kn_area_w * 0.055));
+kn_r = max(kn_r, 14);
+kn_sp = floor(kn_area_w / 6.5);
+kn_x0 = floor(kn_sp * 0.55);
+kn_cols = 6; kn_rowh = 0;
+
+// ── TALL layout (the owner, 2026-12-14: "it opens with all the space below") ──
+// The window opens at this file's @gfx size, 420 x 850: REAPER shapes the mixer strip from it, so it has to stay
+// tall. The layout above is the wide one (the meter beside one row of knobs), which filled the top fifth of that
+// window. In an upright window the same controls stack instead: the meter across the top, the six main knobs in
+// two rows of three, the three switch groups in one centred row, the four small knobs in a row under them. Only
+// positions and sizes change here and in the three "eb_tall ?" lines below; every control is the same call as in
+// the wide layout, which is untouched (kn_cols = 6, kn_rowh = 0).
+// From a window about as tall as it is wide: the wide layout uses a height of 0.45 of the width and no more.
+eb_tall = gfx_h > gfx_w * 0.8;
+eb_tall ? (
+  vu_r = max(30, min(floor(gfx_w * 0.33), floor(gfx_h * 0.16)));
+  eb_vu_top = max(30 * _ui, floor(gfx_h * 0.05));          // under the THEME button
+  kn_r = max(14, min(floor(gfx_w * 0.085), floor(gfx_h * 0.042)));
+  kn_cols = 3;
+  kn_sp = floor(gfx_w / 3);
+  kn_x0 = floor(kn_sp * 0.5);
+  kn_y = floor(gfx_h * 0.41);
+  kn_rowh = floor(gfx_h * 0.155);
+);
+_lbl_fsz = max(9, floor(kn_r * 0.40));
+_val_fsz = max(9, floor(kn_r * 0.38));
+_lbl_off = kn_r + 6;
+_val_off = kn_r + 20;
+eb_tall ? _val_off = _lbl_off + max(9, _lbl_fsz) + 4;   // the bigger label needs the value a line lower
+
+// Threshold (slider1)
+_m = km + 0 * KS;
+eb_knob(_m, eb_kx(0), eb_ky(0), kn_r, 1, -60, 0, 0, 0, 21, 0.25, 0.80, 0.30);
+sprintf(#v, "%.1f", slider1);
+eb_label(eb_kx(0), eb_ky(0), "THRESHOLD", #v);
+
+// Ratio (slider2)
+_m = km + 1 * KS;
+eb_knob(_m, eb_kx(1), eb_ky(1), kn_r, 2, 1, 20, 4, 0, 21, 0.55, 0.65, 0.80);
+sprintf(#v, "%.1f:1", slider2);
+eb_label(eb_kx(1), eb_ky(1), "RATIO", #v);
+
+// Attack (slider3)
+_m = km + 2 * KS;
+eb_knob(_m, eb_kx(2), eb_ky(2), kn_r, 3, 0.1, 30, 10, 0, 21, 0.80, 0.55, 0.25);
+sprintf(#v, "%.1f ms", slider3);
+eb_label(eb_kx(2), eb_ky(2), "ATTACK", #v);
+
+// Release (slider4)
+_m = km + 3 * KS;
+eb_knob(_m, eb_kx(3), eb_ky(3), kn_r, 4, 50, 3200, 200, 0, 21, 0.80, 0.55, 0.25);
+slider4 >= 1000 ? sprintf(#v, "%.1f s", slider4 / 1000) : sprintf(#v, "%.0f ms", slider4);
+eb_label(eb_kx(3), eb_ky(3), "RELEASE", #v);
+
+// Knee (slider5)
+_m = km + 4 * KS;
+eb_knob(_m, eb_kx(4), eb_ky(4), kn_r, 5, 0, 20, 6, 0, 21, 0.65, 0.65, 0.65);
+slider5 == 0 ? sprintf(#v, "HARD") : sprintf(#v, "%.1f dB", slider5);
+eb_label(eb_kx(4), eb_ky(4), "KNEE", #v);
+
+// Makeup (slider6)
+_m = km + 5 * KS;
+eb_knob(_m, eb_kx(5), eb_ky(5), kn_r, 6, -24, 24, 0, 0, 21, 0.80, 0.80, 0.80);
+sprintf(#v, "%.1f dB", slider6);
+eb_label(eb_kx(5), eb_ky(5), "MAKEUP", #v);
+
+// ── Row 2: Buttons + small knobs ────────────────────────────────────────
+bw = max(36, floor(gfx_w * 0.065));
+bh = max(14, floor(_lay_h * 0.07));
+gapx = max(3, floor(gfx_w * 0.008));
+by = _lay_top + floor(_lay_h * 0.68);
+
+// Section headers
+bx1 = floor(gfx_w * 0.03);
+_hdr_fsz = max(8, floor(_lay_h * 0.04));
+_hdr_gap = _hdr_fsz + max(3, floor(_lay_h * 0.015));
+_sec_gap = floor(gfx_w * 0.025);
+// Tall: bigger switches, the three groups in one row centred on the window
+eb_tall ? (
+  bw = max(36, floor(gfx_w * 0.105));
+  eb_bw3 = max(30, floor(gfx_w * 0.088));
+  bh = max(16, floor(gfx_h * 0.03));
+  by = floor(gfx_h * 0.715);
+  _hdr_fsz = max(9, min(floor(gfx_w * 0.026), floor(gfx_h * 0.015)));   // by the shorter side: a square window kept them small
+  _hdr_gap = _hdr_fsz + max(3, floor(gfx_h * 0.006));
+  // A window narrower than the row (under about 260 px: REAPER's own docker can do that; its floating window and the
+  // ReaKit FX dock cannot) shrinks the switches to fit; the row ran off both edges there (the self audit, 2026-12-15).
+  _eb_roww = (bw * 2 + gapx) * 2 + _sec_gap * 2 + eb_bw3 * 3 + gapx * 2;
+  _eb_roww > gfx_w - 8 ? (
+    _eb_fit = (gfx_w - 8 - gapx * 4) / (_eb_roww - gapx * 4);
+    bw = floor(bw * _eb_fit); eb_bw3 = floor(eb_bw3 * _eb_fit); _sec_gap = floor(_sec_gap * _eb_fit);
+  );
+  bx1 = max(2, floor((gfx_w - ((bw * 2 + gapx) * 2 + _sec_gap * 2 + eb_bw3 * 3 + gapx * 2)) * 0.5));
+);
+setcol(0.22, 0.22, 0.22, 0.70);
+gfx_setfont(1, "Arial", _hdr_fsz);
+
+// ── SC (slider7) ──
+gfx_x = bx1;  gfx_y = by - _hdr_gap;  gfx_drawstr("SIDECHAIN");
+eb_button(bx1, by, bw, bh, "INT", slider7 == 0, mx, my, lmb_down,
+          0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
+  slider7 = 0;  slider_automate(slider7);  atomic_set(dsp_dirty, 1);  rk_link_on_gfx_change();
+);
+eb_button(bx1 + bw + gapx, by, bw, bh, "EXT", slider7 == 1, mx, my, lmb_down,
+          0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
+  slider7 = 1;  slider_automate(slider7);  atomic_set(dsp_dirty, 1);  rk_link_on_gfx_change();
+);
+
+// ── FEED (slider10) ──
+bx2 = bx1 + (bw * 2 + gapx) + _sec_gap;
+setcol(0.22, 0.22, 0.22, 0.70);
+gfx_setfont(1, "Arial", _hdr_fsz);
+gfx_x = bx2;  gfx_y = by - _hdr_gap;  gfx_drawstr("FEED");
+eb_button(bx2, by, bw, bh, "FF", slider10 == 0, mx, my, lmb_down,
+          0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
+  slider10 = 0;  slider_automate(slider10);  atomic_set(dsp_dirty, 1);  rk_link_on_gfx_change();
+);
+eb_button(bx2 + bw + gapx, by, bw, bh, "FB", slider10 == 1, mx, my, lmb_down,
+          0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
+  slider10 = 1;  slider_automate(slider10);  atomic_set(dsp_dirty, 1);  rk_link_on_gfx_change();
+);
+
+// ── RELEASE MODE (slider11) ──
+bx3 = bx2 + (bw * 2 + gapx) + _sec_gap;
+bw3 = eb_tall ? eb_bw3 : max(30, floor(gfx_w * 0.055));
+setcol(0.22, 0.22, 0.22, 0.70);
+gfx_setfont(1, "Arial", _hdr_fsz);
+gfx_x = bx3;  gfx_y = by - _hdr_gap;  gfx_drawstr("RELEASE");
+eb_button(bx3, by, bw3, bh, "MAN", slider11 == 0, mx, my, lmb_down,
+          0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
+  slider11 = 0;  slider_automate(slider11);  atomic_set(dsp_dirty, 1);  rk_link_on_gfx_change();
+);
+eb_button(bx3 + bw3 + gapx, by, bw3, bh, "CLS", slider11 == 1, mx, my, lmb_down,
+          0.18, 0.55, 0.22, 0.18, 0.18, 0.19) ? (
+  slider11 = 1;  slider_automate(slider11);  atomic_set(dsp_dirty, 1);  rk_link_on_gfx_change();
+);
+eb_button(bx3 + (bw3 + gapx) * 2, by, bw3, bh, "AUTO", slider11 == 2, mx, my, lmb_down,
+          0.55, 0.35, 0.15, 0.18, 0.18, 0.19) ? (
+  slider11 = 2;  slider_automate(slider11);  atomic_set(dsp_dirty, 1);  rk_link_on_gfx_change();
+);
+
+// ── Small knobs: SC HP, LINK, SAT, MIX ─────────────────────────────────
+sk_r = max(12, floor(kn_r * 0.65));
+sk_y = by + floor(_lay_h * 0.02);
+sk_x0 = bx3 + (bw3 + gapx) * 3 + floor(gfx_w * 0.03);
+sk_sp = max(40, floor(gfx_w * 0.065));
+
+// Set label globals for small knobs
+// Tall: a row of four across the window under the switches, a size up, their text a size up too (9 at least)
+eb_tall ? (
+  sk_r = max(12, floor(kn_r * 0.8));
+  sk_y = floor(gfx_h * 0.83);
+  sk_sp = floor(gfx_w / 4);
+  sk_x0 = floor(sk_sp * 0.5);
+);
+_lbl_fsz = floor(sk_r * 0.38);
+_val_fsz = floor(sk_r * 0.34);
+_lbl_off = sk_r + 4;
+_val_off = sk_r + 14;
+eb_tall ? ( _lbl_fsz = max(9, floor(sk_r * 0.42)); _val_fsz = max(9, floor(sk_r * 0.38)); _val_off = sk_r + 4 + _lbl_fsz + 3; );
+
+// SC HP (slider8)
+_m = km + 6 * KS;
+eb_knob(_m, sk_x0, sk_y, sk_r, 8, 20, 500, 75, 0, 11, 0.55, 0.65, 0.80);
+sprintf(#v, "%d Hz", slider8 | 0);
+eb_label(sk_x0, sk_y, "SC HP", #v);
+
+// LINK (slider9)
+_m = km + 7 * KS;
+eb_knob(_m, sk_x0 + sk_sp, sk_y, sk_r, 9, 0, 100, 100, 0, 11, 0.55, 0.65, 0.80);
+sprintf(#v, "%d%%", slider9 | 0);
+eb_label(sk_x0 + sk_sp, sk_y, "LINK", #v);
+
+// SAT (slider13)
+_m = km + 8 * KS;
+eb_knob(_m, sk_x0 + sk_sp * 2, sk_y, sk_r, 13, 0, 100, 0, 0, 11, 0.80, 0.55, 0.25);
+sprintf(#v, "%d%%", slider13 | 0);
+eb_label(sk_x0 + sk_sp * 2, sk_y, "SAT", #v);
+
+// MIX (slider14)
+_m = km + 9 * KS;
+eb_knob(_m, sk_x0 + sk_sp * 3, sk_y, sk_r, 14, 0, 100, 100, 0, 11, 0.80, 0.80, 0.80);
+sprintf(#v, "%d%%", slider14 | 0);
+eb_label(sk_x0 + sk_sp * 3, sk_y, "MIX", #v);
+
+// ── GR VU Meter (rk_vu, GR mode) ────────────────────────────────────────
+vu_cx = gfx_w - vu_r * 1.3 - floor(gfx_w * 0.015);
+vu_cy = _lay_top + vu_r * 1.34 + floor(_lay_h * 0.03);
+eb_tall ? ( vu_cx = floor(gfx_w * 0.5); vu_cy = eb_vu_top + vu_r * 1.4; );   // across the top, centred
+
+rk_vu_theme(zm_theme);
+rk_vu_pal_rgb(2, 0.45, 0.46, 0.47);                       // bezel: the panel grey, as before
+gr_vu.rk_vu_draw_at(vu_cx, vu_cy, vu_r, 1, -1, "GR");    // same box the old call used
+
+// ── ReaKit link UI ──────────────────────────────────────────────────────
+rk_sc = _ui;
+rk_ar = 0.15;  rk_ag = 0.15;  rk_ab = 0.15;
+_lk_sz = max(8, floor(_lay_h * 0.04));
+eb_tall ? _lk_sz = max(8, floor(gfx_w * 0.024));
+rk_link_draw_gear(gfx_w - _lk_sz * 3, gfx_h - _lk_sz * 2, _lk_sz,
+                  rk_ar, rk_ag, rk_ab, mx, my, lmb_down);
+rk_link_draw_badge(gfx_w - _lk_sz * 7, gfx_h - _lk_sz * 2, _lk_sz * 1.8,
+                   rk_ar, rk_ag, rk_ab, mx, my, lmb_down);
+// Anchored above the bottom-right gear (menu is 118*sc tall + gap)
+rk_link_draw_menu(gfx_w - 220*rk_sc, gfx_h - _lk_sz*3 - 122*rk_sc, rk_sc, rk_ar, rk_ag, rk_ab, mx, my, lmb_down);
+rkth_cluster_overlay();   // open THEME/KNOB/VU panels draw on top
+
+// NAME BAR re-applied every VISIBLE pass — that, not the @init line, is what
+// makes the row take effect without a reload. An idle pass (& 2) leaves the
+// flag alone (house rule 4). ⚠️INVERTED SENSE: the row ON means 0x100 CLEARED.
+!(gfx_ext_flags & 2) ? (
+  eb_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+);
+
+// Face picker on the meter's coil cover: a sheet of live miniatures. LAST.
+lmb_down = _eb_pk_lmb;
+_eb_pk = gr_vu.rk_vu_picker(vu_cx - vu_r * 1.3, vu_cy - vu_r * 1.4, vu_r * 2.6, vu_r * 1.7, zm_theme);
+_eb_pk >= 0 ? zm_theme = _eb_pk;
+
+); // end is_embedded
+
+prev_LMB = LMB;
+
+// ═══════════════════════════════════════════════════════════════════════════
+@serialize
+// ═══════════════════════════════════════════════════════════════════════════
+
+file_var(0, zm_theme);
+
+// Play-state toggles (appended after first release — old project blobs end
+// above). file_avail(0): -1 when writing, >0 when reading a new blob, 0 when
+// an old blob is exhausted → skip, keeping the rk_ps_init defaults (all on).
+file_avail(0) != 0 ? (
+  file_var(0, rk_ps_en_play);
+  file_var(0, rk_ps_en_rec);
+  file_var(0, rk_ps_en_stop);
+  file_var(0, rk_ps_inited);
+);
+
+// Save-format marker, appended at the TAIL so every older blob still reads in
+// full. Written as 1 since the meter moved to rk_vu. A blob that ends before
+// it was saved on vu_kbsg, whose face index 0..10 means a different face on
+// the twenty-face rk_vu: map it once, by look. zm_theme is a plain global, so
+// this is safe to do right here.
+file_avail(0) < 0 ? ser_ver = 1;
+file_avail(0) != 0 ? file_var(0, ser_ver) : ser_ver = 0;
+ser_ver < 1 ? zm_theme = rkth_vu_face_migrate(zm_theme);
+
+// rk_theme's own hooks, after everything this plugin has ever written (older blobs end above them):
+rkth_self_serialize();   // the theme this instance painted itself (no bridge)
+rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below

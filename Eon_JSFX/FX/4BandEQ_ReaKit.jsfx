@@ -1,0 +1,1847 @@
+desc:EON: 4-Band EQ
+// 4-Band Semi-Parametric EQ + Shelves — EON Studios
+// DSP: Simper SVF via rk_svf.jsfx-inc — engine + dual-bank architecture ported
+//      from ReEQ by Justin Johnson (MIT). Audio bank lerps coefficients (30ms,
+//      per-sample); gfx bank snaps to target and is the ONLY source for the
+//      curve display (no cross-thread coefficient reads).
+// GUI: EON Studios (ReaKit Libraries)
+//
+// HPF | Low Shelf | 4 Peaking Bands | High Shelf | LPF | Output
+// Standalone views (1.5.0 GUI): CURVE = Pro-Q-school full-window curve with
+// spectrum analyzer (rk_spectrum, MIT) + floating band panel on the selected
+// node; STRIP = F6-school color-coded band cards + HPF/LPF chips under the
+// curve. OUT field + stereo meter + FFT toggle live in the shared header.
+// Chrome follows the EON theme bridge (PANEL/ACCENT/BORDER); curve plate
+// stays dark. Embedded: full-screen curve+nodes / 7-row knob strip, unchanged.
+// Freq/Q controls are log-tapered (:log!= keeps old automation mapping);
+// shelf Q via scroll on shelf nodes (range per Tukan Orange EQ)
+// Version: 1.5.2 (2026-12-15: joins the free ReaKit FX: the set's shared memory, so its THEME panel picks the theme
+//      for the whole set, with or without Swing, and GainKit Plus hears it; a double-click on the name docks it; the
+//      theme and NATIVE are saved with the project. A copy with no theme picked opens in the set's EON theme; its
+//      own blue-grey face is NATIVE. Sound unchanged.)
+// EON Studios' own code in this file (C) 2026 EON Studios, under the EON Free Licence 1.0 (LICENSE-EON-FREE.md,
+// beside this release); the engine named above stays under its licence below.
+//tags: equalizer filter parametric shelf
+//author: EON Studios; SVF engine: Justin Johnson (ReEQ, MIT)
+// Earlier versions ran Stillwell/teej's rbj4eq filters; none of that code
+// remains (checked 2026-09-21).
+//
+// ---- Justin Johnson, ReEQ 1.2.0 (engine + dual-bank architecture) ----
+// MIT License
+//
+// Copyright (c) Justin Johnson
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+import ../../ReaKit/rk_svf.jsfx-inc
+import ../../ReaKit/rk_spectrum.jsfx-inc
+import ../../ReaKit/utils_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p2.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p3.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p4.jsfx-inc
+import ../../ReaKit/buttons_kbsg.jsfx-inc
+import ../../ReaKit/meters_kbsg.jsfx-inc
+import ../../ReaKit/sliders_kbsg.jsfx-inc
+import ../../ReaKit/rk_playstate.jsfx-inc
+import ../../ReaKit/rk_gmem_link.jsfx-inc
+import ../../ReaKit/rk_theme.jsfx-inc
+import ../../ReaKit/rk_curve.jsfx-inc
+
+// Freq/Q sliders use :log!= host-UI shaping (RCModEQ convention; the `!`
+// keeps automation mapping linear so existing envelopes are untouched).
+// Midpoints = geometric mean of the range.
+slider1:40<20,800,1:log!=126>-HPF (Hz)
+slider2:200<20,10000,1:log!=450>-Freq 1 (Hz)
+slider3:1<.5,10,0.1:log!=2.2>-Q 1
+slider4:0<-12,6,0.1>-Gain 1 (dB)
+slider5:500<20,10000,1:log!=450>-Freq 2 (Hz)
+slider6:1<.5,10,0.1:log!=2.2>-Q 2
+slider7:0<-12,6,0.1>-Gain 2 (dB)
+slider8:1400<20,10000,1:log!=450>-Freq 3 (Hz)
+slider9:1<.5,10,0.1:log!=2.2>-Q 3
+slider10:0<-12,6,0.1>-Gain 3 (dB)
+slider11:3500<20,10000,1:log!=450>-Freq 4 (Hz)
+slider12:1<.5,10,0.1:log!=2.2>-Q 4
+slider13:0<-12,6,0.1>-Gain 4 (dB)
+slider14:18000<400,22000,1:log!=3000>-LPF (Hz)
+slider15:0<-12,12,0.1>-Output Gain (dB)
+slider16:80<20,2000,1:log!=200>-Lo Shelf Freq (Hz)
+slider17:0<-12,6,0.1>-Lo Shelf Gain (dB)
+slider18:6000<1000,20000,1:log!=4470>-Hi Shelf Freq (Hz)
+slider19:0<-12,6,0.1>-Hi Shelf Gain (dB)
+slider20:0<0,16,1{Off,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}>-Link Group
+// Shelf Q (Tukan Orange EQ range ~0.35-1.1; Simper shelves overshoot above
+// 0.71). Default = exact legacy Butterworth so old projects sound identical.
+slider21:0.7071<0.3,1.2,0.01:log!=0.6>-Lo Shelf Q
+slider22:0.7071<0.3,1.2,0.01:log!=0.6>-Hi Shelf Q
+slider23:1<0,1,1>-Analyzer
+// The graph's look (rk_curve_style): how a band is shown, how a node is shown.
+// Hidden, per instance, NOT linked (rk_link syncs 1-22). Right-click the graph.
+slider24:0<0,2,1{Fill,Lines,Fill + Lines}>-Graph Bands
+slider25:0<0,2,1{Ring,Dot,Badge}>-Graph Nodes
+slider26:eq4_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR row; 0 = borderless embed, house rule 1; persists via FX chunk, no @serialize touch)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+options:gfx_hz=60 no_meter
+options:gmem=Swing_Media_Transfer
+
+
+@init
+ext_tail_size = -1;
+gfx_ext_retina = 1;
+// Render the embedded UI without REAPER's frame/title-bar decoration
+// (REAPER 7.45+, gfx_ext_flags 0x100). Must be set in @init, not @gfx.
+gfx_ext_flags |= 0x400; // 0x400 = no MCP hover tooltip (7.79+; older ignores)
+// 0x100 now follows the THEME panel's NAME BAR row (slider26), default
+// 0 = borderless, house rule 1 unchanged. REAPER documents 0x100 as an
+// @init decision, so it is applied HERE from the restored value; the
+// re-apply in the @gfx tail is what makes the row take effect without a
+// reload (measured both ways on 7.79 and 7.80).
+// ⚠️INVERTED SENSE: the row ON (bar SHOWN) means 0x100 CLEARED.
+eq4_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+cDcAdd = 10^-24;
+cDenorm = 10^-24;
+cTinyDb = 10^-24;
+
+// Memory layout (freemem pattern)
+tau = 2 * $pi;
+KS = 16;
+freemem = 0;
+km = freemem; freemem += KS * 19;  // 19 knobs (HPF, 4×F/Q/G, LPF, Out, LoShelf F/G, HiShelf F/G)
+meter_init(freemem); freemem += 1380;
+
+// Play-state awareness (EQ = stateless, bypass immediately on stop)
+rk_ps_init(0);
+
+// Instance linking: group in slider20, sync sliders 1-22 (lib skips the
+// group slider itself; 21/22 = shelf Q)
+rk_link_init(20, 22, freemem); freemem += 64;
+// The free ReaKit FX share Swing_Media_Transfer (this one since 2026-12-15, as Express Bus since 2026-12-14): one
+// theme pick reaches them all with or without Swing's bridge, and GainKit Plus hears a double-click on the name
+// (rkth_dock_name). The link band is this plugin's own, in EON_RKFX_LINK3 (.refs/gmem_regions_supplement.tsv).
+rk_link_set_base(31381500);
+rkth_free_only = 1;   // the free set lists EON / Dark / Light only, Swing running or not (rk_theme, 2026-10-07)
+
+// Knob index:
+//  0 HPF   1 B1f  2 B1q  3 B1g   4 B2f  5 B2q  6 B2g
+//  7 B3f   8 B3q  9 B3g  10 B4f 11 B4q 12 B4g
+// 13 LPF  14 Out  15 LSf 16 LSg  17 HSf 18 HSg
+
+// gui_mode and emb_mode preserved by @serialize, defaults set in _eq_loaded guard
+node_grabbed = 0;
+compact_curve = 0;
+
+// One log denominator for the whole plugin's frequency axis, computed once.
+// The graph spans 20 Hz to 22 kHz, which is what the old inline mapping
+// hardcoded at every call site.
+rk_curve_init(20, 22000);
+
+// GFX→DSP bridge: host notify (undo/automation) only. Param pickup is by
+// change-detection against per-band snapshots — @block retargets the audio
+// bank, @gfx retargets its own display bank; no shared dirty flag needed.
+function mark_dirty(mask) (
+  slider_automate(mask);
+);
+
+// Log-taper knob wrapper (ReEQ/Tukan convention): interact in log domain so
+// knob travel is perceptual for freq/Q; slider values stay raw Hz / Q.
+// Pair with rk_knob_draw(log(val), log(vmin), log(vmax)) for the pointer.
+function eq4_knob_log(mem, kx, kyy, krad, cur, vmin, vmax, vdef, det) (
+  exp(ssl_knob_interact(mem, kx, kyy, krad, log(cur), log(vmin), log(vmax), log(vdef), det));
+);
+
+def_f1=200; def_f2=800; def_f3=2500; def_f4=4000;
+def_lsf=200; def_hsf=6000;
+def_hpf=80; def_lpf=18000;
+
+// Band enable flags (1=on, 0=bypassed) — preserved by @serialize
+// On first load these are 0 from zeroing, @serialize sets them to saved vals
+// or first_load guard below sets them to 1
+!_eq_loaded ? (
+  ls_en=1; b1_en=1; b2_en=1; b3_en=1; b4_en=1; hs_en=1;
+  hpf_en=0; lpf_en=0;  // filters off by default
+  gui_mode=1; emb_mode=0;  // new instances open in the flagship curve view
+  _eq_loaded=1;
+);
+
+// Node double-click timing (9 slots: indices 1-8)
+node_dblclk = freemem; freemem += 9;
+// rk_curve_nodes: two parallel buffers of 8 (frequency, dB) plus its own
+// block of 8 + n. node_dblclk stays for now -- nothing reads it any more.
+nfbuf = freemem; freemem += 8;
+ndbuf = freemem; freemem += 8;
+ncmem = freemem; freemem += 16;
+ncmem[0] = -1;   // nothing held
+// Value-drag field + toggle widget states (KS=16 stride, ssl_knob mem layout).
+// Slots: 0-2 panel F/G/Q | 3 header OUT | 4-21 strip cards (6 bands x 3) |
+// 22-23 HPF/LPF chip fields | 24-29 card ON LEDs | 30-31 chip dots | 32 panel ON
+dvm = freemem; freemem += KS * 34;
+// The response, as arrays rk_curve can paint: one row per node in rk_curve's
+// index order (B1 B2 B3 B4 LS HS HP LP -- the order of ncmem's hover ramps, so
+// ncmem + 8 lines up with the rows), then the sum. 512 points: a Q 10 bell is
+// about 0.14 octave wide and 256 points put barely three across it.
+EQ4_CV_N = 512;
+eq4_cvb = freemem; freemem += 8 * EQ4_CV_N;
+eq4_cvs = freemem; freemem += EQ4_CV_N;
+eq4_cvc = freemem; freemem += 8 * 3;      // r,g,b per row
+eq4_cv_dirty = 1;                         // forces the first fill
+
+// Spectrum analyzer (rk_spectrum, MIT port of ReSpectrum) — MUST be the last
+// freemem consumer: it bump-allocates ~0.88M slots for its buffers.
+rk_spectrum.init_memory(freemem);
+rk_spectrum.init();
+freemem = rk_spectrum.get_memory_index();
+// Align the analyzer's x-axis with the curve's f2x mapping (20..22000 log)
+rk_spectrum.min_freq = 20;
+rk_spectrum.max_freq = 22000;
+rk_spectrum.freq_log_max = log(22000/20);
+rk_spectrum.set_fill(0, 1);
+memset(node_dblclk, 0, 9);
+// Node hover tracking for info box
+node_hover = 0;
+
+// Band + shelf colours: the six every EON EQ wears (EON Tone, Swing's master
+// and per-pad EQ, rk_curve_palette), in FREQUENCY order low to high -- red,
+// orange, green, teal, blue, violet. The bands used to run blue, green, yellow,
+// red, i.e. backwards against the spectrum and against Tone. The HP/LP nodes
+// are grey here, so the six colours go to the six nodes that have one.
+// ⚠️ Same values as rk_curve_band_rgb in ReaKit/rk_curve.jsfx-inc -- keep in step.
+lsr=0.92;  lsg=0.30;  lsb=0.30;    // LS  red
+bc1r=0.96; bc1g=0.60; bc1b=0.18;   // B1  orange
+bc2r=0.38; bc2g=0.86; bc2b=0.36;   // B2  green
+bc3r=0.22; bc3g=0.82; bc3b=0.70;   // B3  teal
+bc4r=0.30; bc4g=0.66; bc4b=0.96;   // B4  blue
+hsr=0.68;  hsg=0.44;  hsb=0.96;    // HS  violet
+// The same colours in rk_curve's row order, for rk_curve_bands. HP and LP are
+// the grey their nodes have always been.
+eq4_cvc[0]=bc1r;  eq4_cvc[1]=bc1g;  eq4_cvc[2]=bc1b;
+eq4_cvc[3]=bc2r;  eq4_cvc[4]=bc2g;  eq4_cvc[5]=bc2b;
+eq4_cvc[6]=bc3r;  eq4_cvc[7]=bc3g;  eq4_cvc[8]=bc3b;
+eq4_cvc[9]=bc4r;  eq4_cvc[10]=bc4g; eq4_cvc[11]=bc4b;
+eq4_cvc[12]=lsr;  eq4_cvc[13]=lsg;  eq4_cvc[14]=lsb;
+eq4_cvc[15]=hsr;  eq4_cvc[16]=hsg;  eq4_cvc[17]=hsb;
+eq4_cvc[18]=0.60; eq4_cvc[19]=0.62; eq4_cvc[20]=0.68;
+eq4_cvc[21]=0.60; eq4_cvc[22]=0.62; eq4_cvc[23]=0.68;
+
+// Background (matches 3-band EQ)
+bg_r=0.22; bg_g=0.24; bg_b=0.27;
+
+// Gain smoother (one-pole, ~5ms — per-sample)
+gain_target = 1;
+gain_smooth = 1;
+gain_coeff = 1 - exp(-1 / (0.005 * srate));  // 5 ms time constant (was 2*pi*200 Hz = 0.8 ms: clicked, stress test 2026-10-02)
+
+// Clip indicator
+clip_flag = 0;  // 0=clean, 1=clipped
+
+
+
+// ═══════════════════════════════════════════════════════════════
+// FUNCTIONS
+// ═══════════════════════════════════════════════════════════════
+
+// ── Band objects (ReEQ dual-bank architecture) ─────────────────────────────
+// a_* = audio bank: retargeted in @block, coefficients lerp per-sample (30ms).
+// g_* = display bank: retargeted in @gfx, snaps to target instantly. The curve
+// reads ONLY g_* so the audio thread never tears a frame mid-draw.
+// Band types for eq4_band_apply dispatch:
+EQ4_BELL = 0; EQ4_HP = 1; EQ4_LS = 2; EQ4_HS = 3; EQ4_LP = 4;
+EQ4_BW_Q = 0.7071067811865476;  // Butterworth (matches old RBJ S=1 shelves/filters)
+
+function eq4_band_config(ty) instance(b_type, c_en) (
+  b_type = ty;
+  c_en = -1;  // invalidate snapshot: first retarget after @init always applies
+);
+
+// Compare against last-applied snapshot; retarget filter on change.
+// Disabled bands retarget to bypass (identity) and interpolate there —
+// click-free enable/disable, same as ReEQ. snap=1 → display bank (instant).
+function eq4_band_apply(f, q, gdb, en, snap)
+  instance(filter, b_type, c_f, c_q, c_g, c_en)
+  local(cf) (
+  f != c_f || q != c_q || gdb != c_g || en != c_en ? (
+    c_f = f; c_q = q; c_g = gdb; c_en = en;
+    cf = min(f, 0.49 * srate);
+    !en ? filter.rk_svf_bypass() :
+    b_type == EQ4_HP ? filter.rk_svf_hp(cf, q, 1) :
+    b_type == EQ4_LS ? filter.rk_svf_ls(cf, q, db_to_gain(gdb)) :
+    b_type == EQ4_HS ? filter.rk_svf_hs(cf, q, db_to_gain(gdb)) :
+    b_type == EQ4_LP ? filter.rk_svf_lp(cf, q, 1) :
+                       filter.rk_svf_eq(cf, q, db_to_gain(gdb));
+    // snap = the display bank, @gfx only. A change here is the ONE moment the
+    // drawn response goes stale, so it is what refills the arrays below.
+    snap ? ( filter.rk_svf_set_to_target(); eq4_cv_dirty = 1; );
+  );
+);
+
+// Audio-bank retarget — called every @block (8 bands x cheap compares)
+function eq4_retarget_audio() (
+  a_hp.eq4_band_apply(slider1,  EQ4_BW_Q, 0,        hpf_en, 0);
+  a_ls.eq4_band_apply(slider16, slider21, slider17, ls_en,  0);
+  a_b1.eq4_band_apply(slider2,  slider3,  slider4,  b1_en,  0);
+  a_b2.eq4_band_apply(slider5,  slider6,  slider7,  b2_en,  0);
+  a_b3.eq4_band_apply(slider8,  slider9,  slider10, b3_en,  0);
+  a_b4.eq4_band_apply(slider11, slider12, slider13, b4_en,  0);
+  a_hs.eq4_band_apply(slider18, slider22, slider19, hs_en,  0);
+  a_lp.eq4_band_apply(slider14, EQ4_BW_Q, 0,        lpf_en && slider14 < 22000, 0);
+);
+
+// Display-bank retarget — called at top of @gfx, snaps (no smoothing lag)
+function eq4_retarget_gfx() (
+  g_hp.eq4_band_apply(slider1,  EQ4_BW_Q, 0,        hpf_en, 1);
+  g_ls.eq4_band_apply(slider16, slider21, slider17, ls_en,  1);
+  g_b1.eq4_band_apply(slider2,  slider3,  slider4,  b1_en,  1);
+  g_b2.eq4_band_apply(slider5,  slider6,  slider7,  b2_en,  1);
+  g_b3.eq4_band_apply(slider8,  slider9,  slider10, b3_en,  1);
+  g_b4.eq4_band_apply(slider11, slider12, slider13, b4_en,  1);
+  g_hs.eq4_band_apply(slider18, slider22, slider19, hs_en,  1);
+  g_lp.eq4_band_apply(slider14, EQ4_BW_Q, 0,        lpf_en && slider14 < 22000, 1);
+);
+
+// Per-band init: sample rate, start at identity, snapshot invalidated so the
+// first @block/@gfx pass applies real slider values (ReEQ band_init pattern)
+function eq4_band_init(ty) instance(filter) (
+  filter.rk_svf_set_sample_rate(srate);
+  filter.rk_svf_bypass();
+  filter.rk_svf_set_to_target();
+  this.eq4_band_config(ty);
+);
+
+// Output gain target for the per-sample smoother (kept from old engine)
+function eq4_update_outgain() (
+  gain_target = 10^(slider15/20);
+);
+
+
+function do_reset() (
+  slider1=def_hpf; slider_automate(1);
+  slider2=def_f1; slider_automate(2);
+  slider3=1;  slider_automate(4);
+  slider4=0;  slider_automate(8);
+  slider5=def_f2; slider_automate(16);
+  slider6=1;  slider_automate(32);
+  slider7=0;  slider_automate(64);
+  slider8=def_f3; slider_automate(128);
+  slider9=1;  slider_automate(256);
+  slider10=0; slider_automate(512);
+  slider11=def_f4; slider_automate(1024);
+  slider12=1; slider_automate(2048);
+  slider13=0; slider_automate(4096);
+  slider14=def_lpf; slider_automate(8192);
+  slider15=0; slider_automate(16384);
+  slider16=def_lsf; slider_automate(32768);
+  slider17=0; slider_automate(65536);
+  slider18=def_hsf; slider_automate(131072);
+  slider19=0; slider_automate(262144);
+  slider21=0.7071; slider_automate(1048576);
+  slider22=0.7071; slider_automate(2097152);
+);
+
+
+function reset_band(bnum) (
+  bnum==1?(
+    slider2=def_f1; slider_automate(2);
+    slider3=1; slider_automate(4);
+    slider4=0; slider_automate(8);
+  );
+  bnum==2?(
+    slider5=def_f2; slider_automate(16);
+    slider6=1; slider_automate(32);
+    slider7=0; slider_automate(64);
+  );
+  bnum==3?(
+    slider8=def_f3; slider_automate(128);
+    slider9=1; slider_automate(256);
+    slider10=0; slider_automate(512);
+  );
+  bnum==4?(
+    slider11=def_f4; slider_automate(1024);
+    slider12=1; slider_automate(2048);
+    slider13=0; slider_automate(4096);
+  );
+);
+
+function reset_shelf(sidx) (
+  sidx==5?(
+    slider16=def_lsf; slider_automate(32768);
+    slider17=0; slider_automate(65536);
+    slider21=0.7071; slider_automate(1048576);
+  );
+  sidx==6?(
+    slider18=def_hsf; slider_automate(131072);
+    slider19=0; slider_automate(262144);
+    slider22=0.7071; slider_automate(2097152);
+  );
+);
+
+
+// ── Small reset button helper (returns 1 if clicked) ──
+function draw_rst_btn(bx,by,bw,bh, cr,cg,cb)
+  local(hov,tw,th) (
+  hov=mx>=bx&&mx<=bx+bw&&my>=by&&my<=by+bh;
+  hov?gfx_set(cr,cg,cb,0.55):gfx_set(cr*0.45,cg*0.45,cb*0.45,0.45);
+  gfx_rect(bx,by,bw,bh);
+  gfx_set(0.92,0.92,0.95,hov?1:0.65);
+  gfx_setfont(1,"Arial",max(9,floor(min(bw*0.7,bh*0.75)*ret)),'b');
+  gfx_measurestr("R",tw,th);
+  gfx_x=bx+(bw-tw)/2; gfx_y=by+(bh-th)/2; gfx_drawstr("R");
+  lmb_down&&hov;
+);
+
+// Linear magnitude → dB (20/ln(10) = 8.6858...); floor at -140dB
+// Axis mapping lives in rk_curve now. These four were byte-identical to it
+// except that they recomputed log(20) and log(22000) on EVERY call --
+// 59 call sites, most of them inside per-pixel loops. rk_curve_init
+// precomputes the denominator once. Kept as local names so the call sites
+// do not churn, and so there is exactly one place the mapping is defined.
+function eq4_db(m) ( rk_curve_mag2db(m); );
+
+function f2x(f,ox,ow)     ( rk_curve_f2x(f, ox, ow); );
+function x2f(px,ox,ow)    ( rk_curve_x2f(px, ox, ow); );
+function d2y(db,oy,oh,dr) ( rk_curve_d2y(db, oy, oh, dr); );
+function y2d(py,oy,oh,dr) ( rk_curve_y2d(py, oy, oh, dr); );
+
+
+// Compute total dB at frequency f — display bank ONLY (bypassed bands are
+// identity, so every stage can be summed unconditionally)
+function total_db_at(f)
+  local(t) (
+  t  = eq4_db(g_hp.filter.rk_svf_magnitude(f));
+  t += eq4_db(g_ls.filter.rk_svf_magnitude(f));
+  t += eq4_db(g_b1.filter.rk_svf_magnitude(f));
+  t += eq4_db(g_b2.filter.rk_svf_magnitude(f));
+  t += eq4_db(g_b3.filter.rk_svf_magnitude(f));
+  t += eq4_db(g_b4.filter.rk_svf_magnitude(f));
+  t += eq4_db(g_hs.filter.rk_svf_magnitude(f));
+  t += eq4_db(g_lp.filter.rk_svf_magnitude(f));
+  t + slider15;
+);
+
+
+// ═══════════════════════════════════════════════════════════════
+// GUI v1.5 — selection model + value-drag fields + panel/cards
+// _gx_sel: 0=none, 1-4=B1..B4, 5=LS, 6=HS, 7=HPF, 8=LPF (node index space).
+// All _gx_* globals are @gfx-thread-only; slider writes go through
+// eq4_sel_store / eq4_sel_toggle exclusively.
+// ═══════════════════════════════════════════════════════════════
+
+// Musical prev/next order: HPF LS B1 B2 B3 B4 HS LPF
+function eq4_sel_next(s) ( s==7?5 : s==5?1 : s==1?2 : s==2?3 : s==3?4 : s==4?6 : s==6?8 : 7 );
+function eq4_sel_prev(s) ( s==8?6 : s==6?4 : s==4?3 : s==3?2 : s==2?1 : s==1?5 : s==5?7 : 8 );
+
+// Load the selection descriptor for band s into _gx_s* globals
+function eq4_sel_load(s) (
+  s==1 ? ( _gx_sf=slider2;  _gx_sg=slider4;  _gx_sq=slider3;  _gx_sen=b1_en;
+    _gx_sfmin=20; _gx_sfmax=10000; _gx_sfdef=def_f1; _gx_sqmin=0.5; _gx_sqmax=10; _gx_sqdef=1;
+    _gx_shasg=1; _gx_shasq=1; _gx_scr=bc1r; _gx_scg=bc1g; _gx_scb=bc1b; strcpy(#_gx_snm,"B1"); ) :
+  s==2 ? ( _gx_sf=slider5;  _gx_sg=slider7;  _gx_sq=slider6;  _gx_sen=b2_en;
+    _gx_sfmin=20; _gx_sfmax=10000; _gx_sfdef=def_f2; _gx_sqmin=0.5; _gx_sqmax=10; _gx_sqdef=1;
+    _gx_shasg=1; _gx_shasq=1; _gx_scr=bc2r; _gx_scg=bc2g; _gx_scb=bc2b; strcpy(#_gx_snm,"B2"); ) :
+  s==3 ? ( _gx_sf=slider8;  _gx_sg=slider10; _gx_sq=slider9;  _gx_sen=b3_en;
+    _gx_sfmin=20; _gx_sfmax=10000; _gx_sfdef=def_f3; _gx_sqmin=0.5; _gx_sqmax=10; _gx_sqdef=1;
+    _gx_shasg=1; _gx_shasq=1; _gx_scr=bc3r; _gx_scg=bc3g; _gx_scb=bc3b; strcpy(#_gx_snm,"B3"); ) :
+  s==4 ? ( _gx_sf=slider11; _gx_sg=slider13; _gx_sq=slider12; _gx_sen=b4_en;
+    _gx_sfmin=20; _gx_sfmax=10000; _gx_sfdef=def_f4; _gx_sqmin=0.5; _gx_sqmax=10; _gx_sqdef=1;
+    _gx_shasg=1; _gx_shasq=1; _gx_scr=bc4r; _gx_scg=bc4g; _gx_scb=bc4b; strcpy(#_gx_snm,"B4"); ) :
+  s==5 ? ( _gx_sf=slider16; _gx_sg=slider17; _gx_sq=slider21; _gx_sen=ls_en;
+    _gx_sfmin=20; _gx_sfmax=2000; _gx_sfdef=def_lsf; _gx_sqmin=0.3; _gx_sqmax=1.2; _gx_sqdef=0.7071;
+    _gx_shasg=1; _gx_shasq=1; _gx_scr=lsr; _gx_scg=lsg; _gx_scb=lsb; strcpy(#_gx_snm,"LS"); ) :
+  s==6 ? ( _gx_sf=slider18; _gx_sg=slider19; _gx_sq=slider22; _gx_sen=hs_en;
+    _gx_sfmin=1000; _gx_sfmax=20000; _gx_sfdef=def_hsf; _gx_sqmin=0.3; _gx_sqmax=1.2; _gx_sqdef=0.7071;
+    _gx_shasg=1; _gx_shasq=1; _gx_scr=hsr; _gx_scg=hsg; _gx_scb=hsb; strcpy(#_gx_snm,"HS"); ) :
+  s==7 ? ( _gx_sf=slider1;  _gx_sg=0; _gx_sq=0; _gx_sen=hpf_en;
+    _gx_sfmin=20; _gx_sfmax=800; _gx_sfdef=def_hpf; _gx_sqmin=0; _gx_sqmax=0; _gx_sqdef=0;
+    _gx_shasg=0; _gx_shasq=0; _gx_scr=0.50; _gx_scg=0.50; _gx_scb=0.55; strcpy(#_gx_snm,"HPF"); ) :
+         ( _gx_sf=slider14; _gx_sg=0; _gx_sq=0; _gx_sen=lpf_en;
+    _gx_sfmin=400; _gx_sfmax=22000; _gx_sfdef=def_lpf; _gx_sqmin=0; _gx_sqmax=0; _gx_sqdef=0;
+    _gx_shasg=0; _gx_shasq=0; _gx_scr=0.50; _gx_scg=0.50; _gx_scb=0.55; strcpy(#_gx_snm,"LPF"); );
+);
+
+// Quantize + compare-and-write sliders for band s — the ONLY slider-write
+// path for panel/cards. Masks are 2^(sliderN-1).
+function eq4_sel_store(s, nf, ng, nq) local(qf, qg, qq) (
+  qf = clamp(floor(nf + 0.5), _gx_sfmin, _gx_sfmax);
+  qg = clamp(floor(ng*10 + 0.5)/10, -12, 6);
+  s==5 || s==6 ? qq = clamp(floor(nq*100 + 0.5)/100, 0.3, 1.2)
+               : qq = clamp(floor(nq*10 + 0.5)/10, 0.5, 10);
+  s==1 ? (
+    qf!=slider2  ? (slider2=qf;  mark_dirty(2););
+    qg!=slider4  ? (slider4=qg;  mark_dirty(8););
+    qq!=slider3  ? (slider3=qq;  mark_dirty(4););
+  ) :
+  s==2 ? (
+    qf!=slider5  ? (slider5=qf;  mark_dirty(16););
+    qg!=slider7  ? (slider7=qg;  mark_dirty(64););
+    qq!=slider6  ? (slider6=qq;  mark_dirty(32););
+  ) :
+  s==3 ? (
+    qf!=slider8  ? (slider8=qf;  mark_dirty(128););
+    qg!=slider10 ? (slider10=qg; mark_dirty(512););
+    qq!=slider9  ? (slider9=qq;  mark_dirty(256););
+  ) :
+  s==4 ? (
+    qf!=slider11 ? (slider11=qf; mark_dirty(1024););
+    qg!=slider13 ? (slider13=qg; mark_dirty(4096););
+    qq!=slider12 ? (slider12=qq; mark_dirty(2048););
+  ) :
+  s==5 ? (
+    qf!=slider16 ? (slider16=qf; mark_dirty(32768););
+    qg!=slider17 ? (slider17=qg; mark_dirty(65536););
+    qq!=slider21 ? (slider21=qq; mark_dirty(1048576););
+  ) :
+  s==6 ? (
+    qf!=slider18 ? (slider18=qf; mark_dirty(131072););
+    qg!=slider19 ? (slider19=qg; mark_dirty(262144););
+    qq!=slider22 ? (slider22=qq; mark_dirty(2097152););
+  ) :
+  s==7 ? (
+    qf!=slider1  ? (slider1=qf;  mark_dirty(1););
+  ) : (
+    qf!=slider14 ? (slider14=qf; mark_dirty(8192););
+  );
+);
+
+function eq4_sel_toggle(s) (
+  s==1?b1_en=!b1_en : s==2?b2_en=!b2_en : s==3?b3_en=!b3_en : s==4?b4_en=!b4_en :
+  s==5?ls_en=!ls_en : s==6?hs_en=!hs_en : s==7?hpf_en=!hpf_en : (lpf_en=!lpf_en);
+);
+
+// Value-drag field: horizontal drag ~200px full range, CTRL fine, dblclick
+// resets to vdef, wheel steps 2%. is_log = drag in log domain (freq/Q).
+// mem layout mirrors ssl_knob_interact: [0] hover anim, [1] dragging,
+// [2] drag-start mx, [3] drag-start val, [4] dblclick time, [5] committed,
+// [6] hover||drag.
+function eq4_dv_interact(mem, bx, by, bw, bh, cur, vmin, vmax, vdef, is_log)
+  local(hover, new_val, fine, step, now, lo, hi, c) (
+  hover = mx >= bx && mx <= bx+bw && my >= by && my <= by+bh;
+  hover || mem[1] ? mem[0] = min(mem[0] + dt*hv_speed, 1)
+                  : mem[0] = max(mem[0] - dt*hv_speed, 0);
+  mem[6] = hover || mem[1];
+  is_log ? ( lo = log(vmin); hi = log(vmax); c = log(cur); )
+         : ( lo = vmin; hi = vmax; c = cur; );
+  new_val = c;
+  mem[5] = 0;
+  hover && lmb_down ? (
+    now = time_precise();
+    now - mem[4] < 0.3 ? ( new_val = is_log ? log(vdef) : vdef; mem[5] = 1; );
+    mem[4] = now;
+  );
+  lmb_down && hover && !mem[1] && !mem[5] ? (
+    mem[1] = 1; mem[2] = mx; mem[3] = c;
+  );
+  mem[1] && LMB ? (
+    fine = CTRL ? 0.1 : 1;
+    step = (mx - mem[2]) / 200 * (hi - lo) * fine;
+    new_val = clamp(mem[3] + step, lo, hi);
+  );
+  !LMB ? mem[1] = 0;
+  hover && frame_wheel != 0 ? (
+    new_val = clamp(new_val + frame_wheel * 0.02 * (hi - lo), lo, hi);
+    mem[5] = 1;
+    frame_wheel = 0;
+  );
+  is_log ? exp(new_val) : new_val;
+);
+
+// Field chrome: inset surface, hover brighten, band-color underline while
+// dragging, dim label left / bright value right
+function eq4_dv_draw(mem, bx, by, bw, bh, lbl, valstr, ar, ag, ab)
+  local(tw, th, hv) (
+  hv = mem[0];
+  gfx_set(_gx_fld_r + hv*0.05, _gx_fld_g + hv*0.05, _gx_fld_b + hv*0.06, 1);
+  gfx_rect(bx, by, bw, bh);
+  gfx_set(_th_bd_r, _th_bd_g, _th_bd_b, 0.45 + hv*0.35);
+  gfx_rect(bx, by, bw, 1); gfx_rect(bx, by+bh-1, bw, 1);
+  gfx_rect(bx, by, 1, bh); gfx_rect(bx+bw-1, by, 1, bh);
+  mem[1] ? ( gfx_set(ar, ag, ab, 0.9); gfx_rect(bx+1, by+bh-2, bw-2, 2); );
+  gfx_setfont(1, "Arial", _gx_fnt_s);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
+  gfx_measurestr(lbl, tw, th);
+  gfx_x = bx + 4*ret; gfx_y = by + (bh - th)/2; gfx_drawstr(lbl);
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
+  gfx_measurestr(valstr, tw, th);
+  gfx_x = bx + bw - tw - 4*ret; gfx_y = by + (bh - th)/2; gfx_drawstr(valstr);
+);
+
+// Format helpers into the shared value string (caller draws immediately after)
+function eq4_fmt_freq(f) (
+  f >= 1000 ? sprintf(#_gx_val, "%.2fk", f*0.001) : sprintf(#_gx_val, "%d", f);
+);
+function eq4_fmt_gain(g) ( sprintf(#_gx_val, "%+.1f", g); );
+function eq4_fmt_q(q) ( sprintf(#_gx_val, "%.2f", q); );
+
+// Floating panel geometry: below the selected node, flip above near the
+// bottom edge, clamped into the curve rect. Reads sliders only — callable
+// BEFORE node hit-testing.
+function eq4_panel_rect(gx, gy, gw, gh, dr) local(nx, ny) (
+  eq4_sel_load(_gx_sel);
+  nx = f2x(_gx_sf, gx, gw);
+  ny = _gx_shasg ? d2y(_gx_sg, gy, gh, dr) : d2y(0, gy, gh, dr);
+  _gx_pan_w = (_gx_shasg ? 216 : 150) * ret;
+  _gx_pan_h = 56 * ret;
+  _gx_pan_x = clamp(nx - _gx_pan_w/2, gx + 2, gx + gw - _gx_pan_w - 2);
+  _gx_pan_y = ny + 16*ret;
+  _gx_pan_y + _gx_pan_h > gy + gh - 2 ? _gx_pan_y = ny - 16*ret - _gx_pan_h;
+  _gx_pan_y = max(_gx_pan_y, gy + 2);
+);
+
+// Floating band panel (Pro-Q style): header row = color dot + name + ON +
+// prev/next; field row = FREQ [GAIN Q]. Drawn AFTER nodes (nodes were hit-
+// blocked via _gx_block_nodes when the pointer is over the panel).
+function eq4_band_panel(dvbase)
+  local(px, py, pw, ph, m, nf, ng2, nq, tw, th, fx, fld_h, fld_y, fw,
+        bx2, bhov, now, hdr_y) (
+  eq4_sel_load(_gx_sel);
+  px=_gx_pan_x; py=_gx_pan_y; pw=_gx_pan_w; ph=_gx_pan_h;
+  gfx_set(_th_pn_r, _th_pn_g, _th_pn_b, 0.97); gfx_rect(px, py, pw, ph);
+  gfx_set(_th_bd_r, _th_bd_g, _th_bd_b, 0.9);
+  gfx_rect(px, py, pw, 1); gfx_rect(px, py+ph-1, pw, 1);
+  gfx_rect(px, py, 1, ph); gfx_rect(px+pw-1, py, 1, ph);
+
+  hdr_y = py + 4*ret;
+  gfx_set(_gx_scr, _gx_scg, _gx_scb, 1);
+  gfx_circle(px + 10*ret, hdr_y + 6*ret, 4*ret, 1);
+  gfx_setfont(1, "Arial", _gx_fnt_s, 'b');
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
+  gfx_x = px + 18*ret; gfx_y = hdr_y + 1*ret; gfx_drawstr(#_gx_snm);
+
+  // prev / next arrows (rightmost)
+  gfx_setfont(1, "Arial", _gx_fnt_s, 'b');
+  bx2 = px + pw - 16*ret;
+  bhov = mx >= bx2 && mx <= bx2+14*ret && my >= py && my <= py+16*ret;
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, bhov?1:0.6);
+  gfx_x = bx2 + 3*ret; gfx_y = hdr_y + 1*ret; gfx_drawstr(">");
+  lmb_down && bhov ? ( _gx_sel = eq4_sel_next(_gx_sel); eq4_sel_load(_gx_sel); );
+  bx2 = px + pw - 32*ret;
+  bhov = mx >= bx2 && mx <= bx2+14*ret && my >= py && my <= py+16*ret;
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, bhov?1:0.6);
+  gfx_x = bx2 + 3*ret; gfx_y = hdr_y + 1*ret; gfx_drawstr("<");
+  lmb_down && bhov ? ( _gx_sel = eq4_sel_prev(_gx_sel); eq4_sel_load(_gx_sel); );
+
+  // ON toggle
+  bx2 = px + pw - 62*ret;
+  bhov = mx >= bx2 && mx <= bx2+26*ret && my >= hdr_y && my <= hdr_y+12*ret;
+  _gx_sen ? gfx_set(_gx_scr, _gx_scg, _gx_scb, bhov?1:0.8)
+          : gfx_set(_th_td_r, _th_td_g, _th_td_b, bhov?0.8:0.45);
+  gfx_rect(bx2, hdr_y, 26*ret, 12*ret);
+  gfx_set(0.06, 0.07, 0.10, 0.9);
+  gfx_measurestr(_gx_sen ? "ON" : "OFF", tw, th);
+  gfx_x = bx2 + (26*ret - tw)/2; gfx_y = hdr_y + (12*ret - th)/2;
+  gfx_drawstr(_gx_sen ? "ON" : "OFF");
+  lmb_down && bhov ? ( eq4_sel_toggle(_gx_sel); eq4_sel_load(_gx_sel); );
+
+  // field row
+  fld_h = 20*ret; fld_y = py + ph - fld_h - 5*ret; fx = px + 6*ret;
+  fw = _gx_shasg ? 82*ret : pw - 12*ret;
+  m = dvm + dvbase*KS;
+  nf = eq4_dv_interact(m, fx, fld_y, fw, fld_h, _gx_sf, _gx_sfmin, _gx_sfmax, _gx_sfdef, 1);
+  eq4_fmt_freq(_gx_sf);
+  eq4_dv_draw(m, fx, fld_y, fw, fld_h, "F", #_gx_val, _gx_scr, _gx_scg, _gx_scb);
+  _gx_shasg ? (
+    fx += fw + 4*ret; fw = 58*ret;
+    m = dvm + (dvbase+1)*KS;
+    ng2 = eq4_dv_interact(m, fx, fld_y, fw, fld_h, _gx_sg, -12, 6, 0, 0);
+    eq4_fmt_gain(_gx_sg);
+    eq4_dv_draw(m, fx, fld_y, fw, fld_h, "G", #_gx_val, _gx_scr, _gx_scg, _gx_scb);
+    fx += fw + 4*ret; fw = 58*ret;
+    m = dvm + (dvbase+2)*KS;
+    nq = eq4_dv_interact(m, fx, fld_y, fw, fld_h, _gx_sq, _gx_sqmin, _gx_sqmax, _gx_sqdef, 1);
+    eq4_fmt_q(_gx_sq);
+    eq4_dv_draw(m, fx, fld_y, fw, fld_h, "Q", #_gx_val, _gx_scr, _gx_scg, _gx_scb);
+  ) : ( ng2 = 0; nq = _gx_sqdef; );
+  eq4_sel_store(_gx_sel, nf, _gx_shasg ? ng2 : 0, _gx_shasq ? nq : _gx_sqdef);
+);
+
+// One-line readout (ReaEQ-style) for node idx, coloured to match the node,
+// centred on cxm with its top at top_y. Embedded views always use it; the
+// standalone curve uses it INSTEAD of the floating panel while a node is
+// being dragged, so the panel never sits on the nodes you are steering past.
+function eq4_info_box(ib_idx, cxm, top_y, fnt) local(tw, th) (
+  ib_idx==1?(ib_r=bc1r;ib_g=bc1g;ib_b=bc1b;):
+  ib_idx==2?(ib_r=bc2r;ib_g=bc2g;ib_b=bc2b;):
+  ib_idx==3?(ib_r=bc3r;ib_g=bc3g;ib_b=bc3b;):
+  ib_idx==4?(ib_r=bc4r;ib_g=bc4g;ib_b=bc4b;):
+  ib_idx==5?(ib_r=lsr;ib_g=lsg;ib_b=lsb;):
+  ib_idx==6?(ib_r=hsr;ib_g=hsg;ib_b=hsb;):
+  (ib_r=0.55;ib_g=0.55;ib_b=0.60;);
+  ib_idx==1?(slider2>=1000?sprintf(#ib,"%+.1fdB  %.1fkHz  Q%.1f",slider4,slider2/1000,slider3):sprintf(#ib,"%+.1fdB  %.0fHz  Q%.1f",slider4,slider2,slider3)):
+  ib_idx==2?(slider5>=1000?sprintf(#ib,"%+.1fdB  %.1fkHz  Q%.1f",slider7,slider5/1000,slider6):sprintf(#ib,"%+.1fdB  %.0fHz  Q%.1f",slider7,slider5,slider6)):
+  ib_idx==3?(slider8>=1000?sprintf(#ib,"%+.1fdB  %.1fkHz  Q%.1f",slider10,slider8/1000,slider9):sprintf(#ib,"%+.1fdB  %.0fHz  Q%.1f",slider10,slider8,slider9)):
+  ib_idx==4?(slider11>=1000?sprintf(#ib,"%+.1fdB  %.1fkHz  Q%.1f",slider13,slider11/1000,slider12):sprintf(#ib,"%+.1fdB  %.0fHz  Q%.1f",slider13,slider11,slider12)):
+  ib_idx==5?(slider16>=1000?sprintf(#ib,"%+.1fdB  %.1fkHz  Q%.2f",slider17,slider16/1000,slider21):sprintf(#ib,"%+.1fdB  %.0fHz  Q%.2f",slider17,slider16,slider21)):
+  ib_idx==6?(slider18>=1000?sprintf(#ib,"%+.1fdB  %.1fkHz  Q%.2f",slider19,slider18/1000,slider22):sprintf(#ib,"%+.1fdB  %.0fHz  Q%.2f",slider19,slider18,slider22)):
+  ib_idx==7?(slider1>=1000?sprintf(#ib,"HPF %.1fkHz",slider1/1000):sprintf(#ib,"HPF %dHz",slider1)):
+  (slider14>=1000?sprintf(#ib,"LPF %.1fkHz",slider14/1000):sprintf(#ib,"LPF %dHz",slider14));
+  // Bold from 10 px only: a bold 8-9 px "5" draws as a "6" (wiki 4.7), and the
+  // embedded caller can go down to 8.
+  gfx_setfont(1,"Arial",fnt,fnt>=10?'b':0);
+  gfx_measurestr(#ib,tw,th);
+  ib_x=max(1,min(gfx_w-tw-6,cxm-tw/2));
+  ib_y=top_y;
+  gfx_set(0.06,0.07,0.10,0.85);
+  gfx_rect(ib_x-3,ib_y,tw+6,th+3);
+  gfx_set(ib_r,ib_g,ib_b,1);
+  gfx_x=ib_x; gfx_y=ib_y+1; gfx_drawstr(#ib);
+);
+
+// F6-style band card for the strip view. s = 5,1,2,3,4,6 order on screen.
+function eq4_band_card(cx, cy, cw, ch, s, dvbase, ledslot)
+  local(m, nf, ng2, nq, fld_h, fy, tw, th, sel, nv, led_x, led_y, hdr_h2, fx, fw) (
+  eq4_sel_load(s);
+  sel = _gx_sel == s;
+  gfx_set(_th_pn_r, _th_pn_g, _th_pn_b, 1); gfx_rect(cx, cy, cw, ch);
+  gfx_set(_gx_scr, _gx_scg, _gx_scb, _gx_sen ? 1 : 0.35);
+  gfx_rect(cx, cy, cw, 3*ret);
+  sel ? gfx_set(_th_ac_r, _th_ac_g, _th_ac_b, 0.95)
+      : gfx_set(_th_bd_r, _th_bd_g, _th_bd_b, 0.5);
+  gfx_rect(cx, cy, cw, 1); gfx_rect(cx, cy+ch-1, cw, 1);
+  gfx_rect(cx, cy, 1, ch); gfx_rect(cx+cw-1, cy, 1, ch);
+
+  hdr_h2 = 16*ret;
+  gfx_setfont(1, "Arial", _gx_fnt_s, 'b');
+  _gx_sen ? gfx_set(_gx_scr, _gx_scg, _gx_scb, 1)
+          : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.7);
+  gfx_x = cx + 6*ret; gfx_y = cy + 6*ret; gfx_drawstr(#_gx_snm);
+  led_x = cx + cw - 10*ret; led_y = cy + 10*ret;
+  nv = btn_led_interact(dvm + ledslot*KS, led_x, led_y, 4*ret, _gx_sen);
+  nv != _gx_sen ? ( eq4_sel_toggle(s); eq4_sel_load(s); );
+  btn_led_draw(led_x, led_y, 4*ret, _gx_sen, "", dvm[ledslot*KS], _gx_scr, _gx_scg, _gx_scb, 0);
+
+  // click card header/body (not LED, not fields) selects
+  lmb_down && mx >= cx && mx <= cx+cw && my >= cy && my <= cy + hdr_h2 + 6*ret &&
+    dist(mx, my, led_x, led_y) > 10*ret ? _gx_sel = s;
+  mx >= cx && mx <= cx+cw && my >= cy && my <= cy+ch ? _gx_cards_hov = 1;
+
+  fld_h = min(20*ret, (ch - hdr_h2 - 12*ret) / 3 - 3*ret);
+  fx = cx + 5*ret; fw = cw - 10*ret;
+  fy = cy + hdr_h2 + 6*ret;
+  m = dvm + dvbase*KS;
+  nf = eq4_dv_interact(m, fx, fy, fw, fld_h, _gx_sf, _gx_sfmin, _gx_sfmax, _gx_sfdef, 1);
+  eq4_fmt_freq(_gx_sf);
+  eq4_dv_draw(m, fx, fy, fw, fld_h, "F", #_gx_val, _gx_scr, _gx_scg, _gx_scb);
+  fy += fld_h + 3*ret;
+  m = dvm + (dvbase+1)*KS;
+  ng2 = eq4_dv_interact(m, fx, fy, fw, fld_h, _gx_sg, -12, 6, 0, 0);
+  eq4_fmt_gain(_gx_sg);
+  eq4_dv_draw(m, fx, fy, fw, fld_h, "G", #_gx_val, _gx_scr, _gx_scg, _gx_scb);
+  fy += fld_h + 3*ret;
+  m = dvm + (dvbase+2)*KS;
+  nq = eq4_dv_interact(m, fx, fy, fw, fld_h, _gx_sq, _gx_sqmin, _gx_sqmax, _gx_sqdef, 1);
+  eq4_fmt_q(_gx_sq);
+  eq4_dv_draw(m, fx, fy, fw, fld_h, "Q", #_gx_val, _gx_scr, _gx_scg, _gx_scb);
+  eq4_sel_store(s, nf, ng2, nq);
+);
+
+// Compact HPF/LPF chip: LED + label + freq field
+function eq4_filter_chip(cx, cy, cw, ch, s, dvslot, ledslot)
+  local(m, nf, nv, led_x, led_y, tw, th, fy, fld_h, fx, fw) (
+  eq4_sel_load(s);
+  gfx_set(_th_pn_r, _th_pn_g, _th_pn_b, 1); gfx_rect(cx, cy, cw, ch);
+  gfx_set(_th_bd_r, _th_bd_g, _th_bd_b, 0.5);
+  gfx_rect(cx, cy, cw, 1); gfx_rect(cx, cy+ch-1, cw, 1);
+  gfx_rect(cx, cy, 1, ch); gfx_rect(cx+cw-1, cy, 1, ch);
+  led_x = cx + 9*ret; led_y = cy + 9*ret;
+  nv = btn_led_interact(dvm + ledslot*KS, led_x, led_y, 3.5*ret, _gx_sen);
+  nv != _gx_sen ? ( eq4_sel_toggle(s); eq4_sel_load(s); );
+  btn_led_draw(led_x, led_y, 3.5*ret, _gx_sen, "", dvm[ledslot*KS], 0.62, 0.66, 0.74, 0);
+  gfx_setfont(1, "Arial", _gx_fnt_s, 'b');
+  _gx_sen ? gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1)
+          : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.7);
+  gfx_x = cx + 17*ret; gfx_y = cy + 4*ret; gfx_drawstr(#_gx_snm);
+  mx >= cx && mx <= cx+cw && my >= cy && my <= cy+ch ? _gx_cards_hov = 1;
+  fld_h = min(18*ret, ch - 22*ret);
+  fx = cx + 5*ret; fw = cw - 10*ret; fy = cy + ch - fld_h - 4*ret;
+  m = dvm + dvslot*KS;
+  nf = eq4_dv_interact(m, fx, fy, fw, fld_h, _gx_sf, _gx_sfmin, _gx_sfmax, _gx_sfdef, 1);
+  eq4_fmt_freq(_gx_sf);
+  eq4_dv_draw(m, fx, fy, fw, fld_h, "F", #_gx_val, 0.62, 0.66, 0.74);
+  eq4_sel_store(s, nf, 0, 0);
+);
+
+// Horizontal 2-lane peak meter for the header
+function eq4_hmeter(x, y, w, h) local(nl, nr2, lane_h) (
+  mtr_update_db();
+  lane_h = floor((h - 1*ret)/2);
+  gfx_set(0, 0, 0, 0.35); gfx_rect(x, y, w, h);
+  nl  = mtr_db_to_norm(mtr_peak_l, -60, 0);
+  nr2 = mtr_db_to_norm(mtr_peak_r, -60, 0);
+  mtr_led_color(nl);  gfx_rect(x, y, w*nl, lane_h);
+  mtr_led_color(nr2); gfx_rect(x, y + lane_h + 1*ret, w*nr2, lane_h);
+);
+
+// The response arrays. Refilled only when the display bank retargeted (or the
+// output gain moved): this used to be ~16 SVF magnitudes per x-step on EVERY
+// frame -- each band inline, and the sum evaluated twice for its shadow pass.
+function eq4_cv_fill()
+  local(i, f, v, t, n) (
+  eq4_cv_dirty || eq4_cv_out != slider15 ? (
+    eq4_cv_dirty = 0; eq4_cv_out = slider15;
+    n = EQ4_CV_N;
+    i = 0;
+    loop(n,
+      f = rk_curve_x2f(i, 0, n - 1);        // a unit rect: point index IS the x
+      v = eq4_db(g_b1.filter.rk_svf_magnitude(f)); eq4_cvb[i]         = v; t  = v;
+      v = eq4_db(g_b2.filter.rk_svf_magnitude(f)); eq4_cvb[n + i]     = v; t += v;
+      v = eq4_db(g_b3.filter.rk_svf_magnitude(f)); eq4_cvb[n * 2 + i] = v; t += v;
+      v = eq4_db(g_b4.filter.rk_svf_magnitude(f)); eq4_cvb[n * 3 + i] = v; t += v;
+      v = eq4_db(g_ls.filter.rk_svf_magnitude(f)); eq4_cvb[n * 4 + i] = v; t += v;
+      v = eq4_db(g_hs.filter.rk_svf_magnitude(f)); eq4_cvb[n * 5 + i] = v; t += v;
+      v = eq4_db(g_hp.filter.rk_svf_magnitude(f)); eq4_cvb[n * 6 + i] = v; t += v;
+      v = eq4_db(g_lp.filter.rk_svf_magnitude(f)); eq4_cvb[n * 7 + i] = v; t += v;
+      eq4_cvs[i] = t + slider15;
+      i += 1;
+    );
+  );
+);
+
+// The live response over the (grid-cached + spectrum) plate, painted by
+// rk_curve in the look sliders 24/25 chose -- the same painter, alphas and
+// styles as every other EON EQ. Reads ONLY the g_* display bank, through the
+// arrays above. A band that is off is identity in that bank, so its row is
+// flat and the painter skips it. HP/LP show only while selected, in grey.
+function eq4_draw_band_curves(ox, oy, ow, oh, dr)
+  local(_cvsel, _cvflt) (
+  eq4_cv_fill();
+  rk_curve_style(slider24, slider25);
+  // Two sets of bands here (the six coloured ones, and whichever of HP/LP is
+  // selected, in grey), so the passes are interleaved by hand in rk_curve_draw's
+  // order: shades, 0 dB line, the summed curve, then outlines ON TOP of it.
+  _cvsel = _gx_sel >= 1 && _gx_sel <= 6 ? _gx_sel - 1 : -1;
+  _cvflt = _gx_sel == 7 || _gx_sel == 8;
+  rk_curve_bands_ex(ox, oy, ow, oh, eq4_cvb, EQ4_CV_N, 6, dr, eq4_cvc, -1, ncmem + 8, _cvsel, 0, 1);
+  _cvflt ? rk_curve_bands_ex(ox, oy, ow, oh, eq4_cvb + (_gx_sel - 1) * EQ4_CV_N, EQ4_CV_N, 1, dr,
+                             eq4_cvc + (_gx_sel - 1) * 3, -1, -1, 0, 0, 1);
+  // The 0 dB line only after EVERY shade, the filter's included: a selected HPF
+  // cutting below the midline used to repaint the line with its own shade.
+  rk_curve_bands_ex(ox, oy, ow, oh, eq4_cvb, EQ4_CV_N, 6, dr, eq4_cvc, -1, ncmem + 8, _cvsel, 0, 4);
+  rk_curve_trace(ox, oy, ow, oh, eq4_cvs, EQ4_CV_N, dr, 0, 0.92, 0.92, 0.96);
+  rk_curve_bands_ex(ox, oy, ow, oh, eq4_cvb, EQ4_CV_N, 6, dr, eq4_cvc, -1, ncmem + 8, _cvsel, 0, 2);
+  _cvflt ? rk_curve_bands_ex(ox, oy, ow, oh, eq4_cvb + (_gx_sel - 1) * EQ4_CV_N, EQ4_CV_N, 1, dr,
+                             eq4_cvc + (_gx_sel - 1) * 3, -1, -1, 0, 0, 2);
+);
+
+// Right-click on the empty graph: the look. Flat list, so an item's index is
+// its position whatever the platform does with headers or submenus.
+function eq4_style_menu() local(r) (
+  gfx_x = mx; gfx_y = my;
+  sprintf(#_gx_stym, "%sBands: Fill|%sBands: Lines|%sBands: Fill + Lines||%sNodes: Ring|%sNodes: Dot|%sNodes: Badge",
+          slider24 == 0 ? "!" : "", slider24 == 1 ? "!" : "", slider24 == 2 ? "!" : "",
+          slider25 == 0 ? "!" : "", slider25 == 1 ? "!" : "", slider25 == 2 ? "!" : "");
+  r = gfx_showmenu(#_gx_stym);
+  r >= 1 && r <= 3 && slider24 != r - 1 ? ( slider24 = r - 1; mark_dirty(8388608); );
+  r >= 4 && r <= 6 && slider25 != r - 4 ? ( slider25 = r - 4; mark_dirty(16777216); );
+  // The menu is modal: the button that opened it is up again by the time it
+  // returns, and the press that dismissed it must not land on the graph.
+  prev_RMB = 0; rmb_down = 0; lmb_down = 0;
+);
+
+
+function draw_curve(ox,oy,ow,oh,dr)
+  local(_hash) (
+
+  // Geometry-only cache key: the plate (bg + grid + in-rect ruler) is static
+  // per layout; curves and spectrum draw LIVE above it every frame.
+  _hash = ox*31 + oy*37 + ow + oh*65536 + dr*7919 + compact_curve*1000000000 + ret*0.37;
+
+  _hash != _eq_curve_hash ? (
+    _eq_curve_hash = _hash;
+    gfx_dest = 95;
+    gfx_setimgdim(95, gfx_w, gfx_h);
+
+  // rk_curve's plate: the same ground, grid, ruler and border as every other
+  // EON EQ graph. Compact (embedded) keeps just the midline and a decade ladder.
+  // Mode 2 = every dB line labelled: this graph's ruler always was.
+  rk_curve_plate_ex(ox, oy, ow, oh, dr, compact_curve ? 1 : 2);
+
+    gfx_dest = -1;
+  );
+  // Blit at full opacity, normal mode (gfx_blit honors current gfx_a/gfx_mode)
+  gfx_a = 1; gfx_mode = 0;
+  gfx_blit(95, 1, 0, ox, oy, ow, oh, ox, oy, ow, oh);
+);
+
+
+// ── Node gesture: ONE rk_curve_nodes call for all eight ──────────────────
+// rk_curve owns hit-testing, the hover ramps, the grab latch, the delta drag,
+// the wheel and the double-click. It writes NOTHING back — everything below
+// the call is this plugin's own: which band got selected, the per-node
+// frequency limits (which are narrower than the graph), the Hz and dB
+// rounding, the power toggle, and the automate masks.
+//
+// Node order is the rk_curve index 0..7; this plugin numbers them 1..8, so the
+// two differ by one everywhere. Buffers are refilled every frame because the
+// sliders are the truth and a drag writes straight back to them.
+//
+// ⚠ The drag is now a DELTA from where the node was grabbed. It used to jump
+// the node to the cursor. rk_curve latches the value at grab time so an
+// off-centre grab does not teleport, and re-latches when CTRL/SHIFT change so
+// switching into fine drag mid-gesture does not kick the node sideways.
+function eq4_nodes_gesture(ox,oy,ow,oh,dr)
+  local(i, was, nf, ng2, nq) (
+  nfbuf[0]=slider2;  ndbuf[0]=slider4;
+  nfbuf[1]=slider5;  ndbuf[1]=slider7;
+  nfbuf[2]=slider8;  ndbuf[2]=slider10;
+  nfbuf[3]=slider11; ndbuf[3]=slider13;
+  nfbuf[4]=slider16; ndbuf[4]=slider17;
+  nfbuf[5]=slider18; ndbuf[5]=slider19;
+  nfbuf[6]=slider1;  ndbuf[6]=0;          // HPF sits on the 0 dB line
+  nfbuf[7]=slider14; ndbuf[7]=0;          // LPF likewise
+
+  // A panel under the pointer blocks a NEW grab but never an in-flight drag,
+  // which is what _gx_block_nodes meant when each node tested it itself.
+  // The guard has to sit BEFORE the call, not after it: rk_curve_nodes zeroes
+  // frame_wheel and stamps its double-click latch the moment it runs, so
+  // suppressing the results afterwards left both already done -- a click on a
+  // panel covering a node counted as the first half of a double-click on it.
+  was = ncmem[0];
+  !_gx_block_nodes || was >= 0 ? (
+    rk_curve_nodes(ncmem, ox,oy,ow,oh, dr, nfbuf, ndbuf, 8);
+  ) : (
+    ncmem[0] = -1;
+    rk_curve_hov = -1; rk_curve_ni = -1;
+    rk_curve_moved = 0; rk_curve_dblclk = 0; rk_curve_nwheel = 0;
+  );
+
+  node_hover   = rk_curve_hov >= 0 ? rk_curve_hov + 1 : 0;
+  node_grabbed = ncmem[0]     >= 0 ? ncmem[0]     + 1 : 0;
+
+  // Right-click on bare graph opens the look menu. Not in an embed, where a
+  // right-click belongs to REAPER's own panel menu.
+  rmb_down && !emb_compact && !_gx_block_nodes && rk_curve_hov < 0 && ncmem[0] < 0 &&
+    mx >= ox && mx <= ox + ow && my >= oy && my <= oy + oh ? eq4_style_menu();
+
+  // Click selects the band for the panel below, enabled or not.
+  lmb_down && rk_curve_hov >= 0 ? _gx_sel = rk_curve_hov + 1;
+
+  // Double-click toggles power. Not a reset — that is this plugin's meaning
+  // for the gesture and rk_curve only reports that it happened.
+  rk_curve_dblclk ? (
+    i = rk_curve_ni + 1;
+    i==1 ? b1_en=!b1_en : i==2 ? b2_en=!b2_en : i==3 ? b3_en=!b3_en :
+    i==4 ? b4_en=!b4_en : i==5 ? ls_en=!ls_en : i==6 ? hs_en=!hs_en :
+    i==7 ? hpf_en=!hpf_en : lpf_en=!lpf_en;
+    ncmem[0] = -1;
+    node_grabbed = 0;
+  );
+
+  // Drag. A disabled node still selects and still toggles, but does not move.
+  // Gate on a drag being IN PROGRESS, not on the mouse having moved this
+  // frame. rk_curve_moved goes false when the pointer returns to the exact
+  // pixel it was grabbed at, and the node would then keep the previous
+  // frame's value instead of the one it started from.
+  ncmem[0] >= 0 && !rk_curve_dblclk ? (
+    i = ncmem[0] + 1;
+    nf  = rk_curve_nf;
+    ng2 = floor(max(-12,min(6,rk_curve_ndb))*10+0.5)/10;
+    i<=4 ? nf = floor(max(20,min(10000,nf))+0.5) :
+    i==5 ? nf = floor(max(20,min(2000,nf))+0.5) :
+    i==6 ? nf = floor(max(1000,min(20000,nf))+0.5) :
+    i==7 ? nf = floor(max(20,min(800,nf))+0.5) :
+           nf = floor(max(400,min(22000,nf))+0.5);
+
+    i==1 && b1_en ? (
+      nf !=slider2 ?(slider2 =nf; slider_automate(2););
+      ng2!=slider4 ?(slider4 =ng2;slider_automate(8););
+    );
+    i==2 && b2_en ? (
+      nf !=slider5 ?(slider5 =nf; slider_automate(16););
+      ng2!=slider7 ?(slider7 =ng2;slider_automate(64););
+    );
+    i==3 && b3_en ? (
+      nf !=slider8 ?(slider8 =nf; slider_automate(128););
+      ng2!=slider10?(slider10=ng2;slider_automate(512););
+    );
+    i==4 && b4_en ? (
+      nf !=slider11?(slider11=nf; slider_automate(1024););
+      ng2!=slider13?(slider13=ng2;slider_automate(4096););
+    );
+    i==5 && ls_en ? (
+      nf !=slider16?(slider16=nf; slider_automate(32768););
+      ng2!=slider17?(slider17=ng2;slider_automate(65536););
+    );
+    i==6 && hs_en ? (
+      nf !=slider18?(slider18=nf; slider_automate(131072););
+      ng2!=slider19?(slider19=ng2;slider_automate(262144););
+    );
+    i==7 && hpf_en && nf!=slider1  ? (slider1 =nf; slider_automate(1););
+    i==8 && lpf_en && nf!=slider14 ? (slider14=nf; slider_automate(8192););
+  );
+
+  // Wheel over a node is Q. The two filters have none, so they ignore it.
+  rk_curve_nwheel != 0 ? (
+    i = rk_curve_ni + 1;
+    i<=4 ? (
+      nq = (i==1?slider3:i==2?slider6:i==3?slider9:slider12) + rk_curve_nwheel*0.2;
+      nq = floor(max(0.5,min(10,nq))*10+0.5)/10;
+      i==1 && nq!=slider3  ? (slider3 =nq;slider_automate(4););
+      i==2 && nq!=slider6  ? (slider6 =nq;slider_automate(32););
+      i==3 && nq!=slider9  ? (slider9 =nq;slider_automate(256););
+      i==4 && nq!=slider12 ? (slider12=nq;slider_automate(2048););
+    ) : i<=6 ? (
+      nq = (i==5?slider21:slider22) + rk_curve_nwheel*0.05;
+      nq = floor(max(0.3,min(1.2,nq))*100+0.5)/100;
+      i==5 && nq!=slider21 ? (slider21=nq;slider_automate(1048576););
+      i==6 && nq!=slider22 ? (slider22=nq;slider_automate(2097152););
+    ) : (
+      // The filters have no Q, but rk_curve already consumed the tick just for
+      // hovering them. Hand it back -- before these nodes shared a gesture,
+      // filter_node never touched frame_wheel at all.
+      frame_wheel = rk_curve_nwheel;
+    );
+  );
+);
+
+
+// ── Draggable band node (peaking EQ) — DRAW ONLY ──
+// The gesture moved to eq4_nodes_gesture; hover and grab are read from the
+// globals it publishes. Signature kept so the call sites did not have to move.
+// The LOOK is rk_curve's (rk_curve_node_paint_ex, in the style slider25 chose);
+// what stays here is where the node sits, its name, and the readout text.
+// ncmem[7 + idx] is rk_curve's hover ramp for this node (block offset 8, and
+// this plugin counts from 1).
+function band_node(ox,oy,ow,oh,dr, freq_sl,gain_sl,q_sl, nr,ng,nb, bidx, ben)
+  local(nx,ny,rad,hot) (
+  freq_sl > 0 ? (
+    nx=f2x(freq_sl,ox,ow);
+    ny=max(oy+4,min(oy+oh-4,d2y(gain_sl,oy,oh,dr)));
+    rad=rk_curve_node_r(ow);
+    hot = node_hover==bidx || node_grabbed==bidx;
+    sprintf(#nn,"%d",bidx);
+    rk_curve_node_paint_ex(nx,ny,rad, ncmem[7+bidx], hot || _gx_sel==bidx,
+                           ben ? 1 : 0.3, nr,ng,nb, #nn);
+
+    !emb_compact && !_gx_tips_off && hot ? (
+      freq_sl>=1000?sprintf(#nt,"%.1fk  %+.1fdB  Q%.1f",freq_sl/1000,gain_sl,q_sl)
+                   :sprintf(#nt,"%.0fHz  %+.1fdB  Q%.1f",freq_sl,gain_sl,q_sl);
+      rk_curve_node_label(nx,ny,rad, ox,oy,ow,oh, #nt);
+    );
+  );
+);
+
+
+// ── Draggable shelf node (labeled LS/HS) — DRAW ONLY ──
+function shelf_node(ox,oy,ow,oh,dr, freq_sl,gain_sl, nr,ng,nb, sidx, lbl,
+                    fmin,fmax, sl_f,sl_g, sen)
+  local(nx,ny,rad,hot) (
+  nx=f2x(freq_sl,ox,ow);
+  ny=max(oy+4,min(oy+oh-4,d2y(gain_sl,oy,oh,dr)));
+  rad=rk_curve_node_r(ow);
+  hot = node_hover==sidx || node_grabbed==sidx;
+  rk_curve_node_paint_ex(nx,ny,rad, ncmem[7+sidx], hot || _gx_sel==sidx,
+                         sen ? 1 : 0.3, nr,ng,nb, lbl);
+
+  !emb_compact && !_gx_tips_off && hot ? (
+    freq_sl>=1000?sprintf(#st,"%.1fk  %+.1fdB  Q%.2f",freq_sl/1000,gain_sl,sidx==5?slider21:slider22)
+                 :sprintf(#st,"%.0fHz  %+.1fdB  Q%.2f",freq_sl,gain_sl,sidx==5?slider21:slider22);
+    rk_curve_node_label(nx,ny,rad, ox,oy,ow,oh, #st);
+  );
+);
+
+
+// ── Draggable filter node (HPF/LPF — sits on the 0dB line) — DRAW ONLY ──
+function filter_node(ox,oy,ow,oh,dr, freq_sl, nr,ng,nb, fidx, lbl,
+                     fmin,fmax, sl_f, fen)
+  local(nx,ny,rad,hot) (
+  freq_sl > 0 ? (
+    nx=f2x(freq_sl, ox,ow);
+    ny=max(oy+4,min(oy+oh-4,d2y(0,oy,oh,dr)));
+    rad=rk_curve_node_r(ow);
+    hot = node_hover==fidx || node_grabbed==fidx;
+    rk_curve_node_paint_ex(nx,ny,rad, ncmem[7+fidx], hot || _gx_sel==fidx,
+                           fen ? 1 : 0.3, nr,ng,nb, lbl);
+
+    !emb_compact && !_gx_tips_off && hot ? (
+      fidx==7 ? (
+        freq_sl>=1000?sprintf(#ft,"HPF %.1fkHz",freq_sl/1000):sprintf(#ft,"HPF %dHz",freq_sl);
+      ) : (
+        freq_sl>=1000?sprintf(#ft,"LPF %.1fkHz",freq_sl/1000):
+        sprintf(#ft,"LPF %dHz",freq_sl);
+      );
+      rk_curve_node_label(nx,ny,rad, ox,oy,ow,oh, #ft);
+    );
+  );
+);
+
+
+// Bank setup: audio + display twins. Runs on every @init (incl. SR change) —
+// eq4_band_config invalidates snapshots so the next @block/@gfx pass rebuilds
+// coefficients at the current sample rate from current slider values.
+a_hp.eq4_band_init(EQ4_HP); a_ls.eq4_band_init(EQ4_LS);
+a_b1.eq4_band_init(EQ4_BELL); a_b2.eq4_band_init(EQ4_BELL);
+a_b3.eq4_band_init(EQ4_BELL); a_b4.eq4_band_init(EQ4_BELL);
+a_hs.eq4_band_init(EQ4_HS); a_lp.eq4_band_init(EQ4_LP);
+g_hp.eq4_band_init(EQ4_HP); g_ls.eq4_band_init(EQ4_LS);
+g_b1.eq4_band_init(EQ4_BELL); g_b2.eq4_band_init(EQ4_BELL);
+g_b3.eq4_band_init(EQ4_BELL); g_b4.eq4_band_init(EQ4_BELL);
+g_hs.eq4_band_init(EQ4_HS); g_lp.eq4_band_init(EQ4_LP);
+eq4_update_outgain();
+
+
+@serialize
+// Prevents REAPER from zeroing variables before @init
+file_var(0, gui_mode);
+file_var(0, emb_mode);
+file_var(0, ls_en);
+file_var(0, b1_en);
+file_var(0, b2_en);
+file_var(0, b3_en);
+file_var(0, b4_en);
+file_var(0, hs_en);
+file_var(0, hpf_en);
+file_var(0, lpf_en);
+file_var(0, _eq_loaded);
+
+// Play-state enable toggles (persist across sessions)
+file_var(0, rk_ps_en_play);
+file_var(0, rk_ps_en_rec);
+file_var(0, rk_ps_en_stop);
+file_var(0, rk_ps_inited);
+
+// rk_theme's own hooks, after everything this plugin has ever written (older blobs end above them):
+rkth_self_serialize();   // the theme this instance painted itself (no bridge)
+rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
+
+
+@slider
+// Slider targets are updated by REAPER; @block handles smoothing + recalc.
+// No direct recalc here — prevents coefficient discontinuities during automation.
+rk_link_on_slider();
+
+@block
+gain_coeff = 1 - exp(-1 / (0.005 * srate));  // per-sample output gain smoother, 5 ms (same as @init)
+
+rk_link_on_slider();
+rk_link_pull();  // pulled slider changes are caught by snapshot comparison below
+
+// Retarget audio bank on any param change; coefficients then lerp per-sample
+// (30ms) in @sample via rk_svf_tick — ReEQ smoothing model
+eq4_retarget_audio();
+eq4_update_outgain();
+
+// Process while enabled OR still interpolating toward bypass (finish the fade)
+p_hp = hpf_en || !a_hp.filter.rk_svf_is_resting();
+p_ls = ls_en  || !a_ls.filter.rk_svf_is_resting();
+p_b1 = b1_en  || !a_b1.filter.rk_svf_is_resting();
+p_b2 = b2_en  || !a_b2.filter.rk_svf_is_resting();
+p_b3 = b3_en  || !a_b3.filter.rk_svf_is_resting();
+p_b4 = b4_en  || !a_b4.filter.rk_svf_is_resting();
+p_hs = hs_en  || !a_hs.filter.rk_svf_is_resting();
+p_lp = (lpf_en && slider14 < 22000) || !a_lp.filter.rk_svf_is_resting();
+rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
+
+
+@sample
+rk_ps_tick();
+
+// ── Simper SVF chain (rk_svf) — tick lerps coefficients (30ms), then
+// process L/R. Enabled bands always run (state stays warm, no restart
+// clicks); disabled bands run only until their fade to bypass rests.
+// DC injection BEFORE the HPF keeps its integrators out of denormal range on
+// silence; re-inject after (the HPF removes DC) to protect downstream stages.
+spl0+=cDcAdd; spl1+=cDcAdd;
+p_hp ? ( a_hp.filter.rk_svf_tick(); spl0 = a_hp.filter.rk_svf_svf0(spl0); spl1 = a_hp.filter.rk_svf_svf1(spl1); );
+spl0+=cDcAdd; spl1+=cDcAdd;
+p_ls ? ( a_ls.filter.rk_svf_tick(); spl0 = a_ls.filter.rk_svf_svf0(spl0); spl1 = a_ls.filter.rk_svf_svf1(spl1); );
+p_b1 ? ( a_b1.filter.rk_svf_tick(); spl0 = a_b1.filter.rk_svf_svf0(spl0); spl1 = a_b1.filter.rk_svf_svf1(spl1); );
+p_b2 ? ( a_b2.filter.rk_svf_tick(); spl0 = a_b2.filter.rk_svf_svf0(spl0); spl1 = a_b2.filter.rk_svf_svf1(spl1); );
+p_b3 ? ( a_b3.filter.rk_svf_tick(); spl0 = a_b3.filter.rk_svf_svf0(spl0); spl1 = a_b3.filter.rk_svf_svf1(spl1); );
+p_b4 ? ( a_b4.filter.rk_svf_tick(); spl0 = a_b4.filter.rk_svf_svf0(spl0); spl1 = a_b4.filter.rk_svf_svf1(spl1); );
+p_hs ? ( a_hs.filter.rk_svf_tick(); spl0 = a_hs.filter.rk_svf_svf0(spl0); spl1 = a_hs.filter.rk_svf_svf1(spl1); );
+p_lp ? ( a_lp.filter.rk_svf_tick(); spl0 = a_lp.filter.rk_svf_svf0(spl0); spl1 = a_lp.filter.rk_svf_svf1(spl1); );
+
+// Smoothed output gain (one-pole ~5ms, click-free automation)
+gain_smooth += gain_coeff * (gain_target - gain_smooth);
+spl0*=gain_smooth; spl1*=gain_smooth;
+
+// Post-EQ analyzer feed (ring-buffer write only; FFT happens in @gfx)
+slider23 ? rk_spectrum.sample0((spl0 + spl1) * 0.5);
+
+// Clip detection
+(abs(spl0) >= 1.0 || abs(spl1) >= 1.0) ? clip_flag = 1;
+
+meter_process_sample(spl0, spl1);
+
+
+// @gfx WIDTH HEIGHT — this hint tells REAPER the preferred size.
+// For MCP embedding: narrow + tall = REAPER allocates more vertical space.
+// Standalone window is still freely resizable regardless of this hint.
+// 2026-09-28: 200x300 -> 200x600. A strip is its width x H/W, so the knob strip
+// gets ~252 px at a strip's ~84 px (3x, like the 3-Band) instead of ~126: its
+// seven rows need ~250 px before the knobs reach a ~12 px radius.
+@gfx 200 600
+gfx_clear = 0x443D38;
+// EON theme: the set's band in Swing_Media_Transfer (up to 1.5.1 a mirror in ReaKit4BEQ); follow the theme's bg +
+// knob STYLE (the bg-var draw propagates automatically). Per-band/shelf colours
+// stay semantic.
+rk_theme_apply();
+// rkth_active(), not a raw band test: NATIVE (for the whole set) keeps this plugin's own face and knob style
+sk_kp = (rkth_active() && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
+rkth_active() ? (
+  bg_r=gmem[GS_THEME_BASE]; bg_g=gmem[GS_THEME_BASE+1]; bg_b=gmem[GS_THEME_BASE+2];
+  _th_pn_r=gmem[GS_THEME_BASE+3]; _th_pn_g=gmem[GS_THEME_BASE+4]; _th_pn_b=gmem[GS_THEME_BASE+5]; // PANEL
+  _th_tx_r=gmem[GS_THEME_BASE+6]; _th_tx_g=gmem[GS_THEME_BASE+7]; _th_tx_b=gmem[GS_THEME_BASE+8]; // TEXT
+  _th_td_r=gmem[GS_THEME_BASE+9]; _th_td_g=gmem[GS_THEME_BASE+10]; _th_td_b=gmem[GS_THEME_BASE+11]; // TEXT_DIM
+  _th_ac_r=gmem[GS_THEME_BASE+12]; _th_ac_g=gmem[GS_THEME_BASE+13]; _th_ac_b=gmem[GS_THEME_BASE+14]; // ACCENT
+  _th_bd_r=gmem[GS_THEME_BASE+21]; _th_bd_g=gmem[GS_THEME_BASE+22]; _th_bd_b=gmem[GS_THEME_BASE+23]; // BORDER
+) : (
+  bg_r=0.22; bg_g=0.24; bg_b=0.27;
+  _th_pn_r=0.18; _th_pn_g=0.20; _th_pn_b=0.23;   // native panel
+  _th_tx_r=0.92; _th_tx_g=0.92; _th_tx_b=0.92;   // native bright label
+  _th_td_r=0.55; _th_td_g=0.55; _th_td_b=0.58;   // native dim grey
+  _th_ac_r=0.28; _th_ac_g=0.52; _th_ac_b=0.82;   // native accent blue
+  _th_bd_r=0.35; _th_bd_g=0.37; _th_bd_b=0.42;   // native border
+);
+// Value-field inset surface = panel recess
+_gx_fld_r = max(0, _th_pn_r - 0.05);
+_gx_fld_g = max(0, _th_pn_g - 0.05);
+_gx_fld_b = max(0, _th_pn_b - 0.05);
+// 0x200 (embedded click-through) is now armed conditionally inside the
+// embedded branch — only over dead zones — see below.
+
+// Display bank retarget (snaps instantly) — the curve below reads ONLY the
+// g_* bank, never the audio thread's live coefficients
+eq4_retarget_gfx();
+
+rk_link_key = gfx_getchar();
+ret = max(1, gfx_ext_retina);
+mx=mouse_x; my=mouse_y;
+LMB=mouse_cap&1; CTRL=mouse_cap&4; SHIFT=mouse_cap&8;
+lmb_down = LMB && !prev_LMB;
+RMB = mouse_cap&2; rmb_down = RMB && !prev_RMB; prev_RMB = RMB;
+frame_wheel = mouse_wheel/120; mouse_wheel = 0;
+timer = time_precise();
+dt = min(timer - _last_timer, 0.05);
+_last_timer = timer;
+hv_speed = 11;
+rk_link_menu_gate();
+
+// Per-frame GUI-state defaults — embedded branches must never inherit
+// standalone panel/card gating from a previous frame
+_gx_block_nodes = 0; _gx_tips_off = 0; _gx_cards_hov = 0; _gx_pan_hov = 0;
+_gx_fnt_s = max(9, floor(10*ret));
+// rk_curve sizes its labels from the rect's height unless told; this graph
+// fills a resizable window, so it is told.
+rk_curve_font(max(9, floor(9*ret)));
+
+gfx_set(bg_r, bg_g, bg_b, 1);
+gfx_rect(0, 0, gfx_w, gfx_h);
+
+db_range=15;
+node_hover=0;
+emb_compact=0;
+!LMB ? node_grabbed=0;
+
+
+// ═══════════════════════════════════════════════════════════════
+//  EMBEDDED (MCP/TCP)
+// ═══════════════════════════════════════════════════════════════
+gfx_ext_flags & 1 ? (
+  emb_compact=1;
+
+  // 0x200 click-through: cleared each frame, then re-armed below in node mode
+  // (mode 0) only when the cursor is over the curve background. In knob-strip
+  // mode (1) over the gaps between the knobs, labels and buttons (house rule 2; until
+  // 2026-09-22 it stayed cleared there, so a click could never open the window).
+  gfx_ext_flags & 0x200 ? gfx_ext_flags -= 0x200;
+
+  emb_mode == 0 ? (
+    // ── FULL-SCREEN NODES ──
+    compact_curve=1;
+    gx=0; gy=0; gw=gfx_w; gh=gfx_h;
+    draw_curve(gx,gy,gw,gh,db_range);
+    compact_curve=0;
+    eq4_draw_band_curves(gx,gy,gw,gh,db_range);
+
+    eq4_nodes_gesture(gx,gy,gw,gh,db_range);
+    shelf_node(gx,gy,gw,gh,db_range, slider16,slider17, lsr,lsg,lsb, 5,"LS", 20,2000, 16,17, ls_en);
+    band_node(gx,gy,gw,gh,db_range, slider2,slider4,slider3, bc1r,bc1g,bc1b, 1, b1_en);
+    band_node(gx,gy,gw,gh,db_range, slider5,slider7,slider6, bc2r,bc2g,bc2b, 2, b2_en);
+    band_node(gx,gy,gw,gh,db_range, slider8,slider10,slider9, bc3r,bc3g,bc3b, 3, b3_en);
+    band_node(gx,gy,gw,gh,db_range, slider11,slider13,slider12, bc4r,bc4g,bc4b, 4, b4_en);
+    shelf_node(gx,gy,gw,gh,db_range, slider18,slider19, hsr,hsg,hsb, 6,"HS", 1000,20000, 18,19, hs_en);
+    filter_node(gx,gy,gw,gh,db_range, slider1, 0.50,0.50,0.55, 7,"HP", 20,800, 1, hpf_en);
+    filter_node(gx,gy,gw,gh,db_range, slider14, 0.50,0.50,0.55, 8,"LP", 400,22000, 14, lpf_en);
+
+    // ── Link badge (top-right corner) ──
+    rk_link_draw_badge(gfx_w - 16*ret, 2*ret, 12*ret, bc2r, bc2g, bc2b, mx, my, lmb_down);
+
+    // ── Info box (ReaEQ-style) — colored to match hovered node ──
+    ib_idx = node_grabbed > 0 ? node_grabbed : node_hover;
+    ib_idx > 0 ? eq4_info_box(ib_idx, gfx_w/2, 1, max(8,floor(min(gfx_w*0.065,11)*ret)));
+
+    // Bottom bar: RESET (left) | KNOBS (right)
+    etb_h=max(14,gfx_h*0.035);
+    // RESET button (far left)
+    erb_w=max(32,gfx_w*0.28); erb_h=etb_h;
+    erb_x=2; erb_y=gfx_h-erb_h-2;
+    erb_hov=mx>=erb_x&&mx<=erb_x+erb_w&&my>=erb_y&&my<=erb_y+erb_h;
+    erb_hov?gfx_set(0.50,0.22,0.18,0.90):gfx_set(0.25,0.15,0.12,0.75);
+    gfx_rect(erb_x,erb_y,erb_w,erb_h);
+    gfx_set(0.92,0.92,0.95,1);
+    gfx_setfont(1,"Arial",floor(max(9,min(erb_h*0.6,11))*ret),'b');
+    gfx_measurestr("RESET",tw,th);
+    gfx_x=erb_x+(erb_w-tw)/2; gfx_y=erb_y+(erb_h-th)/2; gfx_drawstr("RESET");
+    lmb_down&&erb_hov ? do_reset();
+    // KNOBS toggle (far right)
+    etb_w=max(36,gfx_w*0.28);
+    etb_x=gfx_w-etb_w-2; etb_y=gfx_h-etb_h-2;
+    etb_hov=mx>=etb_x&&mx<=etb_x+etb_w&&my>=etb_y&&my<=etb_y+etb_h;
+    etb_hov?gfx_set(0.35,0.45,0.60,0.90):gfx_set(0.20,0.25,0.35,0.75);
+    gfx_rect(etb_x,etb_y,etb_w,etb_h);
+    gfx_set(0.92,0.92,0.95,1);
+    gfx_setfont(1,"Arial",floor(max(8,min(etb_h*0.6,12))*ret),'b');
+    gfx_measurestr("KNOBS",tw,th);
+    gfx_x=etb_x+(etb_w-tw)/2; gfx_y=etb_y+(etb_h-th)/2; gfx_drawstr("KNOBS");
+    lmb_down&&etb_hov ? emb_mode=1;
+
+    // Arm 0x200 only when the cursor is over the curve background (dead zone);
+    // over a node, the RESET/KNOBS buttons, or the link badge it stays clear.
+    emb_widget_active = node_hover || node_grabbed || erb_hov || etb_hov ||
+      (mx >= gfx_w - 16*ret && mx <= gfx_w - 4*ret && my >= 2*ret && my <= 14*ret);
+    !emb_widget_active ? gfx_ext_flags |= 0x200;
+
+  ) : (
+    // ── Link badge (top-right corner) ──
+    rk_link_draw_badge(gfx_w - 16*ret, 2*ret, 12*ret, bc2r, bc2g, bc2b, mx, my, lmb_down);
+    // Click-through in the knob strip (house rule 2, 2026-09-22): over a live control
+    // 0x200 stays clear so the gesture is handled here; over the gaps between the
+    // knobs, labels and buttons it is armed at the end so a click opens the window.
+    emb_widget_active = (mx >= gfx_w - 16*ret && mx <= gfx_w - 4*ret && my >= 2*ret && my <= 14*ret);   // link badge
+
+    // ── EMBEDDED KNOB STRIP (7 rows, console order: high→low) ──
+    // Rows fit what they hold (2026-09-28, user: the strip "looks squashed").
+    // It was seven equal rows of gfx_h/7 -- ~18 px at a strip's ~84 x 126 under
+    // the old 200x300 aspect -- so every knob (10 px radius at least) ran over
+    // its row and the NODES button sat under the HPF/LPF knobs. Now a top band
+    // holds NODES, then HPF + LPF with their names under them; five band rows
+    // hold a knob each (name left, R right); a bottom band holds LS + OUT with
+    // their names under them. The knob radius is solved from the height those
+    // leave (the side pairs at 0.85 of it), capped by the width, so a taller
+    // strip (the @gfx aspect) grows the knobs; the band rows share what is left.
+    mcp_cx = gfx_w * 0.5;
+    mcp_lf = max(10, floor(min(gfx_w * 0.12, 11) * ret));
+    gfx_setfont(1,"Arial",mcp_lf,'b'); gfx_measurestr("HPF",tw,mcp_lh);
+    etb_w=max(36,gfx_w*0.25); etb_h=14;
+    // top band 3+etb_h+3 + 2hr + 1+lh+3; bottom band 3 + 2hr + 1+lh+3; rows 2r+6
+    mcp_r = (gfx_h - (3+etb_h+3 + 1+mcp_lh+3) - 5*6 - (3 + 1+mcp_lh+3)) / (2*0.85 + 5*2 + 2*0.85);
+    mcp_r = max(6, min(mcp_r, gfx_w * 0.22));
+    hr = mcp_r*0.85;
+    mcp_top_h = 3+etb_h+3 + 2*hr + 1+mcp_lh+3;
+    mcp_bot_h = 3 + 2*hr + 1+mcp_lh+3;
+    mcp_row_h = (gfx_h - mcp_top_h - mcp_bot_h) / 5;
+
+    // Toggle button (centered top)
+    etb_x=(gfx_w-etb_w)/2; etb_y=3;
+    etb_hov=mx>=etb_x&&mx<=etb_x+etb_w&&my>=etb_y&&my<=etb_y+etb_h;
+    etb_hov?gfx_set(0.35,0.45,0.60,0.90):gfx_set(0.20,0.25,0.35,0.75);
+    gfx_rect(etb_x,etb_y,etb_w,etb_h);
+    gfx_set(0.92,0.92,0.95,1);
+    gfx_setfont(1,"Arial",floor(max(9,min(etb_h*0.6,11))*ret),'b');
+    gfx_measurestr("NODES",tw,th);
+    gfx_x=etb_x+(etb_w-tw)/2; gfx_y=etb_y+(etb_h-th)/2; gfx_drawstr("NODES");
+    lmb_down&&etb_hov ? emb_mode=0;
+    emb_widget_active |= etb_hov;
+
+    // Row dividers
+    gfx_set(0.15,0.18,0.22,0.5);
+    // _gx_i: @gfx-private loop var — global `i` is audio-side scratch
+    // (rk_gmem_link) and must never be written from this thread
+    _gx_i=0; loop(6, gfx_line(3,mcp_top_h+mcp_row_h*_gx_i,gfx_w-3,mcp_top_h+mcp_row_h*_gx_i); _gx_i+=1; );
+
+    // Reset button sizing (small)
+    erw=max(14,mcp_r*0.55); erh=max(10,mcp_r*0.45);
+
+    // Row 0: HPF + LPF side by side, under the NODES button
+    ky=3+etb_h+3+hr;
+    hcx=gfx_w*0.28; lcx=gfx_w*0.72;
+
+    m=km+0*KS;
+    nv=eq4_knob_log(m,hcx,ky,hr, slider1,20,800, 20, 17);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv+0.5); nv=clamp(nv,20,800);
+    nv!=slider1?(slider1=nv;mark_dirty(1););
+    rk_role_col(2, 1, 0.50, 0.50, 0.55);  // HPF — frequency role
+    rk_knob_draw(sk_kp,hcx,ky,hr, log(slider1),log(20),log(800), 0,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("HPF",tw,th);
+    pl_x=hcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
+    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+    emb_widget_active |= pl_hov;
+    pl_hov?(gfx_set(0.50,0.50,0.55,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+    hpf_en?gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+    gfx_x=hcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("HPF");
+    !hpf_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(hcx-tw/2,ky+hr+1+th/2,hcx+tw/2,ky+hr+1+th/2););
+    lmb_down&&pl_hov?hpf_en=!hpf_en;
+
+    m=km+13*KS;
+    nv=eq4_knob_log(m,lcx,ky,hr, slider14,400,22000, 22000, 9);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv+0.5); nv=clamp(nv,400,22000);
+    nv!=slider14?(slider14=nv;mark_dirty(8192););
+    rk_role_col(2, 1, 0.50, 0.50, 0.55);  // LPF — frequency role
+    rk_knob_draw(sk_kp,lcx,ky,hr, log(slider14),log(400),log(22000), 0,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("LPF",tw,th);
+    pl_x=lcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
+    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+    emb_widget_active |= pl_hov;
+    pl_hov?(gfx_set(0.50,0.50,0.55,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+    lpf_en?gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+    gfx_x=lcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("LPF");
+    !lpf_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(lcx-tw/2,ky+hr+1+th/2,lcx+tw/2,ky+hr+1+th/2););
+    lmb_down&&pl_hov?lpf_en=!lpf_en;
+
+    // Row 1: Hi Shelf (top of EQ — highs first)
+    ky=mcp_top_h+mcp_row_h*0.5; m=km+18*KS;
+    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider19,-12,6, 0, 37);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+    nv!=slider19?(slider19=nv;mark_dirty(262144););
+    // 12/18 = value-anchored sym: 0 dB anchor on the -12..+6 range
+    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider19,-12,6, 12/18,m[0], hsr,hsg,hsb, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("HS",tw,th);
+    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+    emb_widget_active |= pl_hov;
+    pl_hov?(gfx_set(hsr,hsg,hsb,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+    hs_en?gfx_set(hsr,hsg,hsb,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("HS");
+    !hs_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
+    lmb_down&&pl_hov?hs_en=!hs_en;
+    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, hsr,hsg,hsb) ? reset_shelf(6);
+    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+    // Row 2: Band 4 (highest band)
+    ky=mcp_top_h+mcp_row_h*1.5; m=km+12*KS;
+    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider13,-12,6, 0, 37);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+    nv!=slider13?(slider13=nv;mark_dirty(4096););
+    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider13,-12,6, 12/18,m[0], bc4r,bc4g,bc4b, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("B4",tw,th);
+    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+    emb_widget_active |= pl_hov;
+    pl_hov?(gfx_set(bc4r,bc4g,bc4b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+    b4_en?gfx_set(bc4r,bc4g,bc4b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("B4");
+    !b4_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
+    lmb_down&&pl_hov?b4_en=!b4_en;
+    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, bc4r,bc4g,bc4b) ? reset_band(4);
+    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+    // Row 3: Band 3
+    ky=mcp_top_h+mcp_row_h*2.5; m=km+9*KS;
+    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider10,-12,6, 0, 37);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+    nv!=slider10?(slider10=nv;mark_dirty(512););
+    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider10,-12,6, 12/18,m[0], bc3r,bc3g,bc3b, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("B3",tw,th);
+    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+    emb_widget_active |= pl_hov;
+    pl_hov?(gfx_set(bc3r,bc3g,bc3b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+    b3_en?gfx_set(bc3r,bc3g,bc3b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("B3");
+    !b3_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
+    lmb_down&&pl_hov?b3_en=!b3_en;
+    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, bc3r,bc3g,bc3b) ? reset_band(3);
+    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+    // Row 4: Band 2
+    ky=mcp_top_h+mcp_row_h*3.5; m=km+6*KS;
+    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider7,-12,6, 0, 37);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+    nv!=slider7?(slider7=nv;mark_dirty(64););
+    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider7,-12,6, 12/18,m[0], bc2r,bc2g,bc2b, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("B2",tw,th);
+    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+    emb_widget_active |= pl_hov;
+    pl_hov?(gfx_set(bc2r,bc2g,bc2b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+    b2_en?gfx_set(bc2r,bc2g,bc2b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("B2");
+    !b2_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
+    lmb_down&&pl_hov?b2_en=!b2_en;
+    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, bc2r,bc2g,bc2b) ? reset_band(2);
+    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+    // Row 5: Band 1 (lowest band)
+    ky=mcp_top_h+mcp_row_h*4.5; m=km+3*KS;
+    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider4,-12,6, 0, 37);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+    nv!=slider4?(slider4=nv;mark_dirty(8););
+    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider4,-12,6, 12/18,m[0], bc1r,bc1g,bc1b, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("B1",tw,th);
+    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+    emb_widget_active |= pl_hov;
+    pl_hov?(gfx_set(bc1r,bc1g,bc1b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+    b1_en?gfx_set(bc1r,bc1g,bc1b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("B1");
+    !b1_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
+    lmb_down&&pl_hov?b1_en=!b1_en;
+    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, bc1r,bc1g,bc1b) ? reset_band(1);
+    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+    // Row 6: Lo Shelf + Output side by side
+    ky=gfx_h-mcp_bot_h+3+hr;
+    hcx=gfx_w*0.32; lcx=gfx_w*0.72;
+
+    m=km+16*KS;
+    nv=ssl_knob_interact(m,hcx,ky,hr, slider17,-12,6, 0, 37);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+    nv!=slider17?(slider17=nv;mark_dirty(65536););
+    rk_knob_draw(sk_kp,hcx,ky,hr, slider17,-12,6, 12/18,m[0], lsr,lsg,lsb, 9, bg_r, bg_g, bg_b);
+    gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("LS",tw,th);
+    pl_x=hcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
+    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+    emb_widget_active |= pl_hov;
+    pl_hov?(gfx_set(lsr,lsg,lsb,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+    ls_en?gfx_set(lsr,lsg,lsb,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+    gfx_x=hcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("LS");
+    !ls_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(hcx-tw/2,ky+hr+1+th/2,hcx+tw/2,ky+hr+1+th/2););
+    lmb_down&&pl_hov?ls_en=!ls_en;
+
+    m=km+14*KS;
+    nv=ssl_knob_interact(m,lcx,ky,hr, slider15,-12,12, 0, 49);
+    emb_widget_active |= m[6];   // knob hovered or dragging
+    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,12);
+    nv!=slider15?(slider15=nv;mark_dirty(16384););
+    rk_role_col(1, 1, 0.50, 0.55, 0.65);  // OUTPUT GAIN — gain role
+    rk_knob_draw(sk_kp,lcx,ky,hr, slider15,-12,12, 1,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
+    gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1); gfx_setfont(1,"Arial",mcp_lf,'b');
+    gfx_measurestr("OUT",tw,th);
+    gfx_x=lcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("OUT");
+
+    !emb_widget_active ? gfx_ext_flags |= 0x200;   // dead space: a click opens the window
+  );
+
+
+// ═══════════════════════════════════════════════════════════════
+//  STANDALONE
+// ═══════════════════════════════════════════════════════════════
+) : (
+  // House rule 3 (wiki 4.5): window up -> arm 0x200 always. The flag only routes
+  // clicks on the EMBED, which runs no @gfx pass while a window is open, so this
+  // is the only pass that can set it; a click on the strip then closes the window.
+  // An idle pass (& 2) leaves the flag alone.
+  !(gfx_ext_flags & 2) ? gfx_ext_flags |= 0x200;
+
+  compact_curve=0;
+
+  // ONE scale for the whole standalone face. ret (reset from gfx_ext_retina
+  // at the top of every @gfx pass) is the HiDPI factor; here it also takes
+  // the window factor -- 1x at the 480x300 design size, never below 1x,
+  // capped at 3x -- so the header, cards, floating panel, fonts and node
+  // labels all grow together instead of the header growing against a
+  // fixed-pixel body. The embedded branch never reaches this line, so the
+  // strip keeps the pure HiDPI ret. (Node discs come from the shared
+  // rk_curve painter and size from the curve width on their own.)
+  ret = ret * max(1, min(3, min(gfx_w / (480*ret), gfx_h / (300*ret))));
+  _gx_fnt_s = max(9, floor(10*ret));
+  rk_curve_font(max(9, floor(9*ret)));
+
+  // Header (slim; owns OUT + meter + FFT for BOTH standalone views)
+  hdr_h = 26*ret;
+  gfx_set(bg_r*0.72, bg_g*0.72, bg_b*0.72, 1); gfx_rect(0,0,gfx_w,hdr_h);
+  gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1);
+  gfx_setfont(1,"Arial",floor(max(10*ret,hdr_h*0.45)),'b');
+  gfx_x=10*ret; gfx_y=(hdr_h-12*ret)/2; gfx_drawstr("4-BAND EQ");
+  gfx_measurestr("4-BAND EQ",tw,th);
+  // double-click the name: the ReaKit FX dock (rk_theme). The box ends where the THEME toggle starts (thm_x below).
+  rkth_dock_name(0, 0, 10*ret + tw + 4*ret, hdr_h);
+
+  // ▸EON appearance cluster (shared lib): THEME · KNOB chips, no VU/SYNC
+  // (has_vu = 0). Interaction runs INSIDE rkth_cluster FIRST — an open
+  // panel swallows the click/wheel before the header widgets or curve/strip.
+  // The toggle sits right after the measured title, vertically centred in
+  // the 26px header (it used to hang from y=10 with an 18px chip, and at a
+  // fixed x=100 it landed on the OUT field in a narrow window). thm_right
+  // is the edge the right-anchored widgets must stay clear of: each one hides
+  // rather than overlaps once the window is too narrow.
+  // rkth_scale is the ONLY size knob the shared cluster exposes: its chip is
+  // 18px with 11px text, this header's buttons are 16px with 9px bold text,
+  // so the cluster runs at 16/18 of ret and lands on the same height and
+  // (11*16/18)|0 = 9px text as RESET / CURVE beside it.
+  rkth_scale = ret*16/18;
+  thm_x = 10*ret + tw + 10*ret;
+  // NAME BAR row: opt-in, per instance. rkth_namebar() every frame so the
+  // chip tracks the slider even when it is changed from REAPER's own param
+  // list; the cluster never writes a host slider, it surfaces the pick.
+  rkth_namebar(eq4_name_bar);
+  rkth_cluster_hdr(thm_x, (hdr_h - ((RKTH_H_CHIP*rkth_scale)|0))/2, 0, 0);
+  rkth_nb_pick >= 0 ? (
+    eq4_name_bar = rkth_nb_pick; slider_automate(eq4_name_bar); rkth_nb_pick = -1;
+  );
+  thm_right = thm_x + rkth_cl_hdr_w + 8*ret;
+
+  // ── Gear + Link badge (header, left of CLIP) ──
+  rk_gear_r = max(5*ret, hdr_h * 0.20);
+  rk_gear_x = gfx_w - 146*ret;
+  rk_gear_y = hdr_h / 2;
+  rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, bc2r, bc2g, bc2b, mx, my, lmb_down);
+  rk_badge_sz = max(9*ret, hdr_h * 0.36);
+  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5*ret, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, bc2r, bc2g, bc2b, mx, my, lmb_down);
+
+  // CLIP indicator (click to clear)
+  cl_r=5*ret; cl_x=gfx_w-118*ret; cl_y=hdr_h/2;
+  cl_hov=dist(mx,my,cl_x,cl_y)<cl_r*2;
+  lmb_down&&cl_hov ? clip_flag=0;
+  clip_flag?(
+    gfx_set(1.0,0.15,0.10,1); gfx_circle(cl_x,cl_y,cl_r,1);
+    gfx_set(1.0,0.4,0.3,0.5); gfx_circle(cl_x,cl_y,cl_r+2*ret,0);
+  ):(
+    gfx_set(0.25,0.12,0.10,1); gfx_circle(cl_x,cl_y,cl_r,1);
+  );
+
+  // FFT chip (analyzer on/off — writes hidden slider23)
+  fftc_w=26*ret; fftc_h=14*ret;
+  fftc_x=gfx_w-176*ret-fftc_w; fftc_y=(hdr_h-fftc_h)/2;
+  fftc_hov=0;
+  gfx_w > 360*ret && fftc_x >= thm_right ? (
+    fftc_hov=mx>=fftc_x&&mx<=fftc_x+fftc_w&&my>=fftc_y&&my<=fftc_y+fftc_h;
+    lmb_down&&fftc_hov ? ( slider23=!slider23; mark_dirty(4194304); );
+    slider23 ? gfx_set(_th_ac_r,_th_ac_g,_th_ac_b,fftc_hov?1:0.8)
+             : gfx_set(_th_pn_r,_th_pn_g,_th_pn_b,1);
+    gfx_rect(fftc_x,fftc_y,fftc_w,fftc_h);
+    slider23 ? gfx_set(0.06,0.07,0.10,0.9)
+             : gfx_set(_th_td_r,_th_td_g,_th_td_b,fftc_hov?1:0.7);
+    gfx_setfont(1,"Arial",floor(max(8,8)*ret),'b');
+    gfx_measurestr("FFT",tw,th);
+    gfx_x=fftc_x+(fftc_w-tw)/2; gfx_y=fftc_y+(fftc_h-th)/2; gfx_drawstr("FFT");
+  );
+
+  // Stereo peak meter (header)
+  gfx_w > 460*ret && gfx_w-286*ret >= thm_right ? (
+    eq4_hmeter(gfx_w-286*ret, (hdr_h-10*ret)/2, 74*ret, 10*ret);
+  );
+
+  // OUT gain value-drag field (dv slot 3)
+  outf_w=58*ret; outf_h=16*ret;
+  outf_x=gfx_w-354*ret; outf_y=(hdr_h-outf_h)/2;
+  gfx_w > 300*ret && outf_x >= thm_right ? (
+    m = dvm + 3*KS;
+    nv = eq4_dv_interact(m, outf_x, outf_y, outf_w, outf_h, slider15, -12, 12, 0, 0);
+    nv = clamp(floor(nv*10+0.5)/10, -12, 12);
+    nv != slider15 ? ( slider15=nv; mark_dirty(16384); );
+    eq4_fmt_gain(slider15);
+    eq4_dv_draw(m, outf_x, outf_y, outf_w, outf_h, "OUT", #_gx_val, 0.50, 0.55, 0.65);
+  );
+
+  // RESET
+  rb_w=42*ret; rb_h=16*ret;
+  rb_x=gfx_w-rb_w-62*ret; rb_y=(hdr_h-rb_h)/2;
+  rb_hov=mx>=rb_x&&mx<=rb_x+rb_w&&my>=rb_y&&my<=rb_y+rb_h;
+  rb_hov?gfx_set(0.55,0.25,0.22,1):gfx_set(0.35,0.22,0.20,1);
+  gfx_rect(rb_x,rb_y,rb_w,rb_h);
+  gfx_set(0.90,0.88,0.85,1);
+  gfx_setfont(1,"Arial",floor(max(9,9)*ret),'b');
+  gfx_measurestr("RESET",tw,th);
+  gfx_x=rb_x+(rb_w-tw)/2; gfx_y=rb_y+(rb_h-th)/2; gfx_drawstr("RESET");
+  lmb_down&&rb_hov ? do_reset();
+
+  // View toggle
+  vb_w=52*ret; vb_h=16*ret;
+  vb_x=gfx_w-vb_w-6*ret; vb_y=(hdr_h-vb_h)/2;
+  vb_hov=mx>=vb_x&&mx<=vb_x+vb_w&&my>=vb_y&&my<=vb_y+vb_h;
+  lmb_down&&vb_hov ? gui_mode=1-gui_mode;
+  gui_mode?gfx_set(0.28,0.52,0.82,1):gfx_set(0.25,0.27,0.32,1);
+  gfx_rect(vb_x,vb_y,vb_w,vb_h);
+  gfx_set(0.92,0.92,0.94,1);
+  gfx_setfont(1,"Arial",floor(max(9,9)*ret),'b');
+  gui_mode?(
+    gfx_measurestr("CURVE",tw,th);
+    gfx_x=vb_x+(vb_w-tw)/2; gfx_y=vb_y+(vb_h-th)/2; gfx_drawstr("CURVE");
+  ):(
+    gfx_measurestr("STRIP",tw,th);
+    gfx_x=vb_x+(vb_w-tw)/2; gfx_y=vb_y+(vb_h-th)/2; gfx_drawstr("STRIP");
+  );
+  gfx_set(0.10,0.11,0.14,1); gfx_line(0,hdr_h-1,gfx_w,hdr_h-1);
+
+  body_y=hdr_h; body_h=gfx_h-hdr_h;
+
+
+  // ═══════════════════════════════════════════════════════════════
+  //  NODE MODE
+  // ═══════════════════════════════════════════════════════════════
+  gui_mode==1 ? (
+
+    // Curve fills the body (Pro-Q school); slim in-rect ruler is baked
+    // into the cached plate by draw_curve
+    gx=6*ret; gy=body_y+4*ret;
+    gw=gfx_w-12*ret; gh=body_h-8*ret;
+    gw=max(gw,100); gh=max(gh,80);
+    draw_curve(gx,gy,gw,gh,db_range);
+
+    // Spectrum behind the curves (rect mapped via margins — see plan audit)
+    slider23 ? (
+      gfx_setfont(1,"Arial",_gx_fnt_s);
+      grf_w = gfx_w; grf_h = gfx_h;
+      rk_spectrum.left_margin = gx;
+      rk_spectrum.right_margin = gfx_w - gx - gw;
+      rk_spectrum.top_margin = gy;
+      rk_spectrum.bottom_margin = gfx_h - gy - gh - gfx_texth;
+      rk_spectrum.set_color(0, _th_td_r, _th_td_g, _th_td_b, 0.30);
+      rk_spectrum.draw(0);
+      gfx_a = 1; gfx_mode = 0;
+    );
+
+    eq4_draw_band_curves(gx,gy,gw,gh,db_range);
+
+    // Floating-panel hover blocking BEFORE node hit-testing (previous-frame
+    // selection geometry; 1-frame lag is imperceptible and grab-safe)
+    _gx_sel && !node_grabbed ? (
+      eq4_panel_rect(gx,gy,gw,gh,db_range);
+      _gx_pan_hov = mx>=_gx_pan_x && mx<=_gx_pan_x+_gx_pan_w &&
+                    my>=_gx_pan_y && my<=_gx_pan_y+_gx_pan_h;
+    );
+    _gx_block_nodes = _gx_pan_hov || rk_menu_open;
+    _gx_tips_off = 1;
+
+    eq4_nodes_gesture(gx,gy,gw,gh,db_range);
+    shelf_node(gx,gy,gw,gh,db_range, slider16,slider17, lsr,lsg,lsb, 5,"LS", 20,2000, 16,17, ls_en);
+    band_node(gx,gy,gw,gh,db_range, slider2,slider4,slider3, bc1r,bc1g,bc1b, 1, b1_en);
+    band_node(gx,gy,gw,gh,db_range, slider5,slider7,slider6, bc2r,bc2g,bc2b, 2, b2_en);
+    band_node(gx,gy,gw,gh,db_range, slider8,slider10,slider9, bc3r,bc3g,bc3b, 3, b3_en);
+    band_node(gx,gy,gw,gh,db_range, slider11,slider13,slider12, bc4r,bc4g,bc4b, 4, b4_en);
+    shelf_node(gx,gy,gw,gh,db_range, slider18,slider19, hsr,hsg,hsb, 6,"HS", 1000,20000, 18,19, hs_en);
+    filter_node(gx,gy,gw,gh,db_range, slider1, 0.50,0.50,0.55, 7,"HP", 20,800, 1, hpf_en);
+    filter_node(gx,gy,gw,gh,db_range, slider14, 0.50,0.50,0.55, 8,"LP", 400,22000, 14, lpf_en);
+
+    // Drag = select (grabs imply selection; plain clicks handled inside the
+    // node fns regardless of enable state)
+    node_grabbed ? _gx_sel = node_grabbed;
+
+    // Click-away deselect (not over a node, the panel, or the link menu)
+    lmb_down && my > hdr_h && !node_hover && !node_grabbed &&
+      !_gx_pan_hov && !rk_menu_open ? _gx_sel = 0;
+
+    // Floating band panel — recompute geometry from CURRENT selection, then
+    // draw above the nodes. While a node is being DRAGGED the panel would
+    // chase it across the other nodes and the curve, so it steps aside: a
+    // one-line readout at the top of the graph takes over until release.
+    _gx_sel && !node_grabbed ? (
+      eq4_panel_rect(gx,gy,gw,gh,db_range);
+      eq4_band_panel(0);
+    );
+    node_grabbed ? eq4_info_box(node_grabbed, gx+gw/2, gy+3*ret, max(9, floor(10*ret)));
+
+
+  // ═══════════════════════════════════════════════════════════════
+  //  KNOB MODE — 7 columns: LS | B1 | B2 | B3 | B4 | HS | OUT
+  // ═══════════════════════════════════════════════════════════════
+  ) : (
+
+    // ── F6-style STRIP: content-sized card row, curve gets the rest ──
+    // Card = header (16) + 3 fields (20+3) + padding
+    card_h = 96*ret;
+    body_h - card_h < 120*ret ? card_h = max(70*ret, body_h - 120*ret);
+    curve_h = body_h - card_h - 8*ret;
+    gx=6*ret; gy=body_y+4*ret;
+    gw=gfx_w-12*ret; gh=curve_h-8*ret;
+    gw=max(gw,80); gh=max(gh,30);
+    draw_curve(gx,gy,gw,gh,db_range);
+
+    // Spectrum behind the curves (same margin mapping as the main view)
+    slider23 ? (
+      gfx_setfont(1,"Arial",_gx_fnt_s);
+      grf_w = gfx_w; grf_h = gfx_h;
+      rk_spectrum.left_margin = gx;
+      rk_spectrum.right_margin = gfx_w - gx - gw;
+      rk_spectrum.top_margin = gy;
+      rk_spectrum.bottom_margin = gfx_h - gy - gh - gfx_texth;
+      rk_spectrum.set_color(0, _th_td_r, _th_td_g, _th_td_b, 0.30);
+      rk_spectrum.draw(0);
+      gfx_a = 1; gfx_mode = 0;
+    );
+
+    eq4_draw_band_curves(gx,gy,gw,gh,db_range);
+
+    // No floating panel in strip view (cards show every value); nodes still
+    // live on the mini curve
+    _gx_block_nodes = rk_menu_open;
+    _gx_tips_off = 1;
+
+    eq4_nodes_gesture(gx,gy,gw,gh,db_range);
+    shelf_node(gx,gy,gw,gh,db_range, slider16,slider17, lsr,lsg,lsb, 5,"LS", 20,2000, 16,17, ls_en);
+    band_node(gx,gy,gw,gh,db_range, slider2,slider4,slider3, bc1r,bc1g,bc1b, 1, b1_en);
+    band_node(gx,gy,gw,gh,db_range, slider5,slider7,slider6, bc2r,bc2g,bc2b, 2, b2_en);
+    band_node(gx,gy,gw,gh,db_range, slider8,slider10,slider9, bc3r,bc3g,bc3b, 3, b3_en);
+    band_node(gx,gy,gw,gh,db_range, slider11,slider13,slider12, bc4r,bc4g,bc4b, 4, b4_en);
+    shelf_node(gx,gy,gw,gh,db_range, slider18,slider19, hsr,hsg,hsb, 6,"HS", 1000,20000, 18,19, hs_en);
+    filter_node(gx,gy,gw,gh,db_range, slider1, 0.50,0.50,0.55, 7,"HP", 20,800, 1, hpf_en);
+    filter_node(gx,gy,gw,gh,db_range, slider14, 0.50,0.50,0.55, 8,"LP", 400,22000, 14, lpf_en);
+
+    node_grabbed ? _gx_sel = node_grabbed;
+
+    // ── Band cards: LS B1 B2 B3 B4 HS, stacked HPF/LPF chips right ──
+    card_y = body_y + curve_h + 2*ret;
+    chip_w = max(70*ret, gfx_w*0.11);
+    card_w = (gfx_w - 12*ret - chip_w - 4*ret - 5*(4*ret)) / 6;
+    card_x = 6*ret;
+    eq4_band_card(card_x, card_y, card_w, card_h, 5, 4, 24);  card_x += card_w + 4*ret;
+    eq4_band_card(card_x, card_y, card_w, card_h, 1, 7, 25);  card_x += card_w + 4*ret;
+    eq4_band_card(card_x, card_y, card_w, card_h, 2, 10, 26); card_x += card_w + 4*ret;
+    eq4_band_card(card_x, card_y, card_w, card_h, 3, 13, 27); card_x += card_w + 4*ret;
+    eq4_band_card(card_x, card_y, card_w, card_h, 4, 16, 28); card_x += card_w + 4*ret;
+    eq4_band_card(card_x, card_y, card_w, card_h, 6, 19, 29); card_x += card_w + 4*ret;
+    chip_h = (card_h - 4*ret)/2;
+    eq4_filter_chip(card_x, card_y, chip_w, chip_h, 7, 22, 30);
+    eq4_filter_chip(card_x, card_y + chip_h + 4*ret, chip_w, chip_h, 8, 23, 31);
+
+    // Click-away deselect (not over nodes, cards, chips, or the link menu)
+    lmb_down && my > hdr_h && !node_hover && !node_grabbed &&
+      !_gx_cards_hov && !rk_menu_open ? _gx_sel = 0;
+  );
+);
+
+// ── Options menu overlay (standalone only — rk_gear_x only defined there) ──
+!(gfx_ext_flags & 1) ? (
+  rk_link_draw_menu(rk_gear_x - 165*ret, rk_gear_y + rk_gear_r + 4*ret, ret,
+                    bc2r, bc2g, bc2b, mx, my, lmb_down);
+);
+
+// Theme list + KNOB panel on top of everything (floating only — the
+// bit-test gate lives inside rkth_cluster_overlay)
+rkth_cluster_overlay();
+
+// NAME BAR re-applied every VISIBLE pass — that, not the @init line, is what
+// makes the row take effect without a reload. An idle pass (& 2) leaves the
+// flag alone (house rule 4). ⚠️INVERTED SENSE: the row ON means 0x100 CLEARED.
+!(gfx_ext_flags & 2) ? (
+  eq4_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+);
+
+rk_link_on_gfx_change();
+prev_LMB = LMB;

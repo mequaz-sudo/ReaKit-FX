@@ -79,7 +79,11 @@ local DOCK = { tabs = {
   -- the Gate, the 1175 and the Limiter (free since 2026-12-10): their tabs reopen with REAPER as the others', and
   -- a double-click on the name reaches dock_request (rkth_dock_name, their 1.1.1 / 1.0.1)
   { "gat", "Gate", "gate_reakit.jsfx" }, { "c75", "1175 Compressor", "1175_reakit.jsfx" },
-  { "lim", "Limiter", "limiter_reakit.jsfx" } }, again = {} }
+  { "lim", "Limiter", "limiter_reakit.jsfx" },
+  -- Dirt Squeeze and Express Bus (free since ReaKit FX 1.6.8, 2026-12-14), the same way (their 1.1.0)
+  { "dsq", "Dirt Squeeze", "dirtsqueeze_reakit.jsfx" }, { "ebs", "Express Bus", "expressbus_reakit.jsfx" },
+  -- the 4-Band EQ (back, and free, since ReaKit FX 1.6.8, 2026-12-15; its 1.5.2)
+  { "eq4", "4-Band EQ", "4bandeq_reakit.jsfx" } }, again = {} }
 local dock_reopen_at
 if run == 1 then
   local dw = tonumber(r.GetExtState(DOCK_EXT, "wall")) or 0
@@ -245,7 +249,9 @@ local SEVEN = { "ChannelTool_ReaKit.jsfx", "Saturation_ReaKit.jsfx", "3BandEQ_Re
                 -- mixer strip by default like the others: "yes they should"). They have no EMBED row of their own, so
                 -- they never ask; new copies open where the set opens (fill_new_paths, and write_default when another
                 -- plugin's row moves the set). A path that already has a line of the user's keeps it at start.
-                "Gate_ReaKit.jsfx", "1175_ReaKit.jsfx", "Limiter_ReaKit.jsfx" }
+                "Gate_ReaKit.jsfx", "1175_ReaKit.jsfx", "Limiter_ReaKit.jsfx",
+                -- Dirt Squeeze, Express Bus and the 4-Band EQ (free since ReaKit FX 1.6.8, 2026-12-14 / 15), as those three
+                "DirtSqueeze_ReaKit.jsfx", "ExpressBus_ReaKit.jsfx", "4BandEQ_ReaKit.jsfx" }
 local RES = r.GetResourcePath()
 local OPT = RES .. "/reaper-fxoptions.ini"
 local function slurp(p) local fh = io.open(p, "rb"); if not fh then return nil end; local s = fh:read("*a"); fh:close(); return s end

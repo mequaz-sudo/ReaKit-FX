@@ -1,0 +1,524 @@
+desc:EON: Dirt Squeeze
+// EON Studios ReaKit — Character Compressor
+// Version: 1.1.0 (2026-12-14: joins the free ReaKit FX: the set's shared memory and its THEME button, so a theme
+//      picked on any of them paints this one too and NATIVE keeps the cream; a double-click on the name docks it;
+//      the theme and NATIVE are saved with the project. Sound unchanged.)
+// GUI inspired by Tukan Dis-Treasure.
+// EON Studios' own code in this file (C) 2026 EON Studios, under the EON Free Licence 1.0 (LICENSE-EON-FREE.md,
+// beside this release); Stillwell's DSP stays under his licence below.
+//
+// DSP derived from "Dirt Squeeze Compressor" by Thomas Scott Stillwell
+// (REAPER stock JSFX sstillwell/dirtsqueeze), modified by EON Studios:
+// attack table and release countdown removed, ratio release made
+// adjustable, make-up smoothing, a DC blocker and GR metering added.
+// Stillwell's licence for that code follows.
+//
+// Copyright 2006, Thomas Scott Stillwell
+// All rights reserved.
+//
+//Redistribution and use in source and binary forms, with or without modification, are permitted 
+//provided that the following conditions are met:
+//
+//Redistributions of source code must retain the above copyright notice, this list of conditions 
+//and the following disclaimer. 
+//
+//Redistributions in binary form must reproduce the above copyright notice, this list of conditions 
+//and the following disclaimer in the documentation and/or other materials provided with the distribution. 
+//
+//The name of Thomas Scott Stillwell may not be used to endorse or 
+//promote products derived from this software without specific prior written permission. 
+//
+//THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR 
+//IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND 
+//FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS 
+//BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES 
+//(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR 
+//PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, 
+//STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF 
+//THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+options:gfx_hz=60
+options:no_meter
+options:gmem=Swing_Media_Transfer
+
+import ../../ReaKit/utils_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p2.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p3.jsfx-inc
+import ../../ReaKit/knobs_kbsg_p4.jsfx-inc
+import ../../ReaKit/buttons_kbsg.jsfx-inc
+import ../../ReaKit/rk_vu.jsfx-inc
+import ../../ReaKit/rk_gmem_link.jsfx-inc
+import ../../ReaKit/rk_playstate.jsfx-inc
+import ../../ReaKit/rk_theme.jsfx-inc
+
+slider1:0<-30,0,0.1>-Threshold (dB)
+slider2:2<1,10,0.1>-Ratio
+slider3:0<0,1,1{No,Yes}>-Auto Make-Up
+slider4:0<-24,24,0.1>-Output (dB)
+slider5:20<0,20,0.001>-Ratio Release
+slider6:0<0,8,1{Off,1,2,3,4,5,6,7,8}>--Link Group
+slider7:ds_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR row; 0 = borderless embed, house rule 1; persists via FX chunk, no @serialize touch)
+
+in_pin:L in
+in_pin:R in
+out_pin:L out
+out_pin:R out
+
+@init
+
+gfx_ext_retina = 1;
+
+// Render the embedded UI without REAPER's frame/title-bar decoration
+// (REAPER 7.45+, gfx_ext_flags 0x100). Must be set in @init, not @gfx.
+gfx_ext_flags |= 0x400; // 0x400 = no MCP hover tooltip (7.79+; older ignores)
+// 0x100 follows the THEME panel's NAME BAR row (slider7), default 0 = borderless, house rule 1 unchanged. REAPER
+// documents 0x100 as an @init decision, so it is applied HERE from the restored value; the re-apply in the @gfx
+// tail is what makes the row take effect without a reload (as the Gate).
+// ⚠️INVERTED SENSE: the row ON (bar SHOWN) means 0x100 CLEARED.
+ds_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+
+db2log = 0.11512925464970228420089957273422;
+log2db = 8.6858896380650365530225783783321;
+
+gr_meter       = 1;
+gr_meter_decay = exp(1 / (1 * srate));
+grv_lin        = 1;
+cratio         = 1;
+
+KS = 16; BS = 8;
+freemem = 440;
+km  = freemem; freemem += 3 * KS;   // thresh, ratio, gain
+bm  = freemem; freemem += 1 * BS;   // auto gain pill
+
+rk_ps_init(0);
+rk_link_init(6, 6, freemem); freemem += 64;
+// The free ReaKit FX share Swing_Media_Transfer (this one since 2026-12-14, as the 1175 since 2026-12-10): one theme
+// pick reaches them all with or without Swing's bridge, and GainKit Plus hears a double-click on the name
+// (rkth_dock_name). The link band is this plugin's own, in EON_RKFX_LINK3 (.refs/gmem_regions_supplement.tsv).
+rk_link_set_base(31380400);
+rkth_free_only = 1;   // the free set lists EON / Dark / Light only, Swing running or not (rk_theme, 2026-10-07)
+
+// GR meter: rk_vu, the ReaKit house VU (clean-room, 300 ms movement run in
+// dB). Fed linear gain, 1.0 = none; vu_gr.pos is then dB of reduction.
+vu_gr.rk_vu_init_gr();
+// Face: Ivory by default (8 on rk_vu; it was 6 on vu_kbsg). Seen-guarded so a
+// samplerate change, which re-runs @init but not @serialize, keeps the pick.
+ds_vu_seen ? 0 : ( zm_theme = 8; ds_vu_seen = 1; );
+
+// The one-time face map for a project saved on vu_kbsg: its eleven faces onto
+// the nearest of rk_vu's twenty, by look. MIRRORS rkth_vu_face_migrate in
+// rk_theme.jsfx-inc (written before this plugin imported rk_theme; kept as its own so @serialize is untouched).
+function ds_vu_face_migrate(old) (
+  old = old | 0;
+  old == 0 ? 0 : old == 1 ? 1 : old == 2 ? 5 : old == 3 ? 7 : old == 4 ? 3 :
+  old == 5 ? 6 : old == 6 ? 8 : old == 7 ? 9 : old == 8 ? 13 : old == 9 ? 2 :
+  old == 10 ? 12 : old;
+);
+
+ext_tail_size = -1;
+ext_gr_meter  = 0;
+dsp_dirty     = 0;
+cDenorm = pow(10,-30);
+
+// DC blocker state (~5Hz HP)
+dc_xL = 0; dc_yL = 0;
+dc_xR = 0; dc_yR = 0;
+dc_coeff = 1 - (14.0 / srate);
+prev_LMB      = 0;
+snap_params   = 1;
+sm_mkup       = 1;   // makeup gain smoother (starts at unity)
+sm_mkup_coeff = 1 - exp(-1 / (srate * 0.005));  // ~5ms one-pole
+sm_thr        = 1;   // threshold smoother (seated by snap_params): a Threshold jump moved the
+                     // waveshaper's knee in one sample, a click (stress test 2026-10-02)
+
+// Palette — Distressor off-white cream. The plugin's OWN colours: set here and again at the top of every frame
+// (@gfx), where a live theme then paints over them; NATIVE and "no theme picked" leave exactly these.
+function ds_native_pal() (
+  bg_r = 0.941; bg_g = 0.925; bg_b = 0.878;
+  hdr_r = 0.820; hdr_g = 0.800; hdr_b = 0.754;
+  ac_r = 0.88;  ac_g = 0.28;  ac_b = 0.06;
+  led_r = 0.95; led_g = 0.32; led_b = 0.05;
+  txt_r = 0.10; txt_g = 0.09; txt_b = 0.08;
+  knb_r = 0.15; knb_g = 0.14; knb_b = 0.13;
+  div_r = 0.70; div_g = 0.67; div_b = 0.62;
+);
+ds_native_pal();
+
+function recalc_dsp()
+(
+  thresh    = slider1;
+  threshv   = 10 ^ (thresh / 20);
+  ratio     = slider2;
+  autogain  = slider3;
+  makeup    = autogain
+    ? (((abs(thresh) - (abs(thresh) / ratio)) / 2) + slider4)
+    : slider4;
+  makeupv   = 10 ^ (makeup / 20);
+  relfactor = 2 ^ (-slider5 / srate);
+);
+
+
+
+@slider
+recalc_dsp();
+rk_link_on_slider();
+
+@block
+rk_link_pull();
+ext_gr_meter = gr_meter > 0 ? log(gr_meter) * (20 / log(10)) : -150;
+atomic_get(dsp_dirty) ? (
+  recalc_dsp();
+  atomic_set(dsp_dirty, 0);
+);
+rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
+
+@sample
+// Snap smoother on project load (avoid audible ramp)
+snap_params ? (
+  sm_mkup = makeupv;
+  sm_thr = threshv;
+  snap_params = 0;
+);
+
+rk_ps_tick();
+rk_ps_active ? (
+  // Smooth makeup gain and threshold to prevent zipper noise and clicks
+  sm_mkup += (makeupv - sm_mkup) * sm_mkup_coeff;
+  sm_thr += (threshv - sm_thr) * sm_mkup_coeff;
+
+  aspl0  = abs(spl0);
+  aspl1  = abs(spl1);
+  maxspl = max(aspl0, aspl1);
+
+  maxspl > sm_thr ? (
+    cratio  = ratio;
+    thresh0 = sm_thr * sign(spl0);
+    thresh1 = sm_thr * sign(spl1);
+    spl0 = aspl0 <= sm_thr ? spl0 : thresh0 + (spl0 - thresh0) / cratio;
+    spl1 = aspl1 <= sm_thr ? spl1 : thresh1 + (spl1 - thresh1) / cratio;
+    compressed = sm_thr + (maxspl - sm_thr) / cratio;
+    grv_lin    = maxspl > 0 ? compressed / maxspl : 1;
+  ) : (
+    cratio  = max(1, cratio * relfactor);
+    grv_lin = 1;
+  );
+
+  spl0 *= sm_mkup;
+  spl1 *= sm_mkup;
+
+  // DC blocker (~5Hz HP) — removes DC offset from waveshaper
+  dc_outL = (spl0 + cDenorm) - dc_xL + dc_coeff * dc_yL;
+  dc_xL = spl0; dc_yL = dc_outL; spl0 = dc_outL;
+  dc_outR = (spl1 + cDenorm) - dc_xR + dc_coeff * dc_yR;
+  dc_xR = spl1; dc_yR = dc_outR; spl1 = dc_outR;
+
+  grv_lin < gr_meter
+    ? gr_meter = grv_lin
+    : ( gr_meter *= gr_meter_decay; gr_meter > 1 ? (gr_meter = 1); );
+
+  vu_gr.rk_vu_sample_gr(grv_lin);
+);
+
+@gfx 420 200
+gfx_clear = 0xE0ECF0;
+// 0x200 (embedded click-through) is now armed conditionally inside the
+// embedded branch — only over dead zones — see below.
+
+rk_link_key = gfx_getchar(); // enable keyboard/focus handling; feeds Esc-to-close
+
+ret = max(1, gfx_ext_retina);
+
+// EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow it when live. The
+// plugin's own colours are set again first, so NATIVE and "no theme" draw exactly the cream it always had.
+rk_theme_apply();
+rkth_scale = ret;
+ds_native_pal();
+// rkth_active(), not a raw band test: NATIVE (for the whole set) leaves the plugin's own colours and knob
+sk_kp = (rkth_active() && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
+rkth_active() ? (
+  bg_r=gmem[GS_THEME_BASE   ]; bg_g=gmem[GS_THEME_BASE+1 ]; bg_b=gmem[GS_THEME_BASE+2 ];   // BG
+  hdr_r=gmem[GS_THEME_BASE+3]; hdr_g=gmem[GS_THEME_BASE+4]; hdr_b=gmem[GS_THEME_BASE+5];   // PANEL
+  txt_r=gmem[GS_THEME_BASE+6]; txt_g=gmem[GS_THEME_BASE+7]; txt_b=gmem[GS_THEME_BASE+8];   // TEXT
+  ac_r=gmem[GS_THEME_BASE+12]; ac_g=gmem[GS_THEME_BASE+13]; ac_b=gmem[GS_THEME_BASE+14];   // ACCENT
+  led_r=ac_r; led_g=ac_g; led_b=ac_b;                                                      // ACCENT (pill, GR bar)
+  div_r=gmem[GS_THEME_BASE+18]; div_g=gmem[GS_THEME_BASE+19]; div_b=gmem[GS_THEME_BASE+20]; // GRID
+);
+
+gfx_ext_flags & 1 ? (
+  gfx_ext_flags & 0x200 ? gfx_ext_flags -= 0x200;
+  emb_widget_active = 0;
+
+  // ================================================================
+  // EMBEDDED MODE
+  // ================================================================
+  w = gfx_w; h = gfx_h;
+  mx = mouse_x; my = mouse_y;
+  LMB      = mouse_cap & 1;
+  lmb_down = LMB && !prev_LMB;
+  prev_LMB = LMB;
+  frame_wheel = mouse_wheel / 120; mouse_wheel = 0;
+  dt = 1/60; hv_speed = 11;
+  CTRL = mouse_cap & 4; SHIFT = mouse_cap & 8;
+  tau = 2 * $pi;
+
+  gfx_set(bg_r, bg_g, bg_b, 1);
+  gfx_rect(0, 0, w, h);
+
+  knob_r  = min(h * 0.26, 18 * ret);
+  knob_cx = w * 0.20;
+  knob_cy = h * 0.36;
+
+  m  = km;
+  nv = ssl_knob_interact(m, knob_cx, knob_cy, knob_r, slider1, -30, 0, 0, 0);
+  emb_widget_active |= m[6];
+  nv != slider1 ? (
+    slider1 = nv; slider_automate(1);
+    atomic_set(dsp_dirty, 1);
+  );
+  // Style 1 = the knob this plugin always drew (ssl_knob_draw), in its own colour: that is what NATIVE and "no
+  // theme" give. Under a theme: the set's knob style, in the role's hue (dynamics).
+  rk_role_col(4, 1, knb_r, knb_g, knb_b);
+  rk_knob_draw(sk_kp, knob_cx, knob_cy, knob_r, slider1, -30, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
+  gfx_setfont(1, "Arial", max(11, 8 * ret), 'b');
+  gfx_set(txt_r, txt_g, txt_b, 0.85);
+  gfx_measurestr("THR", _tw, _th);
+  gfx_x = knob_cx - _tw * 0.5; gfx_y = knob_cy + knob_r + 2 * ret;
+  gfx_drawstr("THR");
+
+  bar_x = w * 0.48; bar_y = h * 0.10;
+  bar_w = w * 0.46; bar_h = h * 0.62;
+  gfx_set(0.09, 0.07, 0.06, 1);
+  gfx_rect(bar_x, bar_y, bar_w, bar_h);
+  gr_fill = bar_w * (1 - gr_meter);
+  gfx_set(led_r, led_g, led_b, 0.90);
+  gfx_rect(bar_x + bar_w - gr_fill, bar_y, gr_fill, bar_h);
+  gfx_set(div_r * 0.65, div_g * 0.65, div_b * 0.65, 0.55);
+  gfx_rect(bar_x, bar_y, bar_w, 1);
+  gfx_rect(bar_x, bar_y, 1, bar_h);
+  gfx_rect(bar_x, bar_y + bar_h - 1, bar_w, 1);
+  gfx_rect(bar_x + bar_w - 1, bar_y, 1, bar_h);
+  gfx_setfont(1, "Arial", max(10, 7 * ret), 0);
+  gfx_set(txt_r, txt_g, txt_b, 0.28);
+  gfx_x = bar_x + 2 * ret; gfx_y = bar_y + bar_h + 2 * ret;
+  gfx_drawstr("GR");
+
+  rk_link_draw_badge(w - 5 * ret, h - 5 * ret, 5 * ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  rk_link_on_gfx_change();
+
+  !emb_widget_active ? gfx_ext_flags |= 0x200;
+
+) : (
+  // House rule 3 (wiki 4.5): window up -> arm 0x200 always. The flag only routes
+  // clicks on the EMBED, which runs no @gfx pass while a window is open, so this
+  // is the only pass that can set it; a click on the strip then closes the window.
+  // An idle pass (& 2) leaves the flag alone.
+  !(gfx_ext_flags & 2) ? gfx_ext_flags |= 0x200;
+
+  // ================================================================
+  // FLOATING MODE
+  // ================================================================
+  mx = mouse_x; my = mouse_y;
+  LMB   = mouse_cap & 1;
+  CTRL  = mouse_cap & 4;
+  SHIFT = mouse_cap & 8;
+  lmb_down    = LMB && !prev_LMB;
+  // Face sheet open (rk_vu_picker, called last): widgets drawn before it must
+  // not see this click. Stash the press edge; the picker call restores it.
+  _ds_pk_lmb = lmb_down; vu_gr.pk_open ? lmb_down = 0;
+  RMB = mouse_cap & 2; rmb_down = RMB && !prev_RMB; prev_RMB = RMB;
+  frame_wheel = mouse_wheel / 120; mouse_wheel = 0;
+  prev_LMB    = LMB;
+  dt       = 1/60;
+  hv_speed = 11;
+  tau      = 2 * $pi;
+  rk_link_menu_gate();
+
+  w     = gfx_w;
+  h     = gfx_h;
+  hdr_h = 26 * ret;
+
+  // Background
+  gfx_set(bg_r, bg_g, bg_b, 1);
+  gfx_rect(0, 0, w, h);
+
+  // Header
+  gfx_set(hdr_r, hdr_g, hdr_b, 1);
+  gfx_rect(0, 0, w, hdr_h);
+  gfx_set(div_r * 0.75, div_g * 0.75, div_b * 0.75, 1);
+  gfx_line(0, hdr_h, w, hdr_h);
+
+  gfx_setfont(1, "Arial", max(11, 13 * ret), 'b');
+  gfx_set(txt_r, txt_g, txt_b, 1);
+  gfx_measurestr("DIRT SQUEEZE", _ds_nw, _ds_nh);
+  gfx_x = 10 * ret; gfx_y = 7 * ret;
+  gfx_drawstr("DIRT SQUEEZE");
+  // double-click the name: the ReaKit FX dock (rk_theme). The box ends where the name does, short of THEME.
+  rkth_dock_name(0, 0, 10 * ret + _ds_nw + 4 * ret, hdr_h);
+
+  // ▸THEME (shared lib): THEME · KNOB chips, no VU/SYNC (has_vu = 0; the meter has its own face picker). Runs
+  // BEFORE the knobs and the pill: an open panel hangs over them and takes the click or wheel first. _ds_th_ate
+  // remembers a press it took, so the face picker at the end (which gets the stashed press back) never sees it.
+  rkth_namebar(ds_name_bar);
+  _ds_th_l0 = lmb_down;
+  rkth_cluster_hdr(10 * ret + _ds_nw + 14 * ret, 4 * ret, 0, 0);
+  _ds_th_ate = _ds_th_l0 && !lmb_down;
+  rkth_nb_pick >= 0 ? (
+    ds_name_bar = rkth_nb_pick; slider_automate(ds_name_bar); rkth_nb_pick = -1;
+  );
+
+  gfx_setfont(1, "Arial", max(10, 9 * ret), 0);
+  gfx_set(txt_r, txt_g, txt_b, 0.28);
+  gfx_x = w - 56 * ret; gfx_y = 10 * ret;
+  gfx_drawstr("ReaKit");
+
+  // Body bounds
+  body_y = hdr_h + 8 * ret;
+  body_h = h - body_y - 14 * ret;
+  split_x = w * 0.38;
+
+  // ---- LEFT COLUMN: 3 knobs (THRESH / RATIO / GAIN) ----
+  knob_r2 = min(min(split_x * 0.21, body_h * 0.13), 22 * ret);
+  k_cx    = split_x * 0.42;
+  k0_cy   = body_y + body_h * 0.19;
+  k1_cy   = body_y + body_h * 0.51;
+  k2_cy   = body_y + body_h * 0.82;
+
+  // THRESH — slider1 (-30..0)
+  m  = km;
+  nv = ssl_knob_interact(m, k_cx, k0_cy, knob_r2, slider1, -30, 0, 0, 0);
+  nv != slider1 ? (
+    slider1 = nv; slider_automate(1);
+    atomic_set(dsp_dirty, 1);
+  );
+  rk_role_col(4, 1, knb_r, knb_g, knb_b);   // dynamics role under a theme; the plugin's own colour otherwise
+  rk_knob_draw(sk_kp, k_cx, k0_cy, knob_r2, slider1, -30, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
+
+  // RATIO — slider2 (1..10)
+  m  = km + KS;
+  nv = ssl_knob_interact(m, k_cx, k1_cy, knob_r2, slider2, 1, 10, 0, 0);
+  nv != slider2 ? (
+    slider2 = nv; slider_automate(2);
+    atomic_set(dsp_dirty, 1);
+  );
+  rk_role_col(4, 1, knb_r, knb_g, knb_b);   // dynamics
+  rk_knob_draw(sk_kp, k_cx, k1_cy, knob_r2, slider2, 1, 10, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
+
+  // GAIN — slider4 (-24..+24)
+  m  = km + 2 * KS;
+  nv = ssl_knob_interact(m, k_cx, k2_cy, knob_r2, slider4, -24, 24, 0, 0);
+  nv != slider4 ? (
+    slider4 = nv; slider_automate(8);
+    atomic_set(dsp_dirty, 1);
+  );
+  rk_role_col(1, 1, knb_r, knb_g, knb_b);   // gain
+  rk_knob_draw(sk_kp, k_cx, k2_cy, knob_r2, slider4, -24, 24, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
+
+  // Labels + readouts
+  lx = k_cx + knob_r2 + 5 * ret;
+  lf = max(11, 9 * ret);
+  vf = max(10, 8 * ret);
+  gfx_setfont(1, "Arial", lf, 'b');
+  gfx_set(txt_r, txt_g, txt_b, 0.80);
+  gfx_x = lx; gfx_y = k0_cy - 6 * ret; gfx_drawstr("THRESH");
+  gfx_x = lx; gfx_y = k1_cy - 6 * ret; gfx_drawstr("RATIO");
+  gfx_x = lx; gfx_y = k2_cy - 6 * ret; gfx_drawstr("GAIN");
+
+  gfx_setfont(1, "Arial", vf, 0);
+  gfx_set(txt_r, txt_g, txt_b, 0.36);
+  gfx_x = lx; gfx_y = k0_cy + 6 * ret;
+  gfx_drawnumber(slider1, 1); gfx_drawstr(" dB");
+  gfx_x = lx; gfx_y = k1_cy + 6 * ret;
+  gfx_drawnumber(slider2, 1); gfx_drawstr(":1");
+  gfx_x = lx; gfx_y = k2_cy + 6 * ret;
+  gfx_drawnumber(slider4, 1); gfx_drawstr(" dB");
+
+  // Divider
+  gfx_set(div_r, div_g, div_b, 0.40);
+  gfx_line(split_x, body_y + 6 * ret, split_x, body_y + body_h - 6 * ret);
+
+  // ---- RIGHT COLUMN: VU meter + AUTO GAIN below ----
+  rx     = split_x + 10 * ret;
+  rw     = w - rx - 8 * ret;
+
+  // VU panel occupies most of the right column
+  vu_ph  = body_h * 0.72;
+  pan_x = rx - 2 * ret;
+  pan_y = body_y;
+  pan_w = rw + 2 * ret;
+  pan_h = vu_ph;
+
+  // Size VU to fit the face inside the panel (2.6r x 1.7r box, centre 1.34r down)
+  vu_r   = min(pan_w / 2.6, pan_h / 1.7);
+  vu_r   = max(30, floor(vu_r));
+  vu_cx  = pan_x + pan_w * 0.5;
+  vu_cy  = pan_y + vu_r * 1.34 + max(2, pan_h * 0.04);
+
+  rk_vu_theme(zm_theme);
+  rk_vu_pal_rgb(2, bg_r, bg_g, bg_b);          // bezel blends into the panel, as before
+  vu_gr.rk_vu_draw_at(vu_cx, vu_cy, vu_r, 1, -1, "GR");
+
+  // ---- AUTO GAIN pill below VU ----
+  pill_w = min(rw * 0.70, 100 * ret);
+  pill_h = 24 * ret;
+  pill_x = rx + rw * 0.5 - pill_w * 0.5;
+  pill_y = pan_y + pan_h + 10 * ret;
+
+  m  = bm;
+  ns = btn_pill_interact(m, pill_x, pill_y, pill_w, pill_h, slider3);
+  ns != slider3 ? (
+    slider3 = ns; slider_automate(4);
+    atomic_set(dsp_dirty, 1);
+  );
+  btn_pill_draw(pill_x, pill_y, pill_w, pill_h, slider3, "AUTO GAIN", m[0],
+                led_r, led_g, led_b);
+
+  // ---- Framework ----
+  rk_link_draw_gear(w - 22 * ret, 14 * ret, 8 * ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  rk_menu_open ? (
+    rk_link_draw_menu(w - 185 * ret, hdr_h + 4 * ret, ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  );
+  rk_link_draw_badge(w - 9 * ret, h - 9 * ret, 7 * ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
+
+  // Legend
+  gfx_setfont(1, "Arial", max(10, 8 * ret), 0);
+  gfx_set(txt_r, txt_g, txt_b, 0.20);
+  gfx_x = 5 * ret; gfx_y = h - 11 * ret;
+  gfx_drawstr("Drag = value  |  Ctrl = fine  |  Dbl-click = reset");
+
+  // The open THEME panel and its lists, on top of everything drawn above.
+  rkth_cluster_overlay();
+
+  // Face picker on the meter's coil cover (the old meter cycled its face on a
+  // mouse wheel over the dial; this is its replacement). LAST: it may open a
+  // sheet over everything above. It gets the stashed press back, unless the THEME panel took it.
+  lmb_down = _ds_th_ate ? 0 : _ds_pk_lmb;
+  _ds_pk = vu_gr.rk_vu_picker(vu_cx - vu_r * 1.3, vu_cy - vu_r * 1.4, vu_r * 2.6, vu_r * 1.7, zm_theme);
+  _ds_pk >= 0 ? zm_theme = _ds_pk;
+
+  rk_link_on_gfx_change();
+);
+
+// NAME BAR re-applied every VISIBLE pass — that, not the @init line, is what makes the row take effect without a
+// reload. An idle pass (& 2) leaves the flag alone (house rule 4). ⚠️INVERTED SENSE: the row ON means 0x100 CLEARED.
+!(gfx_ext_flags & 2) ? (
+  ds_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+);
+
+@serialize
+file_var(0, rk_ps_en_play);
+file_var(0, rk_ps_en_rec);
+file_var(0, rk_ps_en_stop);
+file_var(0, rk_ps_inited);
+file_var(0, zm_theme);
+// Save-format marker, appended at the TAIL so every older blob still reads in
+// full. Written as 1 since the meter moved to rk_vu. A blob that ends before
+// it was saved on vu_kbsg, whose face index 0..10 means a different face on
+// the twenty-face rk_vu: map it once, by look.
+file_avail(0) < 0 ? ser_ver = 1;
+file_avail(0) != 0 ? file_var(0, ser_ver) : ser_ver = 0;
+ser_ver < 1 ? zm_theme = ds_vu_face_migrate(zm_theme);
+
+// rk_theme's own hooks, after everything this plugin has ever written (older blobs end above them):
+rkth_self_serialize();   // the theme this instance painted itself (no bridge)
+rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
