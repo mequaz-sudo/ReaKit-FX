@@ -464,12 +464,6 @@ gfx_ext_flags & 1 ? (
   knob_cy = sat_top + 1.4 * knob_r + max(0, sat_av - sat_blk - 4 * ret) * 0.5;
 
   // ── Title bar ──────────────────────────────────────────────────────
-  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
-  rkth_font(1,floor(max(11 * ret, hdr_h * 0.48)),'b');   // (it was max(11, hdr_h * 0.48) * ret: the screen scale twice, hdr_h already has it)
-  gfx_x = 10 * sat_hs; gfx_y = (hdr_h - 14 * sat_hs) * 0.5 + ret;
-  gfx_drawstr("SATURATION");
-  sat_tx = gfx_x;   // where the title ends
-  rkth_dock_name(0, 0, sat_tx, hdr_h);   // double-click the name: the ReaKit FX dock (rk_theme)
   // ▸THEME sits in the header after the title, before the link badge, and under the header,
   // as before, only in a window too narrow for it (the user, 2026-10-01; no credit line on
   // the face: LOSER is credited in this file's header and its author tag). Its width is the
@@ -480,10 +474,23 @@ gfx_ext_flags & 1 ? (
   rk_badge_sz = max(9 * ret, hdr_h * 0.36);
   sat_thw = rkth_cl_hdr_w > 0 ? rkth_cl_hdr_w : 56 * rkth_scale;
   sat_thr = rk_gear_x - rk_badge_sz - 13 * sat_hs;   // the badge's left edge, less a gap
-  // the track's name after the title (REAPER 7.81+, rk_theme's rkth_track_name): only with room for it AND the
-  // cluster in the header; the cluster then follows the name (sat_tx moves to its end)
-  rkth_track_name(floor(max(11 * ret, hdr_h * 0.48)), sat_thr - sat_thw - 12 * sat_hs - sat_tx);
-  sat_tx = gfx_x;
+  // The title, only when it AND the THEME button fit in the header (the owner 2026-12-17: "THEME up top"):
+  // in a narrower window THEME takes the title's place and the title is left out, so THEME no longer drops onto
+  // the section word and its on / off light (and the title no longer runs into the gear)
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
+  rkth_font(1,floor(max(11 * ret, hdr_h * 0.48)),'b');   // (it was max(11, hdr_h * 0.48) * ret: the screen scale twice, hdr_h already has it)
+  gfx_measurestr("SATURATION", sat_tw, sat_th);
+  sat_tfit = 10*sat_hs + sat_tw + 12*sat_hs + sat_thw <= sat_thr;
+  sat_tfit ? (
+    gfx_x = 10 * sat_hs; gfx_y = (hdr_h - 14 * sat_hs) * 0.5 + ret;
+    gfx_drawstr("SATURATION");
+    sat_tx = gfx_x;   // where the title ends
+    rkth_dock_name(0, 0, sat_tx, hdr_h);   // double-click the name: the ReaKit FX dock (rk_theme)
+    // the track's name after the title (REAPER 7.81+, rk_theme's rkth_track_name): only with room for it AND the
+    // cluster in the header; the cluster then follows the name (sat_tx moves to its end)
+    rkth_track_name(floor(max(11 * ret, hdr_h * 0.48)), sat_thr - sat_thw - 12 * sat_hs - sat_tx);
+    sat_tx = gfx_x;
+  ) : sat_tx = -2*sat_hs;   // no title: THEME at the title's place (10*sat_hs)
   sat_tx + 12 * sat_hs + sat_thw <= sat_thr ? (
     sat_thx = sat_tx + 12 * sat_hs; sat_thy = (hdr_h - ((RKTH_H_CHIP * rkth_scale) | 0)) / 2;
   ) : (

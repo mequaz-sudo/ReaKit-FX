@@ -35,6 +35,11 @@ has the same arrow.
 The METER page sets where 0 VU sits (-18, -20 or -14 dBFS), how fast the needle moves, what marks the last high,
 and when the PEAK light comes on.
 
+Set **GAIN KNOB** to HIDDEN in the THEME panel and the floating window shows the meter alone. A gain set before
+stays in place and shows as a small GAIN badge; click the badge for 0 dB.
+
+![GainKit with its GAIN knob, then with GAIN KNOB set to HIDDEN: the meter alone, the gain on a badge](screenshots/session/gainkit_meter_only.png)
+
 Six **look presets** in REAPER's preset menu set GainKit up for the job: Mono track (MONO on), Stereo track, Bus,
 Headphone cue and Master; Default look puts it back. The gain, trims and cuts stay where they are.
 
@@ -65,8 +70,13 @@ float with a double-click on its name at the top, without GainKit Plus.
 ### 4-Band EQ
 
 An EQ where every band has its job: a high-pass, a low shelf, four bells, a high shelf and a low-pass, with an
-output level. The window draws the curve over a live spectrum with a dot per band to drag; **STRIP** puts the
-bands on knobs under the curve instead. In the mixer it shows the curve with its dots, or a column of knobs.
+output level. The button at the top right picks the view: **CURVE** draws the curve over a live spectrum with a dot
+per band to drag, **STRIP** puts the bands on knobs under the curve, and **KNOBS** folds the graph away and leaves the
+knobs (a new 4-Band opens this way; the handle on the right edge opens and closes the graph). Presets can switch the
+bands on and off. **RESET** sits alone at the bottom right: double-click it. Right-click the graph to choose how the
+bands and dots are drawn. In the mixer it shows the curve with its dots, or a column of knobs.
+
+![The 4-Band EQ in the KNOBS view](screenshots/session/4bandeq_knobs.png)
 
 ![The 4-Band EQ at work: the curve, a dot per band, the shape each band adds, and the live spectrum behind them](screenshots/session/4bandeq.png)
 
@@ -127,8 +137,8 @@ RMS detection, an external sidechain and mix.
 
 ### Limiter
 
-A brickwall limiter: ceiling, input gain, release or auto release, up to 5 ms of lookahead, true-peak detection,
-three modes (transparent, punch, aggressive), mix and a delta switch that plays only what the limiter takes away.
+A brickwall limiter: ceiling, input gain, release or auto release, up to 5 ms of lookahead, a true-peak stage that
+keeps fast peaks under the ceiling (on to start; it adds a few samples of delay, which REAPER compensates), three modes (transparent, punch, aggressive), mix and a delta switch that plays only what the limiter takes away.
 
 ![The Limiter taking five decibels off: the reduction history along the top](screenshots/session/limiter.png)
 
@@ -197,6 +207,8 @@ Three themes are built in, **EON**, **Dark** and **Light**, plus **NATIVE**, eac
 21 knob styles. Pick one on any of them and the rest follow; a project opens on the theme it was saved
 with. With EON Swing running, they also follow the theme picked in Swing (SSL, Neve, API and more).
 
+![The Gate's THEME panel with TEXT on LARGER and TYPEFACE on SEGOE](screenshots/session/text_rows.png)
+
 ![A 37-track session on the Dark theme, ReaKit FX in its mixer strips](screenshots/session/mix_dark.png)
 
 ![The same session on the Light theme, out to the master](screenshots/session/mix_light.png)
@@ -206,6 +218,9 @@ with. With EON Swing running, they also follow the theme picked in Swing (SSL, N
 - **Presets**: 157 factory presets in REAPER's preset menu, named for the job (Vocal Smooth, Kick Punch, Drum Bus
   Glue, Hi-Hat Tame, De-Mud...). A preset sets the sound and leaves the look alone; GainKit's six look presets set
   the look (Mono track and Stereo track also set MONO).
+- **Bigger windows, bigger text**: knobs, labels, the plugin's name and the THEME button grow with the window, and
+  large, square or tall windows fill up. The THEME panel's **TEXT** row makes the text larger and **TYPEFACE**
+  picks another typeface, on every plugin.
 - **Mixer strip or track panel**: the THEME panel's EMBED row moves a plugin between the two, with GainKit Plus
   running.
 - **Link groups**: most of them have sixteen link groups; turn a knob on one and its group follows.
@@ -241,7 +256,8 @@ first, so nothing shows up twice. Installed "ReaKit Free FX" from the ReaKit rep
 obsolete: uninstall it and install this one.
 
 **EON Floatter** opens every EON window at its designed size, captures a size of your own for any JSFX, and
-scales them all with one dial. It needs js_ReaScriptAPI; its panel needs ReaImGui.
+scales them all with one dial. While GainKit Plus runs and EON Floatter does not, a bar at the bottom of each window
+offers to start it. It needs js_ReaScriptAPI; its panel needs ReaImGui.
 
 ## Licence
 

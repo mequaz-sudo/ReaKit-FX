@@ -64,6 +64,7 @@ import ../../ReaKit/rk_gmem_link.jsfx-inc
 import ../../ReaKit/rk_theme.jsfx-inc
 import ../../ReaKit/rk_curve.jsfx-inc
 import ../../ReaKit/rk_drawer.jsfx-inc
+import ../../ReaKit/rk_menu.jsfx-inc
 
 // Freq/Q sliders use :log!= host-UI shaping (RCModEQ convention; the `!`
 // keeps automation mapping linear so existing envelopes are untouched).
@@ -238,6 +239,8 @@ rk_spectrum.min_freq = 20;
 rk_spectrum.max_freq = 22000;
 rk_spectrum.freq_log_max = log(22000/20);
 rk_spectrum.set_fill(0, 1);
+// the look menu's row tables (rk_menu.jsfx-inc), after the analyzer so its addresses stay where they were
+freemem = rkm_setup(freemem);
 memset(node_dblclk, 0, 9);
 // Node hover tracking for info box
 node_hover = 0;
@@ -1238,19 +1241,28 @@ function eq4_draw_band_curves(ox, oy, ow, oh, dr)
                              eq4_cvc + (_gx_sel - 1) * 3, -1, -1, 0, 0, 2);
 );
 
+// a theme colour (rkth_setcol's slot, with its native fallback) as 0xRRGGBB for rkm_style
+function eq4_mpk(slot, r, g, b) (
+  rkth_setcol(slot, r, g, b, 1);
+  floor(gfx_r * 255 + 0.5) * 65536 + floor(gfx_g * 255 + 0.5) * 256 + floor(gfx_b * 255 + 0.5);
+);
+// what a pick from the look menu does (gfx_showmenu's numbers, as before)
+function eq4_style_pick(r) (
+  r >= 1 && r <= 3 && slider24 != r - 1 ? ( slider24 = r - 1; mark_dirty(8388608); );
+  r >= 4 && r <= 6 && slider25 != r - 4 ? ( slider25 = r - 4; mark_dirty(16777216); );
+);
 // Right-click on the empty graph: the look. Flat list, so an item's index is
 // its position whatever the platform does with headers or submenus.
-function eq4_style_menu() local(r) (
-  gfx_x = mx; gfx_y = my;
+function eq4_style_menu() (
   sprintf(#_gx_stym, "%sBands: Fill|%sBands: Lines|%sBands: Fill + Lines||%sNodes: Ring|%sNodes: Dot|%sNodes: Badge",
           slider24 == 0 ? "!" : "", slider24 == 1 ? "!" : "", slider24 == 2 ? "!" : "",
           slider25 == 0 ? "!" : "", slider25 == 1 ? "!" : "", slider25 == 2 ? "!" : "");
-  r = gfx_showmenu(#_gx_stym);
-  r >= 1 && r <= 3 && slider24 != r - 1 ? ( slider24 = r - 1; mark_dirty(8388608); );
-  r >= 4 && r <= 6 && slider25 != r - 4 ? ( slider25 = r - 4; mark_dirty(16777216); );
-  // The menu is modal: the button that opened it is up again by the time it
-  // returns, and the press that dismissed it must not land on the graph.
-  prev_RMB = 0; rmb_down = 0; lmb_down = 0;
+  // EON's drawn menu (rk_menu, the owner 2026-12-17: "our menus were the EON styled menus"), in the THEME panel's
+  // colours; the pick comes back from rkm_run at the frame's end (eq4_style_pick)
+  rkm_style(eq4_mpk(1, 0.16, 0.18, 0.22), eq4_mpk(7, 0.32, 0.35, 0.42), eq4_mpk(7, 0.24, 0.27, 0.33),
+            eq4_mpk(2, 0.85, 0.87, 0.90), eq4_mpk(3, 0.62, 0.65, 0.70), eq4_mpk(4, 0.95, 0.65, 0.15));
+  rkm_open(#_gx_stym, mx, my, ret);
+  rmb_down = 0; lmb_down = 0;
 );
 
 
@@ -1325,7 +1337,7 @@ function eq4_nodes_gesture(ox,oy,ow,oh,dr)
 
   // Right-click on bare graph opens the look menu. Not in an embed, where a
   // right-click belongs to REAPER's own panel menu.
-  rmb_down && !emb_compact && !_gx_block_nodes && rk_curve_hov < 0 && ncmem[0] < 0 &&
+  rmb_down && !rkm_on && !emb_compact && !_gx_block_nodes && rk_curve_hov < 0 && ncmem[0] < 0 &&
     mx >= ox && mx <= ox + ow && my >= oy && my <= oy + oh ? eq4_style_menu();
 
   // Click selects the band for the panel below, enabled or not.
@@ -1631,6 +1643,9 @@ LMB=mouse_cap&1; CTRL=mouse_cap&4; SHIFT=mouse_cap&8;
 lmb_down = LMB && !prev_LMB;
 RMB = mouse_cap&2; rmb_down = RMB && !prev_RMB; prev_RMB = RMB;
 frame_wheel = mouse_wheel/120; mouse_wheel = 0;
+// The look menu (rk_menu): while it is up, the mouse and the keys are its own (rkm_run, at the frame's end)
+eq4_mch = rk_link_key; rkm_on ? rk_link_key = 0;
+rkm_gate();
 timer = time_precise();
 dt = min(timer - _last_timer, 0.05);
 _last_timer = timer;
@@ -2197,6 +2212,10 @@ gfx_ext_flags & 1 ? (
 // bit-test gate lives inside rkth_cluster_overlay)
 rkth_cluster_overlay();
 
+// The look menu (rk_menu): over everything; a pick acts now
+eq4_mres = rkm_run(eq4_mch);
+eq4_mres > 0 ? eq4_style_pick(eq4_mres);
+
 // NAME BAR re-applied every VISIBLE pass — that, not the @init line, is what
 // makes the row take effect without a reload. An idle pass (& 2) leaves the
 // flag alone (house rule 4). ⚠️INVERTED SENSE: the row ON means 0x100 CLEARED.
@@ -2205,4 +2224,5 @@ rkth_cluster_overlay();
 );
 
 rk_link_on_gfx_change();
-prev_LMB = LMB;
+prev_LMB = mouse_cap & 1;   // the button itself: while the look menu is up its gate zeroes LMB, and the press
+                            // that closes it must not reach the graph on the next pass
