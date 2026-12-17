@@ -167,9 +167,11 @@ rk_link_on_slider();
 @block
 rk_link_pull();
 ext_gr_meter = gr_meter > 0 ? log(gr_meter) * (20 / log(10)) : -150;
+// the flag is cleared BEFORE the recalculation: a knob move that lands while it runs sets the flag again and is
+// picked up on the next block. Cleared after, that move was lost (guides review 2026-09-30, item 13).
 atomic_get(dsp_dirty) ? (
-  recalc_dsp();
   atomic_set(dsp_dirty, 0);
+  recalc_dsp();
 );
 rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
 
@@ -221,6 +223,7 @@ rk_ps_active ? (
 );
 
 @gfx 420 200
+rkth_text_rows(0, 1, 489, 200);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
 gfx_clear = 0xE0ECF0;
 // 0x200 (embedded click-through) is now armed conditionally inside the
 // embedded branch — only over dead zones — see below.
@@ -258,7 +261,8 @@ gfx_ext_flags & 1 ? (
   lmb_down = LMB && !prev_LMB;
   prev_LMB = LMB;
   frame_wheel = mouse_wheel / 120; mouse_wheel = 0;
-  dt = 1/60; hv_speed = 11;
+  // the real time since the last frame, not a fixed 1/60 (guides review 2026-09-30, item 9)
+  timer = time_precise(); dt = min(timer - frame_last_timer, 0.05); frame_last_timer = timer; hv_speed = 11;
   CTRL = mouse_cap & 4; SHIFT = mouse_cap & 8;
   tau = 2 * $pi;
 
@@ -280,7 +284,7 @@ gfx_ext_flags & 1 ? (
   // theme" give. Under a theme: the set's knob style, in the role's hue (dynamics).
   rk_role_col(4, 1, knb_r, knb_g, knb_b);
   rk_knob_draw(sk_kp, knob_cx, knob_cy, knob_r, slider1, -30, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
-  gfx_setfont(1, "Arial", max(11, 8 * ret), 'b');
+  rkth_font(1,max(11, 8 * ret),'b');
   gfx_set(txt_r, txt_g, txt_b, 0.85);
   gfx_measurestr("THR", _tw, _th);
   gfx_x = knob_cx - _tw * 0.5; gfx_y = knob_cy + knob_r + 2 * ret;
@@ -298,7 +302,7 @@ gfx_ext_flags & 1 ? (
   gfx_rect(bar_x, bar_y, 1, bar_h);
   gfx_rect(bar_x, bar_y + bar_h - 1, bar_w, 1);
   gfx_rect(bar_x + bar_w - 1, bar_y, 1, bar_h);
-  gfx_setfont(1, "Arial", max(10, 7 * ret), 0);
+  rkth_font(1,max(10, 7 * ret),0);
   gfx_set(txt_r, txt_g, txt_b, 0.28);
   gfx_x = bar_x + 2 * ret; gfx_y = bar_y + bar_h + 2 * ret;
   gfx_drawstr("GR");
@@ -329,14 +333,20 @@ gfx_ext_flags & 1 ? (
   RMB = mouse_cap & 2; rmb_down = RMB && !prev_RMB; prev_RMB = RMB;
   frame_wheel = mouse_wheel / 120; mouse_wheel = 0;
   prev_LMB    = LMB;
-  dt       = 1/60;
+  // the real time since the last frame, not a fixed 1/60 (guides review 2026-09-30, item 9)
+  timer    = time_precise(); dt = min(timer - frame_last_timer, 0.05); frame_last_timer = timer;
   hv_speed = 11;
   tau      = 2 * $pi;
   rk_link_menu_gate();
 
   w     = gfx_w;
   h     = gfx_h;
-  hdr_h = 26 * ret;
+  // The header grows with the window too (the owner, 2026-12-16: "make the name and THEME button grow too"): it
+  // kept one size while the knobs under it grew. ds_hs is its scale: the screen's times ds_grow (explained below,
+  // at the knobs), which is 1 at this face's Floatter size and under it, so nothing moves there.
+  ds_grow = max(1, min(w / (489 * ret), h / (200 * ret)));
+  ds_hs = ret * ds_grow;
+  hdr_h = 26 * ds_hs;
 
   // Background
   gfx_set(bg_r, bg_g, bg_b, 1);
@@ -348,28 +358,31 @@ gfx_ext_flags & 1 ? (
   gfx_set(div_r * 0.75, div_g * 0.75, div_b * 0.75, 1);
   gfx_line(0, hdr_h, w, hdr_h);
 
-  gfx_setfont(1, "Arial", max(11, 13 * ret), 'b');
+  rkth_font(1,max(11, 13 * ds_hs),'b');
   gfx_set(txt_r, txt_g, txt_b, 1);
   gfx_measurestr("DIRT SQUEEZE", _ds_nw, _ds_nh);
-  gfx_x = 10 * ret; gfx_y = 7 * ret;
+  gfx_x = 10 * ds_hs; gfx_y = 7 * ds_hs;
   gfx_drawstr("DIRT SQUEEZE");
   // double-click the name: the ReaKit FX dock (rk_theme). The box ends where the name does, short of THEME.
-  rkth_dock_name(0, 0, 10 * ret + _ds_nw + 4 * ret, hdr_h);
+  rkth_dock_name(0, 0, 10 * ds_hs + _ds_nw + 4 * ds_hs, hdr_h);
 
   // ▸THEME (shared lib): THEME · KNOB chips, no VU/SYNC (has_vu = 0; the meter has its own face picker). Runs
   // BEFORE the knobs and the pill: an open panel hangs over them and takes the click or wheel first. _ds_th_ate
   // remembers a press it took, so the face picker at the end (which gets the stashed press back) never sees it.
   rkth_namebar(ds_name_bar);
   _ds_th_l0 = lmb_down;
-  rkth_cluster_hdr(10 * ret + _ds_nw + 14 * ret, 4 * ret, 0, 0);
+  rkth_scale = ds_hs;
+  rkth_cluster_hdr(10 * ds_hs + _ds_nw + 14 * ds_hs, 4 * ds_hs, 0, 0);
   _ds_th_ate = _ds_th_l0 && !lmb_down;
   rkth_nb_pick >= 0 ? (
     ds_name_bar = rkth_nb_pick; slider_automate(ds_name_bar); rkth_nb_pick = -1;
   );
 
-  gfx_setfont(1, "Arial", max(10, 9 * ret), 0);
+  rkth_font(1,max(10, 9 * ds_hs),0);
   gfx_set(txt_r, txt_g, txt_b, 0.28);
-  gfx_x = w - 56 * ret; gfx_y = 10 * ret;
+  // ends left of the gear (at w - 22*ret, 8*ret round): from a fixed start its last letters sat under it
+  gfx_measurestr("ReaKit", _ds_bw, _ds_bh);
+  gfx_x = w - 34 * ds_hs - _ds_bw; gfx_y = 10 * ds_hs;
   gfx_drawstr("ReaKit");
 
   // Body bounds
@@ -378,64 +391,120 @@ gfx_ext_flags & 1 ? (
   split_x = w * 0.38;
 
   // ---- LEFT COLUMN: 3 knobs (THRESH / RATIO / GAIN) ----
-  knob_r2 = min(min(split_x * 0.21, body_h * 0.13), 22 * ret);
+  // The knobs, their labels and the AUTO GAIN pill stopped at one fixed size, so a large window left them small in
+  // an empty column (the owner, 2026-12-16). ds_grow is how far the window is past this face's Floatter size
+  // (489 x 200, the same numbers as rkth_text_rows above) and never under 1: at that size and below, nothing moves.
+  // ds_grow: set at the top of this layout, with the header that grows by it too
+  knob_r2 = min(min(split_x * 0.21, body_h * 0.13), 22 * ret * ds_grow);
   k_cx    = split_x * 0.42;
   k0_cy   = body_y + body_h * 0.19;
   k1_cy   = body_y + body_h * 0.51;
   k2_cy   = body_y + body_h * 0.82;
+  k0_cx = k_cx; k1_cx = k_cx; k2_cx = k_cx;
+
+  // UPRIGHT (the owner, 2026-12-16: "checkALL our other plugins and fix those as well"): in a window about as tall as
+  // wide the knobs were held to the narrow left column and the meter to the right one, the knobs far apart and the
+  // middle of the face empty. From 0.8 tall per wide the meter takes the top across the whole width, the three knobs
+  // stand side by side under it with their name and value below each, and AUTO GAIN is centred under them. At 0.8
+  // the meter is about the size it was and the knobs much larger.
+  ds_up = h >= w * 0.8;
+  ds_up ? (
+    ds_slot = (w - 16 * ret) / 3;                      // a knob's third of the width
+    // the meter's panel, from body_y: 0.46 of the body, or what the meter takes when the width holds it (a tall window)
+    ds_ph = min(floor(body_h * 0.46), ceil((w - 16 * ret) / 2.6 * 1.7 + 8 * ret));
+    ds_kb = body_y + ds_ph + 8 * ret;                  // the knobs' band: its top and height
+    ds_kh = body_h * 0.36;
+    // the knob (its scale 1.3 R above and below) with its name and value (about 0.76 R together) in the band
+    knob_r2 = max(10 * ret, min(ds_slot * 0.28, (ds_kh - 10 * ret) / 3.36));   // 2.6 R of scale leaves a quarter of the slot
+    lf = max(max(11, 9 * ret), floor(knob_r2 * 0.36));
+    vf = max(max(10, 8 * ret), floor(knob_r2 * 0.30));
+    ds_blk = 2.6 * knob_r2 + 4 * ret + 1.15 * lf + 2 * ret + 1.15 * vf;
+    // the knobs' block and AUTO GAIN (growing with the knobs, 1 at a 22 knob) share what is under the meter, with
+    // equal room above, between and below them (a tall window left the knobs and the pill far apart)
+    ds_ug = max(1, knob_r2 / (22 * ret));
+    ds_pill_h = max(16 * ret, min(24 * ret * ds_ug, body_h * 0.18 - 6 * ret));
+    ds_g = max(2 * ret, (body_y + body_h - ds_kb - ds_blk - ds_pill_h) / 3);
+    k0_cy = ds_kb + ds_g + 1.3 * knob_r2;
+    k1_cy = k0_cy; k2_cy = k0_cy;
+    k0_cx = 8 * ret + ds_slot * 0.5; k1_cx = k0_cx + ds_slot; k2_cx = k1_cx + ds_slot;
+  );
 
   // THRESH — slider1 (-30..0)
   m  = km;
-  nv = ssl_knob_interact(m, k_cx, k0_cy, knob_r2, slider1, -30, 0, 0, 0);
+  nv = ssl_knob_interact(m, k0_cx, k0_cy, knob_r2, slider1, -30, 0, 0, 0);
   nv != slider1 ? (
     slider1 = nv; slider_automate(1);
     atomic_set(dsp_dirty, 1);
   );
   rk_role_col(4, 1, knb_r, knb_g, knb_b);   // dynamics role under a theme; the plugin's own colour otherwise
-  rk_knob_draw(sk_kp, k_cx, k0_cy, knob_r2, slider1, -30, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
+  rk_knob_draw(sk_kp, k0_cx, k0_cy, knob_r2, slider1, -30, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
 
   // RATIO — slider2 (1..10)
   m  = km + KS;
-  nv = ssl_knob_interact(m, k_cx, k1_cy, knob_r2, slider2, 1, 10, 0, 0);
+  nv = ssl_knob_interact(m, k1_cx, k1_cy, knob_r2, slider2, 1, 10, 0, 0);
   nv != slider2 ? (
     slider2 = nv; slider_automate(2);
     atomic_set(dsp_dirty, 1);
   );
   rk_role_col(4, 1, knb_r, knb_g, knb_b);   // dynamics
-  rk_knob_draw(sk_kp, k_cx, k1_cy, knob_r2, slider2, 1, 10, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
+  rk_knob_draw(sk_kp, k1_cx, k1_cy, knob_r2, slider2, 1, 10, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
 
   // GAIN — slider4 (-24..+24)
   m  = km + 2 * KS;
-  nv = ssl_knob_interact(m, k_cx, k2_cy, knob_r2, slider4, -24, 24, 0, 0);
+  nv = ssl_knob_interact(m, k2_cx, k2_cy, knob_r2, slider4, -24, 24, 0, 0);
   nv != slider4 ? (
     slider4 = nv; slider_automate(8);
     atomic_set(dsp_dirty, 1);
   );
   rk_role_col(1, 1, knb_r, knb_g, knb_b);   // gain
-  rk_knob_draw(sk_kp, k_cx, k2_cy, knob_r2, slider4, -24, 24, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
+  rk_knob_draw(sk_kp, k2_cx, k2_cy, knob_r2, slider4, -24, 24, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 0, bg_r, bg_g, bg_b);
 
   // Labels + readouts
-  lx = k_cx + knob_r2 + 5 * ret;
-  lf = max(11, 9 * ret);
-  vf = max(10, 8 * ret);
-  gfx_setfont(1, "Arial", lf, 'b');
-  gfx_set(txt_r, txt_g, txt_b, 0.80);
-  gfx_x = lx; gfx_y = k0_cy - 6 * ret; gfx_drawstr("THRESH");
-  gfx_x = lx; gfx_y = k1_cy - 6 * ret; gfx_drawstr("RATIO");
-  gfx_x = lx; gfx_y = k2_cy - 6 * ret; gfx_drawstr("GAIN");
+  !ds_up ? (
+  lx = k_cx + knob_r2 + 5 * ret * ds_grow;
+  lf = max(11, 9 * ret) * ds_grow;
+  vf = max(10, 8 * ret) * ds_grow;
+  ds_vo = 6 * ret * ds_grow;   // how far the two lines sit from the knob's centre line
+  // House rule 1.11 (2026-12-15): a row too short for both lines keeps the name, beside the knob's centre, and
+  // leaves the value out; nothing is drawn smaller. The values were 0.36 of the text colour, pale grey on beige.
+  ds_vals = k1_cy - k0_cy >= lf + vf + 2 * ret;
+  ds_lo = ds_vals ? ds_vo : lf * 0.55;
+  rkth_font(1,lf,'b');
+  gfx_set(txt_r, txt_g, txt_b, 0.85);
+  gfx_x = lx; gfx_y = k0_cy - ds_lo; gfx_drawstr("THRESH");
+  gfx_x = lx; gfx_y = k1_cy - ds_lo; gfx_drawstr("RATIO");
+  gfx_x = lx; gfx_y = k2_cy - ds_lo; gfx_drawstr("GAIN");
 
-  gfx_setfont(1, "Arial", vf, 0);
-  gfx_set(txt_r, txt_g, txt_b, 0.36);
-  gfx_x = lx; gfx_y = k0_cy + 6 * ret;
-  gfx_drawnumber(slider1, 1); gfx_drawstr(" dB");
-  gfx_x = lx; gfx_y = k1_cy + 6 * ret;
-  gfx_drawnumber(slider2, 1); gfx_drawstr(":1");
-  gfx_x = lx; gfx_y = k2_cy + 6 * ret;
-  gfx_drawnumber(slider4, 1); gfx_drawstr(" dB");
+  ds_vals ? (
+    rkth_font(1,vf,0);
+    gfx_set(txt_r, txt_g, txt_b, 0.78);
+    gfx_x = lx; gfx_y = k0_cy + ds_vo;
+    gfx_drawnumber(slider1, 1); gfx_drawstr(" dB");
+    gfx_x = lx; gfx_y = k1_cy + ds_vo;
+    gfx_drawnumber(slider2, 1); gfx_drawstr(":1");
+    gfx_x = lx; gfx_y = k2_cy + ds_vo;
+    gfx_drawnumber(slider4, 1); gfx_drawstr(" dB");
+  );
+  ) : (
+    // UPRIGHT: each name centred under its knob's scale, the value under it (ds_vo: the value's top, for the legend)
+    ds_vals = 1;
+    ds_vo = 1.3 * knob_r2 + 4 * ret + 1.15 * lf + 2 * ret;
+    rkth_font(1,lf,'b');
+    gfx_set(txt_r, txt_g, txt_b, 0.85);
+    gfx_measurestr("THRESH", tw, th); gfx_x = k0_cx - tw * 0.5; gfx_y = k0_cy + 1.3 * knob_r2 + 4 * ret; gfx_drawstr("THRESH");
+    gfx_measurestr("RATIO", tw, th);  gfx_x = k1_cx - tw * 0.5; gfx_y = k1_cy + 1.3 * knob_r2 + 4 * ret; gfx_drawstr("RATIO");
+    gfx_measurestr("GAIN", tw, th);   gfx_x = k2_cx - tw * 0.5; gfx_y = k2_cy + 1.3 * knob_r2 + 4 * ret; gfx_drawstr("GAIN");
+    rkth_font(1,vf,0);
+    gfx_set(txt_r, txt_g, txt_b, 0.78);
+    sprintf(#ds_v, "%.1f dB", slider1); gfx_measurestr(#ds_v, tw, th); gfx_x = k0_cx - tw * 0.5; gfx_y = k0_cy + ds_vo; gfx_drawstr(#ds_v);
+    sprintf(#ds_v, "%.1f:1", slider2);  gfx_measurestr(#ds_v, tw, th); gfx_x = k1_cx - tw * 0.5; gfx_y = k1_cy + ds_vo; gfx_drawstr(#ds_v);
+    sprintf(#ds_v, "%.1f dB", slider4); gfx_measurestr(#ds_v, tw, th); gfx_x = k2_cx - tw * 0.5; gfx_y = k2_cy + ds_vo; gfx_drawstr(#ds_v);
+  );
 
-  // Divider
+  // Divider (UPRIGHT: across, between the meter and the knobs)
   gfx_set(div_r, div_g, div_b, 0.40);
-  gfx_line(split_x, body_y + 6 * ret, split_x, body_y + body_h - 6 * ret);
+  ds_up ? gfx_line(8 * ret, body_y + ds_ph + 4 * ret, w - 8 * ret, body_y + ds_ph + 4 * ret)
+        : gfx_line(split_x, body_y + 6 * ret, split_x, body_y + body_h - 6 * ret);
 
   // ---- RIGHT COLUMN: VU meter + AUTO GAIN below ----
   rx     = split_x + 10 * ret;
@@ -447,23 +516,35 @@ gfx_ext_flags & 1 ? (
   pan_y = body_y;
   pan_w = rw + 2 * ret;
   pan_h = vu_ph;
+  ds_up ? ( pan_x = 8 * ret; pan_w = w - 16 * ret; pan_h = ds_ph; );   // UPRIGHT: the top, across the width
 
   // Size VU to fit the face inside the panel (2.6r x 1.7r box, centre 1.34r down)
   vu_r   = min(pan_w / 2.6, pan_h / 1.7);
   vu_r   = max(30, floor(vu_r));
   vu_cx  = pan_x + pan_w * 0.5;
   vu_cy  = pan_y + vu_r * 1.34 + max(2, pan_h * 0.04);
+  ds_up ? vu_cy = pan_y + max(2, (pan_h - vu_r * 1.7) * 0.5) + vu_r * 1.34;   // UPRIGHT: centred in its panel
 
   rk_vu_theme(zm_theme);
   rk_vu_pal_rgb(2, bg_r, bg_g, bg_b);          // bezel blends into the panel, as before
   vu_gr.rk_vu_draw_at(vu_cx, vu_cy, vu_r, 1, -1, "GR");
 
   // ---- AUTO GAIN pill below VU ----
-  pill_w = min(rw * 0.70, 100 * ret);
-  pill_h = 24 * ret;
+  pill_w = min(rw * 0.70, 100 * ret * ds_grow);
+  pill_h = 24 * ret * ds_grow;
   pill_x = rx + rw * 0.5 - pill_w * 0.5;
   pill_y = pan_y + pan_h + 10 * ret;
+  // UPRIGHT: centred, under the knobs (its size and place were set with them, above)
+  ds_up ? (
+    pill_h = ds_pill_h;
+    pill_w = min(w * 0.5, min(100 * ret * ds_ug, pill_h * 100 / 24));
+    pill_x = w * 0.5 - pill_w * 0.5;
+    pill_y = ds_kb + ds_g + ds_blk + ds_g;
+  );
 
+  // The pill's label had no font of its own: it was drawn in whatever the meter set last (its "GR", which grows
+  // with the window), so in a large window the words were wider than the pill (2026-12-16). Sized from the pill.
+  rkth_font(1, floor(pill_h * 0.5), 'b');
   m  = bm;
   ns = btn_pill_interact(m, pill_x, pill_y, pill_w, pill_h, slider3);
   ns != slider3 ? (
@@ -474,17 +555,25 @@ gfx_ext_flags & 1 ? (
                 led_r, led_g, led_b);
 
   // ---- Framework ----
-  rk_link_draw_gear(w - 22 * ret, 14 * ret, 8 * ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  rk_link_draw_gear(w - 22 * ds_hs, 14 * ds_hs, 8 * ds_hs, ac_r, ac_g, ac_b, mx, my, lmb_down);
   rk_menu_open ? (
     rk_link_draw_menu(w - 185 * ret, hdr_h + 4 * ret, ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
   );
   rk_link_draw_badge(w - 9 * ret, h - 9 * ret, 7 * ret, ac_r, ac_g, ac_b, mx, my, lmb_down);
 
   // Legend
-  gfx_setfont(1, "Arial", max(10, 8 * ret), 0);
-  gfx_set(txt_r, txt_g, txt_b, 0.20);
-  gfx_x = 5 * ret; gfx_y = h - 11 * ret;
-  gfx_drawstr("Drag = value  |  Ctrl = fine  |  Dbl-click = reset");
+  // Readable (it was 0.20 of the text colour), and left out where it has no room of its own: under the GAIN row,
+  // under the AUTO GAIN pill, or short of the link ring in the corner (it used to be drawn through all three).
+  rkth_font(1,max(10, 8 * ret),0);
+  gfx_measurestr("Drag = value  |  Ctrl = fine  |  Dbl-click = reset", ds_hw, ds_hh);
+  ds_hy = h - ds_hh - 1 * ret;
+  5 * ret + ds_hw <= w - 20 * ret
+    && k2_cy + (ds_vals ? ds_vo + vf : lf * 0.5) + 2 * ret <= ds_hy
+    && (pill_y + pill_h <= ds_hy || pill_x >= 5 * ret + ds_hw + 4 * ret) ? (
+    gfx_set(txt_r, txt_g, txt_b, 0.60);
+    gfx_x = 5 * ret; gfx_y = ds_hy;
+    gfx_drawstr("Drag = value  |  Ctrl = fine  |  Dbl-click = reset");
+  );
 
   // The open THEME panel and its lists, on top of everything drawn above.
   rkth_cluster_overlay();
@@ -522,3 +611,4 @@ ser_ver < 1 ? zm_theme = ds_vu_face_migrate(zm_theme);
 // rk_theme's own hooks, after everything this plugin has ever written (older blobs end above them):
 rkth_self_serialize();   // the theme this instance painted itself (no bridge)
 rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above

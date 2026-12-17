@@ -63,6 +63,7 @@ import ../../ReaKit/rk_playstate.jsfx-inc
 import ../../ReaKit/rk_gmem_link.jsfx-inc
 import ../../ReaKit/rk_theme.jsfx-inc
 import ../../ReaKit/rk_curve.jsfx-inc
+import ../../ReaKit/rk_drawer.jsfx-inc
 
 // Freq/Q sliders use :log!= host-UI shaping (RCModEQ convention; the `!`
 // keeps automation mapping linear so existing envelopes are untouched).
@@ -97,6 +98,27 @@ slider23:1<0,1,1>-Analyzer
 slider24:0<0,2,1{Fill,Lines,Fill + Lines}>-Graph Bands
 slider25:0<0,2,1{Ring,Dot,Badge}>-Graph Nodes
 slider26:eq4_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR row; 0 = borderless embed, house rule 1; persists via FX chunk, no @serialize touch)
+slider27:eq4_fold=176<0,8192,1>-Graph folded (internal; 0 = the graph shows; anything else = the KNOBS view with its graph folded away, and the number is the width in px the knobs alone take; written BARE by the face, read by EON Floatter; persists via FX chunk)
+// ^ its default, 176: a NEW instance opens in the KNOBS view with the graph folded away (the owner, 2026-12-15:
+// "i want it to open in the knobs view from default" ... "open with just the knobs graph closed"); 176 is the
+// folded width at the face's own height, until the first frame writes the true one. A state from before this
+// slider has none, so it would load at 176 too: @serialize puts it back to 0 for every view but KNOBS.
+// The eight on / off switches (the two filters, the two shelves, the four bands) as SLIDERS (the owner, 2026-12-15:
+// "why cant the presets touch the HPF, and LPF" -- a factory preset holds slider values only, and these lived in
+// the saved state alone, so no preset could switch a filter on or a band back on). Each slider's NAME is the
+// variable the plugin has always used, so every line that reads or flips one is unchanged. Hidden, per instance,
+// NOT linked (rk_link syncs 1-22), flipped on the face without an undo point, exactly as before.
+// ⚠ OLD PROJECTS: @serialize still reads and writes the same eight values in the same places. A state saved
+// before these sliders has none of them, so they load at their defaults and @serialize, which runs after the
+// sliders are restored, puts the saved values in (proven by eq4_switch_probe.lua). A newer state holds both, equal.
+slider28:hpf_en=0<0,1,1{Off,On}>-HPF On
+slider29:lpf_en=0<0,1,1{Off,On}>-LPF On
+slider30:ls_en=1<0,1,1{Off,On}>-Lo Shelf On
+slider31:b1_en=1<0,1,1{Off,On}>-Band 1 On
+slider32:b2_en=1<0,1,1{Off,On}>-Band 2 On
+slider33:b3_en=1<0,1,1{Off,On}>-Band 3 On
+slider34:b4_en=1<0,1,1{Off,On}>-Band 4 On
+slider35:hs_en=1<0,1,1{Off,On}>-Hi Shelf On
 
 in_pin:left input
 in_pin:right input
@@ -174,13 +196,13 @@ def_f1=200; def_f2=800; def_f3=2500; def_f4=4000;
 def_lsf=200; def_hsf=6000;
 def_hpf=80; def_lpf=18000;
 
-// Band enable flags (1=on, 0=bypassed) — preserved by @serialize
-// On first load these are 0 from zeroing, @serialize sets them to saved vals
-// or first_load guard below sets them to 1
+// Band enable flags (1=on, 0=bypassed): sliders 28-35 since 2026-12-15 (see their note), still written by
+// @serialize for projects saved before that. A new instance gets the sliders' own defaults, which the guard
+// below repeats
 !_eq_loaded ? (
   ls_en=1; b1_en=1; b2_en=1; b3_en=1; b4_en=1; hs_en=1;
   hpf_en=0; lpf_en=0;  // filters off by default
-  gui_mode=1; emb_mode=0;  // new instances open in the flagship curve view
+  gui_mode=2; emb_mode=0;  // new instances open in the KNOBS view, folded (slider27's default); was the curve view
   _eq_loaded=1;
 );
 
@@ -402,10 +424,386 @@ function draw_rst_btn(bx,by,bw,bh, cr,cg,cb)
   hov?gfx_set(cr,cg,cb,0.55):gfx_set(cr*0.45,cg*0.45,cb*0.45,0.45);
   gfx_rect(bx,by,bw,bh);
   gfx_set(0.92,0.92,0.95,hov?1:0.65);
-  gfx_setfont(1,"Arial",max(9,floor(min(bw*0.7,bh*0.75)*ret)),'b');
+  // the box is in real pixels already, and ret grows with the window: without the cap the letter was twice its box
+  // in a window twice the usual size (pictures on the 3440 x 1440 screen, 2026-12-16)
+  rkth_font(1,max(9,min(floor(min(bw*0.7,bh*0.75)*ret),floor(bh*0.88))),'b');
   gfx_measurestr("R",tw,th);
   gfx_x=bx+(bw-tw)/2; gfx_y=by+(bh-th)/2; gfx_drawstr("R");
   lmb_down&&hov;
+);
+// A band's name in the knob strip, made to stand out (the owner, 2026-12-15: the names "need an outline or
+// something"; a dark plate behind them: "I don't like the dark band. Outline the text"; a full one-pixel outline
+// all round: "now I can't see it at all. It's like the outline is too thick"). The names are written in the
+// bands' own colours, which are pale: on the cream, grey and white faces they were hard to read. So on a LIGHT
+// face only (eq4_nk < 1, set at the top of eq4_knob_strip): a thin soft edge -- the four sides, not the corners,
+// at a third strength -- and the colour itself a quarter deeper (the callers multiply by eq4_nk). On a dark face
+// the colours read as they are and nothing is added. An OFF band keeps its dim struck-through name.
+function eq4_ostr(x, y, s) (
+  eq4_nk < 1 ? (
+    gfx_set(0.07, 0.08, 0.10, 0.30);
+    gfx_x = x; gfx_y = y - 1; gfx_drawstr(s);  gfx_x = x - 1; gfx_y = y; gfx_drawstr(s);
+    gfx_x = x + 1; gfx_y = y; gfx_drawstr(s);  gfx_x = x; gfx_y = y + 1; gfx_drawstr(s);
+  );
+);
+
+// Where a gain of -12 .. +6 dB stands on its dial, 0 .. 1: 0 dB in the middle (straight up), the cut over the left
+// half and the boost over the right. Only where the pointer is DRAWN: the value, its range, its steps and how far a
+// drag moves it are the slider's own, so no project, preset or automation changes.
+function eq4_gpos(v) ( v < 0 ? 0.5 + max(v, -12) / 24 : 0.5 + min(v, 6) / 12; );
+
+// ── eq4_knob_strip ─────────────────────────────────────────────
+// The knob strip in the rect (sx, sy, sw, sh): HPF + LPF, then HS, B4, B3, B2, B1 (a gain knob, its name left,
+// its R right), then LS + OUT. It is the embedded face's second view (tog = 1: with the NODES button; the rect is
+// the whole canvas, so every sum below is what it was when this was written inline in @gfx) and, since 2026-12-15,
+// the floating window's KNOBS view (tog = 0: the header's own button switches views). The owner, with a picture of
+// the strip: "i also wanna add this view to the floating 4 band eq as an option".
+// No local(): it is @gfx's code moved, and @gfx reads what it sets (emb_widget_active, etb_hov).
+function eq4_knob_strip(sx, sy, sw, sh, tog) (
+  // ── EMBEDDED KNOB STRIP (7 rows, console order: high→low) ──
+  // Rows fit what they hold (2026-09-28, user: the strip "looks squashed").
+  // It was seven equal rows of gfx_h/7 -- ~18 px at a strip's ~84 x 126 under
+  // the old 200x300 aspect -- so every knob (10 px radius at least) ran over
+  // its row and the NODES button sat under the HPF/LPF knobs. Now a top band
+  // holds NODES, then HPF + LPF with their names under them; five band rows
+  // hold a knob each (name left, R right); a bottom band holds LS + OUT with
+  // their names under them. The knob radius is solved from the height those
+  // leave (the side pairs at 0.85 of it), capped by the width, so a taller
+  // strip (the @gfx aspect) grows the knobs; the band rows share what is left.
+  mcp_cx = sx + sw * 0.5;
+  mcp_lx = sx + (sw >= 110*ret ? 4 : 1);   // the side names' left edge: off the strip's edge where the strip has the room
+  mcp_lf = max(10, floor(min(sw * 0.12, 12) * ret));   // (12, was 11: the names a size up where the strip has the width)
+  eq4_nk = 0.299 * bg_r + 0.587 * bg_g + 0.114 * bg_b > 0.5 ? 0.75 : 1;   // a light face: see eq4_ostr
+  rkth_font(1,mcp_lf,'b'); gfx_measurestr("HPF",tw,mcp_lh);
+  etb_w=max(36,sw*0.25); etb_h=14;
+  // tog: the NODES button and its band (the embedded strip). Without it the top band starts at the knobs.
+  mcp_tb = tog ? 3+etb_h+3 : 3 + floor(7*ret);   // (room for the top knobs' scale dots under the header)
+  // top band 3+etb_h+3 + 2hr + 1+lh+3; bottom band 3 + 2hr + 1+lh+3; rows 2r+6
+  mcp_r = (sh - (mcp_tb + 1+mcp_lh+3) - 5*6 - (3 + 1+mcp_lh+3)) / (2*0.85 + 5*2 + 2*0.85);
+  mcp_r = max(6, min(mcp_r, sw * 0.22));
+  hr = mcp_r*0.85;
+  // the five side names: as large as the room left of the knob and its scale dots allows, up to 16 (a narrow
+  // mixer strip has no such room and keeps the labels' size). Letters this small could not carry an edge.
+  mcp_nf = max(mcp_lf, min(floor(16*ret), floor((sw*0.5 - mcp_r*1.4 - 8) / 1.45)));
+  mcp_top_h = mcp_tb + 2*hr + 1+mcp_lh+3;
+  mcp_bot_h = 3 + 2*hr + 1+mcp_lh+3;
+  mcp_row_h = (sh - mcp_top_h - mcp_bot_h) / 5;
+
+  // Toggle button (centered top)
+  tog ? (
+    etb_x=sx+(sw-etb_w)/2; etb_y=sy+3;
+    etb_hov=mx>=etb_x&&mx<=etb_x+etb_w&&my>=etb_y&&my<=etb_y+etb_h;
+    etb_hov?gfx_set(0.35,0.45,0.60,0.90):gfx_set(0.20,0.25,0.35,0.75);
+    gfx_rect(etb_x,etb_y,etb_w,etb_h);
+    gfx_set(0.92,0.92,0.95,1);
+    rkth_font(1,floor(max(9,min(etb_h*0.6,11))*ret),'b');
+    gfx_measurestr("NODES",tw,th);
+    gfx_x=etb_x+(etb_w-tw)/2; gfx_y=etb_y+(etb_h-th)/2; gfx_drawstr("NODES");
+    lmb_down&&etb_hov ? emb_mode=0;
+    emb_widget_active |= etb_hov;
+  );
+
+  // Row dividers
+  gfx_set(0.15,0.18,0.22,0.5);
+  // _gx_i: @gfx-private loop var — global `i` is audio-side scratch
+  // (rk_gmem_link) and must never be written from this thread
+  _gx_i=0; loop(6, gfx_line(sx+3,sy+mcp_top_h+mcp_row_h*_gx_i,sx+sw-3,sy+mcp_top_h+mcp_row_h*_gx_i); _gx_i+=1; );
+
+  // Reset button sizing (small)
+  erw=max(14,mcp_r*0.55); erh=max(10,mcp_r*0.45);
+
+  // Row 0: HPF + LPF side by side, under the NODES button
+  ky=sy+mcp_tb+hr;
+  hcx=sx+sw*0.28; lcx=sx+sw*0.72;
+
+  m=km+0*KS;
+  nv=eq4_knob_log(m,hcx,ky,hr, slider1,20,800, 20, 17);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv+0.5); nv=clamp(nv,20,800);
+  nv!=slider1?(slider1=nv;mark_dirty(1););
+  rk_role_col(2, 1, 0.50, 0.50, 0.55);  // HPF — frequency role
+  rk_knob_draw(sk_kp,hcx,ky,hr, log(slider1),log(20),log(800), 0,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
+  rkth_font(1,mcp_lf,'b');
+  gfx_measurestr("HPF",tw,th);
+  pl_x=hcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
+  pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+  emb_widget_active |= pl_hov;
+  pl_hov?(gfx_set(0.50,0.50,0.55,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+  hpf_en?gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+  gfx_x=hcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("HPF");
+  !hpf_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(hcx-tw/2,ky+hr+1+th/2,hcx+tw/2,ky+hr+1+th/2););
+  lmb_down&&pl_hov?hpf_en=!hpf_en;
+
+  m=km+13*KS;
+  nv=eq4_knob_log(m,lcx,ky,hr, slider14,400,22000, 22000, 9);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv+0.5); nv=clamp(nv,400,22000);
+  nv!=slider14?(slider14=nv;mark_dirty(8192););
+  rk_role_col(2, 1, 0.50, 0.50, 0.55);  // LPF — frequency role
+  rk_knob_draw(sk_kp,lcx,ky,hr, log(slider14),log(400),log(22000), 0,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
+  rkth_font(1,mcp_lf,'b');
+  gfx_measurestr("LPF",tw,th);
+  pl_x=lcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
+  pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+  emb_widget_active |= pl_hov;
+  pl_hov?(gfx_set(0.50,0.50,0.55,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+  lpf_en?gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+  gfx_x=lcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("LPF");
+  !lpf_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(lcx-tw/2,ky+hr+1+th/2,lcx+tw/2,ky+hr+1+th/2););
+  lmb_down&&pl_hov?lpf_en=!lpf_en;
+
+  // Row 1: Hi Shelf (top of EQ — highs first)
+  ky=sy+mcp_top_h+mcp_row_h*0.5; m=km+18*KS;
+  nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider19,-12,6, 0, 37);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+  nv!=slider19?(slider19=nv;mark_dirty(262144););
+  // eq4_gpos: 0 dB at the top of the dial, though the range is -12 .. +6 (the owner, 2026-12-15: "the knobs
+  // should start in the center"). Until then the dial was a straight -12 .. +6 and 0 dB sat at about 2 o'clock.
+  rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, eq4_gpos(slider19),0,1, 0.5,m[0], hsr,hsg,hsb, 9, bg_r, bg_g, bg_b);
+  rkth_font(1,mcp_nf,'b');
+  gfx_measurestr("HS",tw,th);
+  pl_x=mcp_lx; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+  pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+  emb_widget_active |= pl_hov;
+  pl_hov?(gfx_set(hsr,hsg,hsb,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+  hs_en?eq4_ostr(mcp_lx+2, ky-th/2, "HS");
+  hs_en?gfx_set(hsr*eq4_nk,hsg*eq4_nk,hsb*eq4_nk,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+  gfx_x=mcp_lx+2; gfx_y=ky-th/2; gfx_drawstr("HS");
+  !hs_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(mcp_lx+2,ky,mcp_lx+2+tw,ky););
+  lmb_down&&pl_hov?hs_en=!hs_en;
+  draw_rst_btn(sx+sw-erw-2, ky-erh/2, erw,erh, hsr,hsg,hsb) ? reset_shelf(6);
+  emb_widget_active |= mx>=sx+sw-erw-2&&mx<=sx+sw-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+  // Row 2: Band 4 (highest band)
+  ky=sy+mcp_top_h+mcp_row_h*1.5; m=km+12*KS;
+  nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider13,-12,6, 0, 37);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+  nv!=slider13?(slider13=nv;mark_dirty(4096););
+  rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, eq4_gpos(slider13),0,1, 0.5,m[0], bc4r,bc4g,bc4b, 9, bg_r, bg_g, bg_b);
+  rkth_font(1,mcp_nf,'b');
+  gfx_measurestr("B4",tw,th);
+  pl_x=mcp_lx; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+  pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+  emb_widget_active |= pl_hov;
+  pl_hov?(gfx_set(bc4r,bc4g,bc4b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+  b4_en?eq4_ostr(mcp_lx+2, ky-th/2, "B4");
+  b4_en?gfx_set(bc4r*eq4_nk,bc4g*eq4_nk,bc4b*eq4_nk,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+  gfx_x=mcp_lx+2; gfx_y=ky-th/2; gfx_drawstr("B4");
+  !b4_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(mcp_lx+2,ky,mcp_lx+2+tw,ky););
+  lmb_down&&pl_hov?b4_en=!b4_en;
+  draw_rst_btn(sx+sw-erw-2, ky-erh/2, erw,erh, bc4r,bc4g,bc4b) ? reset_band(4);
+  emb_widget_active |= mx>=sx+sw-erw-2&&mx<=sx+sw-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+  // Row 3: Band 3
+  ky=sy+mcp_top_h+mcp_row_h*2.5; m=km+9*KS;
+  nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider10,-12,6, 0, 37);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+  nv!=slider10?(slider10=nv;mark_dirty(512););
+  rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, eq4_gpos(slider10),0,1, 0.5,m[0], bc3r,bc3g,bc3b, 9, bg_r, bg_g, bg_b);
+  rkth_font(1,mcp_nf,'b');
+  gfx_measurestr("B3",tw,th);
+  pl_x=mcp_lx; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+  pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+  emb_widget_active |= pl_hov;
+  pl_hov?(gfx_set(bc3r,bc3g,bc3b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+  b3_en?eq4_ostr(mcp_lx+2, ky-th/2, "B3");
+  b3_en?gfx_set(bc3r*eq4_nk,bc3g*eq4_nk,bc3b*eq4_nk,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+  gfx_x=mcp_lx+2; gfx_y=ky-th/2; gfx_drawstr("B3");
+  !b3_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(mcp_lx+2,ky,mcp_lx+2+tw,ky););
+  lmb_down&&pl_hov?b3_en=!b3_en;
+  draw_rst_btn(sx+sw-erw-2, ky-erh/2, erw,erh, bc3r,bc3g,bc3b) ? reset_band(3);
+  emb_widget_active |= mx>=sx+sw-erw-2&&mx<=sx+sw-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+  // Row 4: Band 2
+  ky=sy+mcp_top_h+mcp_row_h*3.5; m=km+6*KS;
+  nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider7,-12,6, 0, 37);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+  nv!=slider7?(slider7=nv;mark_dirty(64););
+  rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, eq4_gpos(slider7),0,1, 0.5,m[0], bc2r,bc2g,bc2b, 9, bg_r, bg_g, bg_b);
+  rkth_font(1,mcp_nf,'b');
+  gfx_measurestr("B2",tw,th);
+  pl_x=mcp_lx; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+  pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+  emb_widget_active |= pl_hov;
+  pl_hov?(gfx_set(bc2r,bc2g,bc2b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+  b2_en?eq4_ostr(mcp_lx+2, ky-th/2, "B2");
+  b2_en?gfx_set(bc2r*eq4_nk,bc2g*eq4_nk,bc2b*eq4_nk,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+  gfx_x=mcp_lx+2; gfx_y=ky-th/2; gfx_drawstr("B2");
+  !b2_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(mcp_lx+2,ky,mcp_lx+2+tw,ky););
+  lmb_down&&pl_hov?b2_en=!b2_en;
+  draw_rst_btn(sx+sw-erw-2, ky-erh/2, erw,erh, bc2r,bc2g,bc2b) ? reset_band(2);
+  emb_widget_active |= mx>=sx+sw-erw-2&&mx<=sx+sw-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+  // Row 5: Band 1 (lowest band)
+  ky=sy+mcp_top_h+mcp_row_h*4.5; m=km+3*KS;
+  nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider4,-12,6, 0, 37);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+  nv!=slider4?(slider4=nv;mark_dirty(8););
+  rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, eq4_gpos(slider4),0,1, 0.5,m[0], bc1r,bc1g,bc1b, 9, bg_r, bg_g, bg_b);
+  rkth_font(1,mcp_nf,'b');
+  gfx_measurestr("B1",tw,th);
+  pl_x=mcp_lx; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
+  pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+  emb_widget_active |= pl_hov;
+  pl_hov?(gfx_set(bc1r,bc1g,bc1b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+  b1_en?eq4_ostr(mcp_lx+2, ky-th/2, "B1");
+  b1_en?gfx_set(bc1r*eq4_nk,bc1g*eq4_nk,bc1b*eq4_nk,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+  gfx_x=mcp_lx+2; gfx_y=ky-th/2; gfx_drawstr("B1");
+  !b1_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(mcp_lx+2,ky,mcp_lx+2+tw,ky););
+  lmb_down&&pl_hov?b1_en=!b1_en;
+  draw_rst_btn(sx+sw-erw-2, ky-erh/2, erw,erh, bc1r,bc1g,bc1b) ? reset_band(1);
+  emb_widget_active |= mx>=sx+sw-erw-2&&mx<=sx+sw-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
+
+  // Row 6: Lo Shelf + Output side by side
+  ky=sy+sh-mcp_bot_h+3+hr;
+  hcx=sx+sw*0.32; lcx=sx+sw*0.72;
+
+  m=km+16*KS;
+  nv=ssl_knob_interact(m,hcx,ky,hr, slider17,-12,6, 0, 37);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
+  nv!=slider17?(slider17=nv;mark_dirty(65536););
+  rk_knob_draw(sk_kp,hcx,ky,hr, eq4_gpos(slider17),0,1, 0.5,m[0], lsr,lsg,lsb, 9, bg_r, bg_g, bg_b);
+  rkth_font(1,mcp_lf,'b');
+  gfx_measurestr("LS",tw,th);
+  pl_x=hcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
+  pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
+  emb_widget_active |= pl_hov;
+  pl_hov?(gfx_set(lsr,lsg,lsb,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
+  ls_en?eq4_ostr(hcx-tw/2, ky+hr+1, "LS");
+  ls_en?gfx_set(lsr*eq4_nk,lsg*eq4_nk,lsb*eq4_nk,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
+  gfx_x=hcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("LS");
+  !ls_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(hcx-tw/2,ky+hr+1+th/2,hcx+tw/2,ky+hr+1+th/2););
+  lmb_down&&pl_hov?ls_en=!ls_en;
+
+  m=km+14*KS;
+  nv=ssl_knob_interact(m,lcx,ky,hr, slider15,-12,12, 0, 49);
+  emb_widget_active |= m[6];   // knob hovered or dragging
+  nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,12);
+  nv!=slider15?(slider15=nv;mark_dirty(16384););
+  rk_role_col(1, 1, 0.50, 0.55, 0.65);  // OUTPUT GAIN — gain role
+  rk_knob_draw(sk_kp,lcx,ky,hr, slider15,-12,12, 1,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
+  gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1); rkth_font(1,mcp_lf,'b');
+  gfx_measurestr("OUT",tw,th);
+  gfx_x=lcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("OUT");
+);
+
+// ── eq4_knob_grid: the same nine knobs, arranged for the window's shape ───────────────────────────────────────
+// The strip above is one column, seven rows high: its knobs are as big as the HEIGHT allows and a wider window
+// only leaves empty space beside them (the owner, 2026-12-15, with a picture of a folded KNOBS view widened by
+// hand: "the other jsfx scale... this doesnt. it leaves empty space. the 3 band knobs get bigger"; told that one
+// column cannot grow sideways and the knobs would have to rearrange: "yes that catch for scaling is fine"). So the
+// folded KNOBS view picks, for the size it has, the arrangement with the biggest knobs: the strip, or this grid
+// with 2, 3, 5 or 9 across (5, 3, 2 rows or 1). The grid runs in the order of the graph, low to high, left to
+// right: HPF, LS, B1, B2, B3, B4, HS, LPF, OUT. Each cell: the knob, its name under it (a click switches it, as
+// in the strip), and for the shelves and bands an R at the knob's shoulder. Same knob memory, same sliders, same
+// masks as the strip; only one of the two is drawn in a frame.
+// eq4_grid_fit: the knob radius c across allows in (w, h).
+function eq4_grid_fit(w, h, c) ( min(w / c / 2.9, (h / ceil(9 / c) - 10*ret) / 2.8); );
+// eq4_strip_fit: the radius the strip gives in (w, h) -- its own sum, with the label's height taken as 1.2 x its font.
+function eq4_strip_fit(w, h) local(lh) (
+  lh = max(10, floor(min(w * 0.12, 12) * ret)) * 1.2;
+  max(6, min((h - (3 + floor(7*ret) + 1 + lh + 3) - 30 - (3 + 1 + lh + 3)) / 13.4, w * 0.22));
+);
+function eq4_grid_cell(i, kx, ky, r, f)
+  local(m, nv, s, en, tint, cr, cg, cb, tw, th, px, py, pw, ph, hov, rw, rh, rx, ry) (
+  tint = 1; en = 1;
+  i == 0 ? (
+    m = km + 0*KS;
+    nv = eq4_knob_log(m, kx, ky, r, slider1, 20, 800, 20, 17); nv = clamp(floor(nv + 0.5), 20, 800);
+    nv != slider1 ? ( slider1 = nv; mark_dirty(1); );
+    rk_role_col(2, 1, 0.50, 0.50, 0.55);
+    rk_knob_draw(sk_kp, kx, ky, r, log(slider1), log(20), log(800), 0, m[0], sk_kbr, sk_kbg, sk_kbb, 9, bg_r, bg_g, bg_b);
+    s = "HPF"; en = hpf_en; tint = 0; cr = 0.50; cg = 0.50; cb = 0.55;
+  ) : i == 7 ? (
+    m = km + 13*KS;
+    nv = eq4_knob_log(m, kx, ky, r, slider14, 400, 22000, 22000, 9); nv = clamp(floor(nv + 0.5), 400, 22000);
+    nv != slider14 ? ( slider14 = nv; mark_dirty(8192); );
+    rk_role_col(2, 1, 0.50, 0.50, 0.55);
+    rk_knob_draw(sk_kp, kx, ky, r, log(slider14), log(400), log(22000), 0, m[0], sk_kbr, sk_kbg, sk_kbb, 9, bg_r, bg_g, bg_b);
+    s = "LPF"; en = lpf_en; tint = 0; cr = 0.50; cg = 0.50; cb = 0.55;
+  ) : i == 8 ? (
+    m = km + 14*KS;
+    nv = ssl_knob_interact(m, kx, ky, r, slider15, -12, 12, 0, 49); nv = clamp(floor(nv*10 + 0.5)/10, -12, 12);
+    nv != slider15 ? ( slider15 = nv; mark_dirty(16384); );
+    rk_role_col(1, 1, 0.50, 0.55, 0.65);
+    rk_knob_draw(sk_kp, kx, ky, r, slider15, -12, 12, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 9, bg_r, bg_g, bg_b);
+    s = "OUT"; tint = 0;
+  ) : i == 1 ? (
+    m = km + 16*KS;
+    nv = ssl_knob_interact(m, kx, ky, r, slider17, -12, 6, 0, 37); nv = clamp(floor(nv*10 + 0.5)/10, -12, 6);
+    nv != slider17 ? ( slider17 = nv; mark_dirty(65536); );
+    rk_knob_draw(sk_kp, kx, ky, r, eq4_gpos(slider17), 0, 1, 0.5, m[0], lsr, lsg, lsb, 9, bg_r, bg_g, bg_b);
+    s = "LS"; en = ls_en; cr = lsr; cg = lsg; cb = lsb;
+  ) : i == 2 ? (
+    m = km + 3*KS;
+    nv = ssl_knob_interact(m, kx, ky, r, slider4, -12, 6, 0, 37); nv = clamp(floor(nv*10 + 0.5)/10, -12, 6);
+    nv != slider4 ? ( slider4 = nv; mark_dirty(8); );
+    rk_knob_draw(sk_kp, kx, ky, r, eq4_gpos(slider4), 0, 1, 0.5, m[0], bc1r, bc1g, bc1b, 9, bg_r, bg_g, bg_b);
+    s = "B1"; en = b1_en; cr = bc1r; cg = bc1g; cb = bc1b;
+  ) : i == 3 ? (
+    m = km + 6*KS;
+    nv = ssl_knob_interact(m, kx, ky, r, slider7, -12, 6, 0, 37); nv = clamp(floor(nv*10 + 0.5)/10, -12, 6);
+    nv != slider7 ? ( slider7 = nv; mark_dirty(64); );
+    rk_knob_draw(sk_kp, kx, ky, r, eq4_gpos(slider7), 0, 1, 0.5, m[0], bc2r, bc2g, bc2b, 9, bg_r, bg_g, bg_b);
+    s = "B2"; en = b2_en; cr = bc2r; cg = bc2g; cb = bc2b;
+  ) : i == 4 ? (
+    m = km + 9*KS;
+    nv = ssl_knob_interact(m, kx, ky, r, slider10, -12, 6, 0, 37); nv = clamp(floor(nv*10 + 0.5)/10, -12, 6);
+    nv != slider10 ? ( slider10 = nv; mark_dirty(512); );
+    rk_knob_draw(sk_kp, kx, ky, r, eq4_gpos(slider10), 0, 1, 0.5, m[0], bc3r, bc3g, bc3b, 9, bg_r, bg_g, bg_b);
+    s = "B3"; en = b3_en; cr = bc3r; cg = bc3g; cb = bc3b;
+  ) : i == 5 ? (
+    m = km + 12*KS;
+    nv = ssl_knob_interact(m, kx, ky, r, slider13, -12, 6, 0, 37); nv = clamp(floor(nv*10 + 0.5)/10, -12, 6);
+    nv != slider13 ? ( slider13 = nv; mark_dirty(4096); );
+    rk_knob_draw(sk_kp, kx, ky, r, eq4_gpos(slider13), 0, 1, 0.5, m[0], bc4r, bc4g, bc4b, 9, bg_r, bg_g, bg_b);
+    s = "B4"; en = b4_en; cr = bc4r; cg = bc4g; cb = bc4b;
+  ) : (
+    m = km + 18*KS;
+    nv = ssl_knob_interact(m, kx, ky, r, slider19, -12, 6, 0, 37); nv = clamp(floor(nv*10 + 0.5)/10, -12, 6);
+    nv != slider19 ? ( slider19 = nv; mark_dirty(262144); );
+    rk_knob_draw(sk_kp, kx, ky, r, eq4_gpos(slider19), 0, 1, 0.5, m[0], hsr, hsg, hsb, 9, bg_r, bg_g, bg_b);
+    s = "HS"; en = hs_en; cr = hsr; cg = hsg; cb = hsb;
+  );
+  // the name under the knob; a click on it switches the band (OUT has no switch)
+  rkth_font(1,f,'b'); gfx_measurestr(s, tw, th);
+  px = floor(kx - tw*0.5); py = floor(ky + r*1.06 + 2); pw = tw + 6; ph = th + 2;
+  hov = i != 8 && mx >= px - 3 && mx <= px - 3 + pw && my >= py - 1 && my <= py - 1 + ph && !rk_menu_open;
+  hov ? ( gfx_set(cr, cg, cb, 0.15); gfx_rect(px - 3, py - 1, pw, ph); );
+  !en ? gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.5)
+      : tint ? ( eq4_ostr(px, py, s); gfx_set(cr*eq4_nk, cg*eq4_nk, cb*eq4_nk, 1); )
+             : gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
+  gfx_x = px; gfx_y = py; gfx_drawstr(s);
+  !en ? ( gfx_set(0.45, 0.45, 0.48, 0.5); gfx_line(px, py + th*0.5, px + tw, py + th*0.5); );
+  lmb_down && hov ? (
+    i == 0 ? hpf_en = !hpf_en : i == 1 ? ls_en = !ls_en : i == 2 ? b1_en = !b1_en : i == 3 ? b2_en = !b2_en :
+    i == 4 ? b3_en = !b3_en : i == 5 ? b4_en = !b4_en : i == 6 ? hs_en = !hs_en : lpf_en = !lpf_en;
+  );
+  // R at the knob's right shoulder: the shelves and the four bands, as in the strip
+  tint ? (
+    rw = max(14, r*0.42); rh = max(10, r*0.34); rx = kx + r*0.98; ry = ky - r*1.08;
+    draw_rst_btn(rx, ry, rw, rh, cr, cg, cb) ? ( i == 1 ? reset_shelf(5) : i == 6 ? reset_shelf(6) : reset_band(i - 1); );
+  );
+);
+function eq4_knob_grid(sx, sy, sw, sh, c, r) local(rows, cw, ch, i, row, col, n, f, tw, th) (
+  eq4_nk = 0.299 * bg_r + 0.587 * bg_g + 0.114 * bg_b > 0.5 ? 0.75 : 1;   // a light face: see eq4_ostr
+  rows = ceil(9 / c); cw = sw / c; ch = sh / rows;
+  f = max(10, min(floor(r * 0.5), floor(20*ret)));
+  rkth_font(1,f,'b'); gfx_measurestr("B1", tw, th);
+  gfx_set(0.15, 0.18, 0.22, 0.5);
+  i = 1; loop(rows - 1, gfx_line(sx + 3, floor(sy + ch*i), sx + sw - 3, floor(sy + ch*i)); i += 1; );
+  i = 0;
+  loop(9,
+    row = floor(i / c); col = i - row*c;
+    n = row == rows - 1 ? 9 - c*(rows - 1) : c;                // the last row may be short: it is centred
+    eq4_grid_cell(i, floor(sx + (col + 0.5 + (c - n)*0.5) * cw), floor(sy + row*ch + (ch - (2.14*r + th + 4))*0.5 + 1.08*r), r, f);
+    i += 1;
+  );
 );
 
 // Linear magnitude → dB (20/ln(10) = 8.6858...); floor at -140dB
@@ -574,7 +972,7 @@ function eq4_dv_draw(mem, bx, by, bw, bh, lbl, valstr, ar, ag, ab)
   gfx_rect(bx, by, bw, 1); gfx_rect(bx, by+bh-1, bw, 1);
   gfx_rect(bx, by, 1, bh); gfx_rect(bx+bw-1, by, 1, bh);
   mem[1] ? ( gfx_set(ar, ag, ab, 0.9); gfx_rect(bx+1, by+bh-2, bw-2, 2); );
-  gfx_setfont(1, "Arial", _gx_fnt_s);
+  rkth_font(1,_gx_fnt_s,0);
   gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
   gfx_measurestr(lbl, tw, th);
   gfx_x = bx + 4*ret; gfx_y = by + (bh - th)/2; gfx_drawstr(lbl);
@@ -621,12 +1019,12 @@ function eq4_band_panel(dvbase)
   hdr_y = py + 4*ret;
   gfx_set(_gx_scr, _gx_scg, _gx_scb, 1);
   gfx_circle(px + 10*ret, hdr_y + 6*ret, 4*ret, 1);
-  gfx_setfont(1, "Arial", _gx_fnt_s, 'b');
+  rkth_font(1,_gx_fnt_s,'b');
   gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
   gfx_x = px + 18*ret; gfx_y = hdr_y + 1*ret; gfx_drawstr(#_gx_snm);
 
   // prev / next arrows (rightmost)
-  gfx_setfont(1, "Arial", _gx_fnt_s, 'b');
+  rkth_font(1,_gx_fnt_s,'b');
   bx2 = px + pw - 16*ret;
   bhov = mx >= bx2 && mx <= bx2+14*ret && my >= py && my <= py+16*ret;
   gfx_set(_th_td_r, _th_td_g, _th_td_b, bhov?1:0.6);
@@ -694,7 +1092,7 @@ function eq4_info_box(ib_idx, cxm, top_y, fnt) local(tw, th) (
   (slider14>=1000?sprintf(#ib,"LPF %.1fkHz",slider14/1000):sprintf(#ib,"LPF %dHz",slider14));
   // Bold from 10 px only: a bold 8-9 px "5" draws as a "6" (wiki 4.7), and the
   // embedded caller can go down to 8.
-  gfx_setfont(1,"Arial",fnt,fnt>=10?'b':0);
+  rkth_font(1,fnt,fnt>=10?'b':0);
   gfx_measurestr(#ib,tw,th);
   ib_x=max(1,min(gfx_w-tw-6,cxm-tw/2));
   ib_y=top_y;
@@ -718,7 +1116,7 @@ function eq4_band_card(cx, cy, cw, ch, s, dvbase, ledslot)
   gfx_rect(cx, cy, 1, ch); gfx_rect(cx+cw-1, cy, 1, ch);
 
   hdr_h2 = 16*ret;
-  gfx_setfont(1, "Arial", _gx_fnt_s, 'b');
+  rkth_font(1,_gx_fnt_s,'b');
   _gx_sen ? gfx_set(_gx_scr, _gx_scg, _gx_scb, 1)
           : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.7);
   gfx_x = cx + 6*ret; gfx_y = cy + 6*ret; gfx_drawstr(#_gx_snm);
@@ -764,7 +1162,7 @@ function eq4_filter_chip(cx, cy, cw, ch, s, dvslot, ledslot)
   nv = btn_led_interact(dvm + ledslot*KS, led_x, led_y, 3.5*ret, _gx_sen);
   nv != _gx_sen ? ( eq4_sel_toggle(s); eq4_sel_load(s); );
   btn_led_draw(led_x, led_y, 3.5*ret, _gx_sen, "", dvm[ledslot*KS], 0.62, 0.66, 0.74, 0);
-  gfx_setfont(1, "Arial", _gx_fnt_s, 'b');
+  rkth_font(1,_gx_fnt_s,'b');
   _gx_sen ? gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1)
           : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.7);
   gfx_x = cx + 17*ret; gfx_y = cy + 4*ret; gfx_drawstr(#_gx_snm);
@@ -1100,7 +1498,10 @@ eq4_update_outgain();
 @serialize
 // Prevents REAPER from zeroing variables before @init
 file_var(0, gui_mode);
+gui_mode != 2 ? eq4_fold = 0;   // only the KNOBS view folds: a state from before slider27 must not read as folded (see slider27)
 file_var(0, emb_mode);
+// the eight switches: sliders 28-35 now, kept HERE too, in place, so a state from before them still loads
+// (⛔ never move or drop these eight lines: every older project's saved state has them at this spot)
 file_var(0, ls_en);
 file_var(0, b1_en);
 file_var(0, b2_en);
@@ -1120,7 +1521,7 @@ file_var(0, rk_ps_inited);
 // rk_theme's own hooks, after everything this plugin has ever written (older blobs end above them):
 rkth_self_serialize();   // the theme this instance painted itself (no bridge)
 rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
-
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above
 
 @slider
 // Slider targets are updated by REAPER; @block handles smoothing + recalc.
@@ -1189,6 +1590,7 @@ meter_process_sample(spl0, spl1);
 // gets ~252 px at a strip's ~84 px (3x, like the 3-Band) instead of ~126: its
 // seven rows need ~250 px before the knobs reach a ~12 px radius.
 @gfx 200 600
+rkth_text_rows(0, 1, 564, 469);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
 gfx_clear = 0x443D38;
 // EON theme: the set's band in Swing_Media_Transfer (up to 1.5.1 a mirror in ReaKit4BEQ); follow the theme's bg +
 // knob STYLE (the bg-var draw propagates automatically). Per-band/shelf colours
@@ -1298,7 +1700,7 @@ gfx_ext_flags & 1 ? (
     erb_hov?gfx_set(0.50,0.22,0.18,0.90):gfx_set(0.25,0.15,0.12,0.75);
     gfx_rect(erb_x,erb_y,erb_w,erb_h);
     gfx_set(0.92,0.92,0.95,1);
-    gfx_setfont(1,"Arial",floor(max(9,min(erb_h*0.6,11))*ret),'b');
+    rkth_font(1,floor(max(9,min(erb_h*0.6,11))*ret),'b');
     gfx_measurestr("RESET",tw,th);
     gfx_x=erb_x+(erb_w-tw)/2; gfx_y=erb_y+(erb_h-th)/2; gfx_drawstr("RESET");
     lmb_down&&erb_hov ? do_reset();
@@ -1309,7 +1711,7 @@ gfx_ext_flags & 1 ? (
     etb_hov?gfx_set(0.35,0.45,0.60,0.90):gfx_set(0.20,0.25,0.35,0.75);
     gfx_rect(etb_x,etb_y,etb_w,etb_h);
     gfx_set(0.92,0.92,0.95,1);
-    gfx_setfont(1,"Arial",floor(max(8,min(etb_h*0.6,12))*ret),'b');
+    rkth_font(1,floor(max(8,min(etb_h*0.6,12))*ret),'b');
     gfx_measurestr("KNOBS",tw,th);
     gfx_x=etb_x+(etb_w-tw)/2; gfx_y=etb_y+(etb_h-th)/2; gfx_drawstr("KNOBS");
     lmb_down&&etb_hov ? emb_mode=1;
@@ -1328,221 +1730,7 @@ gfx_ext_flags & 1 ? (
     // knobs, labels and buttons it is armed at the end so a click opens the window.
     emb_widget_active = (mx >= gfx_w - 16*ret && mx <= gfx_w - 4*ret && my >= 2*ret && my <= 14*ret);   // link badge
 
-    // ── EMBEDDED KNOB STRIP (7 rows, console order: high→low) ──
-    // Rows fit what they hold (2026-09-28, user: the strip "looks squashed").
-    // It was seven equal rows of gfx_h/7 -- ~18 px at a strip's ~84 x 126 under
-    // the old 200x300 aspect -- so every knob (10 px radius at least) ran over
-    // its row and the NODES button sat under the HPF/LPF knobs. Now a top band
-    // holds NODES, then HPF + LPF with their names under them; five band rows
-    // hold a knob each (name left, R right); a bottom band holds LS + OUT with
-    // their names under them. The knob radius is solved from the height those
-    // leave (the side pairs at 0.85 of it), capped by the width, so a taller
-    // strip (the @gfx aspect) grows the knobs; the band rows share what is left.
-    mcp_cx = gfx_w * 0.5;
-    mcp_lf = max(10, floor(min(gfx_w * 0.12, 11) * ret));
-    gfx_setfont(1,"Arial",mcp_lf,'b'); gfx_measurestr("HPF",tw,mcp_lh);
-    etb_w=max(36,gfx_w*0.25); etb_h=14;
-    // top band 3+etb_h+3 + 2hr + 1+lh+3; bottom band 3 + 2hr + 1+lh+3; rows 2r+6
-    mcp_r = (gfx_h - (3+etb_h+3 + 1+mcp_lh+3) - 5*6 - (3 + 1+mcp_lh+3)) / (2*0.85 + 5*2 + 2*0.85);
-    mcp_r = max(6, min(mcp_r, gfx_w * 0.22));
-    hr = mcp_r*0.85;
-    mcp_top_h = 3+etb_h+3 + 2*hr + 1+mcp_lh+3;
-    mcp_bot_h = 3 + 2*hr + 1+mcp_lh+3;
-    mcp_row_h = (gfx_h - mcp_top_h - mcp_bot_h) / 5;
-
-    // Toggle button (centered top)
-    etb_x=(gfx_w-etb_w)/2; etb_y=3;
-    etb_hov=mx>=etb_x&&mx<=etb_x+etb_w&&my>=etb_y&&my<=etb_y+etb_h;
-    etb_hov?gfx_set(0.35,0.45,0.60,0.90):gfx_set(0.20,0.25,0.35,0.75);
-    gfx_rect(etb_x,etb_y,etb_w,etb_h);
-    gfx_set(0.92,0.92,0.95,1);
-    gfx_setfont(1,"Arial",floor(max(9,min(etb_h*0.6,11))*ret),'b');
-    gfx_measurestr("NODES",tw,th);
-    gfx_x=etb_x+(etb_w-tw)/2; gfx_y=etb_y+(etb_h-th)/2; gfx_drawstr("NODES");
-    lmb_down&&etb_hov ? emb_mode=0;
-    emb_widget_active |= etb_hov;
-
-    // Row dividers
-    gfx_set(0.15,0.18,0.22,0.5);
-    // _gx_i: @gfx-private loop var — global `i` is audio-side scratch
-    // (rk_gmem_link) and must never be written from this thread
-    _gx_i=0; loop(6, gfx_line(3,mcp_top_h+mcp_row_h*_gx_i,gfx_w-3,mcp_top_h+mcp_row_h*_gx_i); _gx_i+=1; );
-
-    // Reset button sizing (small)
-    erw=max(14,mcp_r*0.55); erh=max(10,mcp_r*0.45);
-
-    // Row 0: HPF + LPF side by side, under the NODES button
-    ky=3+etb_h+3+hr;
-    hcx=gfx_w*0.28; lcx=gfx_w*0.72;
-
-    m=km+0*KS;
-    nv=eq4_knob_log(m,hcx,ky,hr, slider1,20,800, 20, 17);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv+0.5); nv=clamp(nv,20,800);
-    nv!=slider1?(slider1=nv;mark_dirty(1););
-    rk_role_col(2, 1, 0.50, 0.50, 0.55);  // HPF — frequency role
-    rk_knob_draw(sk_kp,hcx,ky,hr, log(slider1),log(20),log(800), 0,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
-    gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("HPF",tw,th);
-    pl_x=hcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
-    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
-    emb_widget_active |= pl_hov;
-    pl_hov?(gfx_set(0.50,0.50,0.55,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
-    hpf_en?gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
-    gfx_x=hcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("HPF");
-    !hpf_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(hcx-tw/2,ky+hr+1+th/2,hcx+tw/2,ky+hr+1+th/2););
-    lmb_down&&pl_hov?hpf_en=!hpf_en;
-
-    m=km+13*KS;
-    nv=eq4_knob_log(m,lcx,ky,hr, slider14,400,22000, 22000, 9);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv+0.5); nv=clamp(nv,400,22000);
-    nv!=slider14?(slider14=nv;mark_dirty(8192););
-    rk_role_col(2, 1, 0.50, 0.50, 0.55);  // LPF — frequency role
-    rk_knob_draw(sk_kp,lcx,ky,hr, log(slider14),log(400),log(22000), 0,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
-    gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("LPF",tw,th);
-    pl_x=lcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
-    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
-    emb_widget_active |= pl_hov;
-    pl_hov?(gfx_set(0.50,0.50,0.55,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
-    lpf_en?gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
-    gfx_x=lcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("LPF");
-    !lpf_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(lcx-tw/2,ky+hr+1+th/2,lcx+tw/2,ky+hr+1+th/2););
-    lmb_down&&pl_hov?lpf_en=!lpf_en;
-
-    // Row 1: Hi Shelf (top of EQ — highs first)
-    ky=mcp_top_h+mcp_row_h*0.5; m=km+18*KS;
-    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider19,-12,6, 0, 37);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
-    nv!=slider19?(slider19=nv;mark_dirty(262144););
-    // 12/18 = value-anchored sym: 0 dB anchor on the -12..+6 range
-    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider19,-12,6, 12/18,m[0], hsr,hsg,hsb, 9, bg_r, bg_g, bg_b);
-    gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("HS",tw,th);
-    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
-    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
-    emb_widget_active |= pl_hov;
-    pl_hov?(gfx_set(hsr,hsg,hsb,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
-    hs_en?gfx_set(hsr,hsg,hsb,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
-    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("HS");
-    !hs_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
-    lmb_down&&pl_hov?hs_en=!hs_en;
-    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, hsr,hsg,hsb) ? reset_shelf(6);
-    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
-
-    // Row 2: Band 4 (highest band)
-    ky=mcp_top_h+mcp_row_h*1.5; m=km+12*KS;
-    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider13,-12,6, 0, 37);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
-    nv!=slider13?(slider13=nv;mark_dirty(4096););
-    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider13,-12,6, 12/18,m[0], bc4r,bc4g,bc4b, 9, bg_r, bg_g, bg_b);
-    gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("B4",tw,th);
-    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
-    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
-    emb_widget_active |= pl_hov;
-    pl_hov?(gfx_set(bc4r,bc4g,bc4b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
-    b4_en?gfx_set(bc4r,bc4g,bc4b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
-    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("B4");
-    !b4_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
-    lmb_down&&pl_hov?b4_en=!b4_en;
-    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, bc4r,bc4g,bc4b) ? reset_band(4);
-    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
-
-    // Row 3: Band 3
-    ky=mcp_top_h+mcp_row_h*2.5; m=km+9*KS;
-    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider10,-12,6, 0, 37);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
-    nv!=slider10?(slider10=nv;mark_dirty(512););
-    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider10,-12,6, 12/18,m[0], bc3r,bc3g,bc3b, 9, bg_r, bg_g, bg_b);
-    gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("B3",tw,th);
-    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
-    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
-    emb_widget_active |= pl_hov;
-    pl_hov?(gfx_set(bc3r,bc3g,bc3b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
-    b3_en?gfx_set(bc3r,bc3g,bc3b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
-    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("B3");
-    !b3_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
-    lmb_down&&pl_hov?b3_en=!b3_en;
-    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, bc3r,bc3g,bc3b) ? reset_band(3);
-    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
-
-    // Row 4: Band 2
-    ky=mcp_top_h+mcp_row_h*3.5; m=km+6*KS;
-    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider7,-12,6, 0, 37);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
-    nv!=slider7?(slider7=nv;mark_dirty(64););
-    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider7,-12,6, 12/18,m[0], bc2r,bc2g,bc2b, 9, bg_r, bg_g, bg_b);
-    gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("B2",tw,th);
-    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
-    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
-    emb_widget_active |= pl_hov;
-    pl_hov?(gfx_set(bc2r,bc2g,bc2b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
-    b2_en?gfx_set(bc2r,bc2g,bc2b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
-    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("B2");
-    !b2_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
-    lmb_down&&pl_hov?b2_en=!b2_en;
-    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, bc2r,bc2g,bc2b) ? reset_band(2);
-    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
-
-    // Row 5: Band 1 (lowest band)
-    ky=mcp_top_h+mcp_row_h*4.5; m=km+3*KS;
-    nv=ssl_knob_interact(m,mcp_cx,ky,mcp_r, slider4,-12,6, 0, 37);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
-    nv!=slider4?(slider4=nv;mark_dirty(8););
-    rk_knob_draw(sk_kp,mcp_cx,ky,mcp_r, slider4,-12,6, 12/18,m[0], bc1r,bc1g,bc1b, 9, bg_r, bg_g, bg_b);
-    gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("B1",tw,th);
-    pl_x=1; pl_y=ky-th/2-1; pl_w=tw+4; pl_h=th+2;
-    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
-    emb_widget_active |= pl_hov;
-    pl_hov?(gfx_set(bc1r,bc1g,bc1b,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
-    b1_en?gfx_set(bc1r,bc1g,bc1b,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
-    gfx_x=3; gfx_y=ky-th/2; gfx_drawstr("B1");
-    !b1_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(3,ky,3+tw,ky););
-    lmb_down&&pl_hov?b1_en=!b1_en;
-    draw_rst_btn(gfx_w-erw-2, ky-erh/2, erw,erh, bc1r,bc1g,bc1b) ? reset_band(1);
-    emb_widget_active |= mx>=gfx_w-erw-2&&mx<=gfx_w-2&&my>=ky-erh/2&&my<=ky+erh/2;   // R button
-
-    // Row 6: Lo Shelf + Output side by side
-    ky=gfx_h-mcp_bot_h+3+hr;
-    hcx=gfx_w*0.32; lcx=gfx_w*0.72;
-
-    m=km+16*KS;
-    nv=ssl_knob_interact(m,hcx,ky,hr, slider17,-12,6, 0, 37);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,6);
-    nv!=slider17?(slider17=nv;mark_dirty(65536););
-    rk_knob_draw(sk_kp,hcx,ky,hr, slider17,-12,6, 12/18,m[0], lsr,lsg,lsb, 9, bg_r, bg_g, bg_b);
-    gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("LS",tw,th);
-    pl_x=hcx-tw/2-2; pl_y=ky+hr; pl_w=tw+4; pl_h=th+2;
-    pl_hov=mx>=pl_x&&mx<=pl_x+pl_w&&my>=pl_y&&my<=pl_y+pl_h;
-    emb_widget_active |= pl_hov;
-    pl_hov?(gfx_set(lsr,lsg,lsb,0.15);gfx_rect(pl_x,pl_y,pl_w,pl_h););
-    ls_en?gfx_set(lsr,lsg,lsb,1):gfx_set(_th_td_r,_th_td_g,_th_td_b,0.5);
-    gfx_x=hcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("LS");
-    !ls_en?(gfx_set(0.45,0.45,0.48,0.5);gfx_line(hcx-tw/2,ky+hr+1+th/2,hcx+tw/2,ky+hr+1+th/2););
-    lmb_down&&pl_hov?ls_en=!ls_en;
-
-    m=km+14*KS;
-    nv=ssl_knob_interact(m,lcx,ky,hr, slider15,-12,12, 0, 49);
-    emb_widget_active |= m[6];   // knob hovered or dragging
-    nv=floor(nv*10+0.5)/10; nv=clamp(nv,-12,12);
-    nv!=slider15?(slider15=nv;mark_dirty(16384););
-    rk_role_col(1, 1, 0.50, 0.55, 0.65);  // OUTPUT GAIN — gain role
-    rk_knob_draw(sk_kp,lcx,ky,hr, slider15,-12,12, 1,m[0], sk_kbr,sk_kbg,sk_kbb, 9, bg_r, bg_g, bg_b);
-    gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1); gfx_setfont(1,"Arial",mcp_lf,'b');
-    gfx_measurestr("OUT",tw,th);
-    gfx_x=lcx-tw/2; gfx_y=ky+hr+1; gfx_drawstr("OUT");
+    eq4_knob_strip(0, 0, gfx_w, gfx_h, 1);
 
     !emb_widget_active ? gfx_ext_flags |= 0x200;   // dead space: a click opens the window
   );
@@ -1568,7 +1756,41 @@ gfx_ext_flags & 1 ? (
   // fixed-pixel body. The embedded branch never reaches this line, so the
   // strip keeps the pure HiDPI ret. (Node discs come from the shared
   // rk_curve painter and size from the curve width on their own.)
+  // ── The KNOBS view's fold: this frame's state (the layout is further down) ──
+  // eq4_fst is the face's own word (folded or not). After a gap -- a new instance, a reopened project, the window
+  // was shut -- the slider is the truth; while the window shows, the face's word is, and it is written back over
+  // the slider every frame (rk_drawer's rule: an undo of another edit puts the slider back with the whole chunk).
+  eq4_now = time_precise();
+  eq4_now - eq4_fseen > 0.5 ? ( eq4_fst = eq4_fold >= 0.5; eq4_ft = 0; eq4_vpend = 0; eq4_rq_seen = gmem[RKDR_BASE + 5]; );
+  eq4_fseen = eq4_now;
+  // Too narrow for a graph beside the knobs (200 px of it at least)? Asked with the scale a window of this HEIGHT
+  // has at the face's own shape (564 x 469, so the height / 399), not with the scale below, which a narrow window
+  // pulls down to 1: the knobs then keep their size when EON Floatter takes the graph's width off the window, and
+  // nothing in the column moves.
+  eq4_gw = floor(24*ret);   // the fold handle's gutter: Swing's 24 px (FB_GUTTER_W), with the screen's scale only
+  eq4_rh = ret * max(1, min(3, gfx_h / (399*ret)));
+  eq4_narrow = gfx_w - floor(max(130*eq4_rh, (gfx_h - 46*eq4_rh) / 3)) - eq4_gw < 200*eq4_rh;   // 46: the header and the bottom bar
+  // A change of view asked for while EON Floatter held the window narrow waits here until the window is wide
+  // again (or 1.2 s have passed and it never came), so the next view is never drawn in the narrow window.
+  eq4_vpend && (gui_mode != 2 || !eq4_narrow || eq4_now - eq4_ft > 1.2) ? ( gui_mode == 2 ? gui_mode = eq4_vnext; eq4_vpend = 0; );
+  // Does EON Floatter look after this window? (its list of served windows, rk_drawer's band; never in the dock,
+  // whose float is hidden.) Then a fold is the WINDOW's: Floatter narrows and widens it.
+  eq4_srv = 0;
+  gui_mode == 2 ? (
+    eq4_plc_p = 0; eq4_plc_f = 0; eq4_plc_t = get_host_placement(eq4_plc_p, eq4_plc_f);
+    eq4_srv = rkdr_alive(RKDR_BASE) && rkdr_listed(RKDR_BASE + RKDR_FL, gmem[RKDR_BASE + 2], eq4_plc_t, eq4_plc_p);
+  );
+  // A script asks (the rigs; rk_drawer's request cells): the plugin at (+3 track, +4 chain position) folds or
+  // unfolds, once per change of +5, as a click on the handle does. One sent while the window was shut never fires.
+  eq4_rq = gmem[RKDR_BASE + 5];
+  eq4_rq != eq4_rq_seen ? (
+    eq4_rq_seen = eq4_rq;
+    gui_mode == 2 && !eq4_vpend && eq4_plc_t == gmem[RKDR_BASE + 3] && eq4_plc_p == gmem[RKDR_BASE + 4] ? (
+      eq4_fst = !eq4_fst; eq4_ft = eq4_srv ? eq4_now : 0;
+    );
+  );
   ret = ret * max(1, min(3, min(gfx_w / (480*ret), gfx_h / (300*ret))));
+  gui_mode == 2 && eq4_narrow ? ret = eq4_rh;
   _gx_fnt_s = max(9, floor(10*ret));
   rk_curve_font(max(9, floor(9*ret)));
 
@@ -1576,11 +1798,20 @@ gfx_ext_flags & 1 ? (
   hdr_h = 26*ret;
   gfx_set(bg_r*0.72, bg_g*0.72, bg_b*0.72, 1); gfx_rect(0,0,gfx_w,hdr_h);
   gfx_set(_th_tx_r,_th_tx_g,_th_tx_b,1);
-  gfx_setfont(1,"Arial",floor(max(10*ret,hdr_h*0.45)),'b');
-  gfx_x=10*ret; gfx_y=(hdr_h-12*ret)/2; gfx_drawstr("4-BAND EQ");
+  rkth_font(1,floor(max(10*ret,hdr_h*0.45)),'b');
   gfx_measurestr("4-BAND EQ",tw,th);
-  // double-click the name: the ReaKit FX dock (rk_theme). The box ends where the THEME toggle starts (thm_x below).
-  rkth_dock_name(0, 0, 10*ret + tw + 4*ret, hdr_h);
+  // A narrow window (the KNOBS view on its own invites one; Floatter can size a window under REAPER's own 489):
+  // the view button at the right edge is always there, and from the left the name, then the THEME chip, then
+  // each widget further down is left out once it would run under what is already placed (house rule 1.11: left
+  // out, never drawn over). Until 2026-12-15 only FFT, the meter and OUT asked; at 190 wide the gear, the clip
+  // light and RESET were drawn over the name and the chip.
+  eq4_vb_x = gfx_w - 58*ret;   // the view button's left edge (drawn below: vb_w 52 + 6)
+  eq4_name_on = 10*ret + tw + 4*ret <= eq4_vb_x;
+  eq4_name_on ? (
+    gfx_x=10*ret; gfx_y=(hdr_h-12*ret)/2; gfx_drawstr("4-BAND EQ");
+    // double-click the name: the ReaKit FX dock (rk_theme). The box ends where the THEME toggle starts (thm_x below).
+    rkth_dock_name(0, 0, 10*ret + tw + 4*ret, hdr_h);
+  );
 
   // ▸EON appearance cluster (shared lib): THEME · KNOB chips, no VU/SYNC
   // (has_vu = 0). Interaction runs INSIDE rkth_cluster FIRST — an open
@@ -1594,40 +1825,57 @@ gfx_ext_flags & 1 ? (
   // 18px with 11px text, this header's buttons are 16px with 9px bold text,
   // so the cluster runs at 16/18 of ret and lands on the same height and
   // (11*16/18)|0 = 9px text as RESET / CURVE beside it.
-  rkth_scale = ret*16/18;
+  // House rule 1.11 (2026-12-15): the header's words are bold, and bold reads badly under 10 (wiki 4.7), so the
+  // chip runs at 10/11 of ret (10 px text) and FFT / RESET / CURVE below are 10 too (they were 9, 8, 9, 9).
+  rkth_scale = ret*10/11;
   thm_x = 10*ret + tw + 10*ret;
   // NAME BAR row: opt-in, per instance. rkth_namebar() every frame so the
   // chip tracks the slider even when it is changed from REAPER's own param
   // list; the cluster never writes a host slider, it surfaces the pick.
   rkth_namebar(eq4_name_bar);
-  rkth_cluster_hdr(thm_x, (hdr_h - ((RKTH_H_CHIP*rkth_scale)|0))/2, 0, 0);
+  rkth_fl_lift = floor(20*ret);   // the FLOATTER bar (rk_theme) stands above the bar along the bottom (eq4_fb_h, below), not on it
+  // the chip's width before it is drawn (rkth_cluster_hdr's own sum), so it is never drawn and then taken away
+  gfx_setfont(1, "Arial", (RKTH_F_CHIP*rkth_scale)|0, 'b');   // rk_theme's own font for the chip (the TEXT rows do not reach it)
+  gfx_measurestr("▸THEME", eq4_tcw, eq4_tch);
+  eq4_thm_on = eq4_name_on && thm_x + eq4_tcw + 10*rkth_scale + 4*ret <= eq4_vb_x;
+  eq4_thm_on ? (
+    rkth_cluster_hdr(thm_x, (hdr_h - ((RKTH_H_CHIP*rkth_scale)|0))/2, 0, 0);
+  ) : (
+    rkth_fl_poll();   // the FLOATTER bar's click, which rkth_cluster_hdr would have polled
+    rkth_cl_open ? ( rkth_cl_open = 0; rkth_dd_open = 0; rkth_open = 0; );   // no chip, no panel hanging from it
+  );
   rkth_nb_pick >= 0 ? (
     eq4_name_bar = rkth_nb_pick; slider_automate(eq4_name_bar); rkth_nb_pick = -1;
   );
-  thm_right = thm_x + rkth_cl_hdr_w + 8*ret;
+  thm_right = eq4_thm_on ? thm_x + rkth_cl_hdr_w + 8*ret : eq4_name_on ? 10*ret + tw + 8*ret : 0;
 
   // ── Gear + Link badge (header, left of CLIP) ──
   rk_gear_r = max(5*ret, hdr_h * 0.20);
-  rk_gear_x = gfx_w - 146*ret;
+  rk_gear_x = gfx_w - 98*ret;
   rk_gear_y = hdr_h / 2;
-  rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, bc2r, bc2g, bc2b, mx, my, lmb_down);
   rk_badge_sz = max(9*ret, hdr_h * 0.36);
-  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5*ret, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, bc2r, bc2g, bc2b, mx, my, lmb_down);
+  eq4_gear_on = rk_gear_x - rk_badge_sz - 5*ret >= thm_right;
+  eq4_gear_on ? (
+    rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, bc2r, bc2g, bc2b, mx, my, lmb_down);
+    rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5*ret, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, bc2r, bc2g, bc2b, mx, my, lmb_down);
+  ) : ( rk_menu_open = 0; );   // no gear, so its menu shuts
 
   // CLIP indicator (click to clear)
-  cl_r=5*ret; cl_x=gfx_w-118*ret; cl_y=hdr_h/2;
-  cl_hov=dist(mx,my,cl_x,cl_y)<cl_r*2;
-  lmb_down&&cl_hov ? clip_flag=0;
-  clip_flag?(
-    gfx_set(1.0,0.15,0.10,1); gfx_circle(cl_x,cl_y,cl_r,1);
-    gfx_set(1.0,0.4,0.3,0.5); gfx_circle(cl_x,cl_y,cl_r+2*ret,0);
-  ):(
-    gfx_set(0.25,0.12,0.10,1); gfx_circle(cl_x,cl_y,cl_r,1);
+  cl_r=5*ret; cl_x=gfx_w-70*ret; cl_y=hdr_h/2;
+  cl_x - cl_r*2 >= thm_right ? (
+    cl_hov=dist(mx,my,cl_x,cl_y)<cl_r*2;
+    lmb_down&&cl_hov ? clip_flag=0;
+    clip_flag?(
+      gfx_set(1.0,0.15,0.10,1); gfx_circle(cl_x,cl_y,cl_r,1);
+      gfx_set(1.0,0.4,0.3,0.5); gfx_circle(cl_x,cl_y,cl_r+2*ret,0);
+    ):(
+      gfx_set(0.25,0.12,0.10,1); gfx_circle(cl_x,cl_y,cl_r,1);
+    );
   );
 
   // FFT chip (analyzer on/off — writes hidden slider23)
   fftc_w=26*ret; fftc_h=14*ret;
-  fftc_x=gfx_w-176*ret-fftc_w; fftc_y=(hdr_h-fftc_h)/2;
+  fftc_x=gfx_w-128*ret-fftc_w; fftc_y=(hdr_h-fftc_h)/2;
   fftc_hov=0;
   gfx_w > 360*ret && fftc_x >= thm_right ? (
     fftc_hov=mx>=fftc_x&&mx<=fftc_x+fftc_w&&my>=fftc_y&&my<=fftc_y+fftc_h;
@@ -1637,19 +1885,19 @@ gfx_ext_flags & 1 ? (
     gfx_rect(fftc_x,fftc_y,fftc_w,fftc_h);
     slider23 ? gfx_set(0.06,0.07,0.10,0.9)
              : gfx_set(_th_td_r,_th_td_g,_th_td_b,fftc_hov?1:0.7);
-    gfx_setfont(1,"Arial",floor(max(8,8)*ret),'b');
+    rkth_font(1,floor(10*ret),'b');
     gfx_measurestr("FFT",tw,th);
     gfx_x=fftc_x+(fftc_w-tw)/2; gfx_y=fftc_y+(fftc_h-th)/2; gfx_drawstr("FFT");
   );
 
   // Stereo peak meter (header)
-  gfx_w > 460*ret && gfx_w-286*ret >= thm_right ? (
-    eq4_hmeter(gfx_w-286*ret, (hdr_h-10*ret)/2, 74*ret, 10*ret);
+  gfx_w > 460*ret && gfx_w-238*ret >= thm_right ? (
+    eq4_hmeter(gfx_w-238*ret, (hdr_h-10*ret)/2, 74*ret, 10*ret);
   );
 
   // OUT gain value-drag field (dv slot 3)
   outf_w=58*ret; outf_h=16*ret;
-  outf_x=gfx_w-354*ret; outf_y=(hdr_h-outf_h)/2;
+  outf_x=gfx_w-306*ret; outf_y=(hdr_h-outf_h)/2;
   gfx_w > 300*ret && outf_x >= thm_right ? (
     m = dvm + 3*KS;
     nv = eq4_dv_interact(m, outf_x, outf_y, outf_w, outf_h, slider15, -12, 12, 0, 0);
@@ -1659,28 +1907,29 @@ gfx_ext_flags & 1 ? (
     eq4_dv_draw(m, outf_x, outf_y, outf_w, outf_h, "OUT", #_gx_val, 0.50, 0.55, 0.65);
   );
 
-  // RESET
-  rb_w=42*ret; rb_h=16*ret;
-  rb_x=gfx_w-rb_w-62*ret; rb_y=(hdr_h-rb_h)/2;
-  rb_hov=mx>=rb_x&&mx<=rb_x+rb_w&&my>=rb_y&&my<=rb_y+rb_h;
-  rb_hov?gfx_set(0.55,0.25,0.22,1):gfx_set(0.35,0.22,0.20,1);
-  gfx_rect(rb_x,rb_y,rb_w,rb_h);
-  gfx_set(0.90,0.88,0.85,1);
-  gfx_setfont(1,"Arial",floor(max(9,9)*ret),'b');
-  gfx_measurestr("RESET",tw,th);
-  gfx_x=rb_x+(rb_w-tw)/2; gfx_y=rb_y+(rb_h-th)/2; gfx_drawstr("RESET");
-  lmb_down&&rb_hov ? do_reset();
+  // (RESET stood here, against the view button, until 2026-12-15: it is in the bar along the bottom now, alone,
+  // and wants a double-click. What stood left of it moved right by its 48 px.)
 
   // View toggle
   vb_w=52*ret; vb_h=16*ret;
   vb_x=gfx_w-vb_w-6*ret; vb_y=(hdr_h-vb_h)/2;
   vb_hov=mx>=vb_x&&mx<=vb_x+vb_w&&my>=vb_y&&my<=vb_y+vb_h;
-  lmb_down&&vb_hov ? gui_mode=1-gui_mode;
+  // CURVE (1) -> STRIP (0) -> KNOBS (2) -> CURVE. The numbers are what a saved project holds: 2 is new, and a
+  // copy from before KNOBS shows a saved 2 as STRIP.
+  // (folded in a window EON Floatter narrowed: the graph comes back first, the next view once the window is wide)
+  lmb_down&&vb_hov ? (
+    gui_mode==2 && eq4_fst && eq4_srv && eq4_narrow ? (
+      eq4_fst = 0; eq4_ft = eq4_now; eq4_vnext = 1; eq4_vpend = 1;
+    ) : !eq4_vpend ? gui_mode = gui_mode==1 ? 0 : gui_mode==0 ? 2 : 1;
+  );
   gui_mode?gfx_set(0.28,0.52,0.82,1):gfx_set(0.25,0.27,0.32,1);
   gfx_rect(vb_x,vb_y,vb_w,vb_h);
   gfx_set(0.92,0.92,0.94,1);
-  gfx_setfont(1,"Arial",floor(max(9,9)*ret),'b');
-  gui_mode?(
+  rkth_font(1,floor(10*ret),'b');
+  gui_mode==2?(
+    gfx_measurestr("KNOBS",tw,th);
+    gfx_x=vb_x+(vb_w-tw)/2; gfx_y=vb_y+(vb_h-th)/2; gfx_drawstr("KNOBS");
+  ):gui_mode?(
     gfx_measurestr("CURVE",tw,th);
     gfx_x=vb_x+(vb_w-tw)/2; gfx_y=vb_y+(vb_h-th)/2; gfx_drawstr("CURVE");
   ):(
@@ -1689,24 +1938,116 @@ gfx_ext_flags & 1 ? (
   );
   gfx_set(0.10,0.11,0.14,1); gfx_line(0,hdr_h-1,gfx_w,hdr_h-1);
 
-  body_y=hdr_h; body_h=gfx_h-hdr_h;
+  // The bar along the bottom: RESET's own space, at its right end, nothing beside it (the owner, 2026-12-15: "i want
+  // the reset button in its own space", then "bottom right corner with the double-click"; in the header it stood
+  // against the view button, one slip from wiping every band). A first click only says so in the bar; a second
+  // within 0.4 s resets. The click is taken HERE, before the body, and nothing in the body sees a press on the bar;
+  // the bar is DRAWN after the body (below), so a body squeezed by a very small window never paints over it.
+  eq4_fb_h = floor(20*ret);
+  body_y=hdr_h; body_h=gfx_h-hdr_h-eq4_fb_h;
+  eq4_fb_y = gfx_h - eq4_fb_h;
+  rb_w=floor(46*ret); rb_h=floor(14*ret);
+  rb_x=gfx_w-rb_w-floor(6*ret); rb_y=eq4_fb_y+floor((eq4_fb_h-rb_h)/2);
+  rb_hov = !rk_menu_open && mx>=rb_x&&mx<=rb_x+rb_w&&my>=rb_y&&my<=rb_y+rb_h;
+  lmb_down && rb_hov ? (
+    eq4_now - eq4_fb_t1 < 0.4 ? ( do_reset(); eq4_fb_t1 = 0; eq4_fb_t2 = eq4_now; )
+                             : ( eq4_fb_t1 = eq4_now; eq4_fb_t2 = 0; );
+  );
+  lmb_down && my >= eq4_fb_y && !rk_menu_open ? lmb_down = 0;
+
+  // KNOBS view: the mixer strip's knob column at the LEFT, as wide as the strip's own shape (a third of its
+  // height, never under 130), the graph in the rest, and on the window's OUTER (right) edge the handle that folds
+  // the graph away and brings it back (the owner, 2026-12-15: "make the graph part collapsable like we do with
+  // swings mini browser"; a first handle stood between the knobs and the graph: "the handle is off a lil. it should
+  // work like swings"). So it is Swing's, in place and in look (rk_swing_ui_minibrowser: the gutter is pinned to
+  // the window's outer edge whether the panel is out or away; swing_fb_gutter_paint): a 24 px gutter a shade
+  // darker than the face, a seam on its inner edge, a short grip above and below a thin chevron that points the
+  // way the panel will MOVE (right, into the edge, while the graph shows; left while it is away), lighter under
+  // the pointer with the chevron in the accent colour. A click anywhere on it.
+  //   * In a window EON Floatter serves (eq4_srv) the fold is the WINDOW's: a click sets eq4_fst, the slider tells
+  //     Floatter (below), which takes the graph's width off the window's right side and gives it back; the knobs
+  //     do not move. The layout waits for the window -- the graph stays until the window is narrow, the knobs
+  //     stay alone until it is wide -- for 1.2 s at most (eq4_wait). Then, or anywhere else (Floatter off or
+  //     older, the FX chain window), the fold happens inside the window: the knobs alone, in its middle.
+  //   * A window too narrow for a graph (eq4_narrow) shows the knobs alone whatever the fold says.
+  // eq4_fold (slider27) is what Floatter reads: 0 = the graph shows, else the width the knobs and the gutter take.
+  // Written bare, as the drawers' sliders are (rk_drawer: no undo point, the project not marked). The other views
+  // have no fold and put it back to 0.
+  eq4_kcol_w = 0; eq4_kcol_solo = 0; eq4_gut_w = 0;
+  gui_mode==2 ? (
+    // no handle in a window too narrow for a graph while EON Floatter is not running: nothing could answer it
+    // (the window is the user's to widen; the handle is there again as soon as a graph fits). With Floatter
+    // running it is always there -- its heartbeat is known from the first frame, so nothing shifts as a window opens.
+    eq4_gut_w  = eq4_narrow && !rkdr_alive(RKDR_BASE) ? 0 : eq4_gw;
+    eq4_kcol_w = floor(max(130*ret, body_h/3));
+    eq4_wait = eq4_srv && eq4_ft > 0 && eq4_now - eq4_ft < 1.2;
+    !eq4_wait ? eq4_ft = 0;
+    eq4_kcol_solo = eq4_narrow || (eq4_fst && !eq4_wait) ? 1 : 0;
+    eq4_fold = eq4_fst ? max(1, eq4_kcol_w + eq4_gut_w) : 0;
+  ) : (
+    eq4_fst = 0; eq4_fold ? eq4_fold = 0;
+  );
 
 
   // ═══════════════════════════════════════════════════════════════
   //  NODE MODE
   // ═══════════════════════════════════════════════════════════════
-  gui_mode==1 ? (
+  gui_mode==2 ? (
+    // the column first; the graph below is laid out in what is left of the width, so the two never share a pixel
+    eq4_kcol_solo ? (
+      // the knobs alone: in the middle of what the gutter leaves, no wider than the column's shape allows (a wide
+      // window does not spread them). In a window Floatter narrowed that is the column where it was, to the pixel.
+      eq4_ks_w = min(gfx_w - eq4_gut_w, floor(eq4_kcol_w * 1.35));
+      eq4_ks_x = floor((gfx_w - eq4_gut_w - eq4_ks_w) * 0.5);
+      // ...unless another arrangement gives clearly bigger knobs in this shape (eq4_knob_grid): the best of 2, 3,
+      // 5 and 9 across against the strip, which stays where it is within 15 % (so the window Floatter narrowed,
+      // the strip's own shape, keeps the strip to the pixel)
+      eq4_gc = 2; eq4_gr = eq4_grid_fit(gfx_w - eq4_gut_w, body_h, 2);
+      eq4_gt = eq4_grid_fit(gfx_w - eq4_gut_w, body_h, 3); eq4_gt > eq4_gr ? ( eq4_gr = eq4_gt; eq4_gc = 3; );
+      eq4_gt = eq4_grid_fit(gfx_w - eq4_gut_w, body_h, 5); eq4_gt > eq4_gr ? ( eq4_gr = eq4_gt; eq4_gc = 5; );
+      eq4_gt = eq4_grid_fit(gfx_w - eq4_gut_w, body_h, 9); eq4_gt > eq4_gr ? ( eq4_gr = eq4_gt; eq4_gc = 9; );
+      eq4_gr = min(eq4_gr, 64*ret);
+      eq4_gr <= eq4_strip_fit(eq4_ks_w, body_h) * 1.15 ? eq4_gc = 0;
+    ) : (
+      eq4_ks_w = eq4_kcol_w; eq4_ks_x = 0; eq4_gc = 0;
+      gfx_set(0.10,0.11,0.14,1); gfx_line(eq4_kcol_w, body_y, eq4_kcol_w, body_y + body_h);
+    );
+    eq4_gc ? eq4_knob_grid(0, body_y, gfx_w - eq4_gut_w, body_h, eq4_gc, eq4_gr)
+           : eq4_knob_strip(eq4_ks_x, body_y, eq4_ks_w, body_h, 0);
+    // the gutter (see the note above); not while the link menu is open or a change of view waits for the window
+    eq4_gut_x = gfx_w - eq4_gut_w;
+    eq4_gut_hov = eq4_gut_w > 0 && mx >= eq4_gut_x && mx < gfx_w && my >= body_y && my < body_y + body_h && !rk_menu_open;
+    eq4_gk = eq4_gut_w / 24;                                                       // the screen's scale
+    eq4_gl = 0.299*bg_r + 0.587*bg_g + 0.114*bg_b > 0.5 ? 0.06 : 0.22;            // Swing: 6 % darker on a light face, 22 % on a dark one
+    gfx_set(bg_r*(1-eq4_gl), bg_g*(1-eq4_gl), bg_b*(1-eq4_gl), 1); gfx_rect(eq4_gut_x, body_y, eq4_gut_w, body_h);
+    eq4_gut_hov ? ( gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 0.10); gfx_rect(eq4_gut_x + 1, body_y, eq4_gut_w - 1, body_h); );
+    gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 0.28); gfx_rect(eq4_gut_x, body_y, 1, body_h);                               // the seam
+    eq4_ax = floor(eq4_gut_x + eq4_gut_w*0.5); eq4_ay = floor(body_y + body_h*0.5);
+    gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, eq4_gut_hov ? 0.42 : 0.20);                                                   // the grips
+    gfx_rect(eq4_ax - eq4_gk, eq4_ay - 34*eq4_gk, 2*eq4_gk, 18*eq4_gk); gfx_rect(eq4_ax - eq4_gk, eq4_ay + 16*eq4_gk, 2*eq4_gk, 18*eq4_gk);
+    eq4_gut_hov ? gfx_set(_th_ac_r, _th_ac_g, _th_ac_b, 1) : gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 0.62);
+    eq4_gd = (eq4_kcol_solo ? 1 : -1) * eq4_gk;                                    // the chevron: what is DRAWN decides, so it turns with the layout
+    gfx_line(eq4_ax + 2*eq4_gd, eq4_ay - 5*eq4_gk, eq4_ax - 2*eq4_gd, eq4_ay, 1); gfx_line(eq4_ax - 2*eq4_gd, eq4_ay, eq4_ax + 2*eq4_gd, eq4_ay + 5*eq4_gk, 1);
+    gfx_line(eq4_ax + 3*eq4_gd, eq4_ay - 5*eq4_gk, eq4_ax - eq4_gd, eq4_ay, 1);   gfx_line(eq4_ax - eq4_gd, eq4_ay, eq4_ax + 3*eq4_gd, eq4_ay + 5*eq4_gk, 1);
+    lmb_down && eq4_gut_hov ? (
+      !eq4_vpend ? ( eq4_fst = !eq4_fst; eq4_ft = eq4_srv ? eq4_now : 0; );
+      lmb_down = 0;
+    );
+  );
+  gui_mode==2 && eq4_kcol_solo ? (
+    _gx_sel = 0;   // no graph, so no selected node and no panel
+  ) : gui_mode!=0 ? (
 
     // Curve fills the body (Pro-Q school); slim in-rect ruler is baked
-    // into the cached plate by draw_curve
-    gx=6*ret; gy=body_y+4*ret;
-    gw=gfx_w-12*ret; gh=body_h-8*ret;
+    // into the cached plate by draw_curve. KNOBS: the body less the knob column.
+    gx=6*ret+eq4_kcol_w; gy=body_y+4*ret;
+    gw=gfx_w-12*ret-eq4_kcol_w-eq4_gut_w; gh=body_h-8*ret;
     gw=max(gw,100); gh=max(gh,80);
     draw_curve(gx,gy,gw,gh,db_range);
 
     // Spectrum behind the curves (rect mapped via margins — see plan audit)
     slider23 ? (
-      gfx_setfont(1,"Arial",_gx_fnt_s);
+      rkth_font(1,_gx_fnt_s,0);
       grf_w = gfx_w; grf_h = gfx_h;
       rk_spectrum.left_margin = gx;
       rk_spectrum.right_margin = gfx_w - gx - gw;
@@ -1745,7 +2086,7 @@ gfx_ext_flags & 1 ? (
 
     // Click-away deselect (not over a node, the panel, or the link menu)
     lmb_down && my > hdr_h && !node_hover && !node_grabbed &&
-      !_gx_pan_hov && !rk_menu_open ? _gx_sel = 0;
+      !_gx_pan_hov && !rk_menu_open && mx >= eq4_kcol_w && mx < gfx_w - eq4_gut_w ? _gx_sel = 0;
 
     // Floating band panel — recompute geometry from CURRENT selection, then
     // draw above the nodes. While a node is being DRAGGED the panel would
@@ -1775,7 +2116,7 @@ gfx_ext_flags & 1 ? (
 
     // Spectrum behind the curves (same margin mapping as the main view)
     slider23 ? (
-      gfx_setfont(1,"Arial",_gx_fnt_s);
+      rkth_font(1,_gx_fnt_s,0);
       grf_w = gfx_w; grf_h = gfx_h;
       rk_spectrum.left_margin = gx;
       rk_spectrum.right_margin = gfx_w - gx - gw;
@@ -1823,6 +2164,26 @@ gfx_ext_flags & 1 ? (
     // Click-away deselect (not over nodes, cards, chips, or the link menu)
     lmb_down && my > hdr_h && !node_hover && !node_grabbed &&
       !_gx_cards_hov && !rk_menu_open ? _gx_sel = 0;
+  );
+
+  // the bottom bar (its click was taken above): the header's shade, a line over it, RESET at the right end, and
+  // left of it, while the pointer is on RESET or a first click waits for its second, what it wants
+  gfx_set(bg_r*0.72, bg_g*0.72, bg_b*0.72, 1); gfx_rect(0, eq4_fb_y, gfx_w, eq4_fb_h);
+  gfx_set(0.10,0.11,0.14,1); gfx_line(0, eq4_fb_y, gfx_w, eq4_fb_y);
+  rb_hov?gfx_set(0.55,0.25,0.22,1):gfx_set(0.35,0.22,0.20,1);
+  gfx_rect(rb_x,rb_y,rb_w,rb_h);
+  gfx_set(0.90,0.88,0.85,1);
+  rkth_font(1,floor(10*ret),'b');
+  gfx_measurestr("RESET",tw,th);
+  gfx_x=rb_x+(rb_w-tw)/2; gfx_y=rb_y+(rb_h-th)/2; gfx_drawstr("RESET");
+  eq4_fb_say = eq4_fb_t2 > 0 && eq4_now - eq4_fb_t2 < 1.5 ? 3 : eq4_fb_t1 > 0 && eq4_now - eq4_fb_t1 < 1.5 ? 2 : rb_hov ? 1 : 0;
+  eq4_fb_say ? (
+    rkth_font(1,max(9, floor(9*ret)),eq4_fb_say == 2 ? 'b' : 0);   // bold after a first click: the look's accent was too pale on the bar
+    eq4_fb_say == 3 ? gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 0.85) : eq4_fb_say == 2 ? gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1) : gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 0.60);
+    eq4_fb_say == 3 ? strcpy(#eq4_fb_s, "Everything reset") : strcpy(#eq4_fb_s, "Double-click to reset everything");
+    gfx_measurestr(#eq4_fb_s, tw, th);
+    tw > rb_x - 14*ret ? ( eq4_fb_say == 3 ? strcpy(#eq4_fb_s, "Reset") : strcpy(#eq4_fb_s, "Double-click"); gfx_measurestr(#eq4_fb_s, tw, th); );
+    tw <= rb_x - 14*ret ? ( gfx_x = rb_x - 8*ret - tw; gfx_y = eq4_fb_y + (eq4_fb_h - th) / 2; gfx_drawstr(#eq4_fb_s); );
   );
 );
 

@@ -126,6 +126,8 @@ file_var(0, rk_ps_en_rec);
 file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
 rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above
+
 @slider
 recalc_dsp();
 rk_link_on_slider();
@@ -185,6 +187,7 @@ rk_ps_active ? meter_process_sample(spl0, spl1);
 
 
 @gfx 220 320
+rkth_text_rows(0, 1, 300, 320);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
 gfx_clear = 0x443D38;
 // EON theme: bridge mirrors the band into ReaKitSaturation; follow when live.
 rk_theme_apply();
@@ -259,7 +262,8 @@ function draw_curve(ox, oy, s) local(x, y, px, py, first, cv_step) (
 
   // Axis labels
   gfx_set(0.40, 0.44, 0.50, 1);
-  gfx_setfont(1, "Arial", max(7, floor(min(s * 0.08, 10) * ret)));
+  // (house rule 1.11: 9 at least in a window; the mixer strip keeps its own floor)
+  rkth_font(1,max(gfx_ext_flags & 1 ? 7 : floor(9 * ret + 0.5), floor(min(s * 0.08, 10) * ret)),0);
   gfx_measurestr("IN", tw, th);
   gfx_x = ox + s - tw - 2 * ret; gfx_y = ccy + 2 * ret; gfx_drawstr("IN");
   gfx_measurestr("OUT", tw, th);
@@ -333,7 +337,7 @@ gfx_ext_flags & 1 ? (
   rk_role_col(0, 1, drv_cr, drv_cg, drv_cb);  // DRIVE — drive role
   rk_knob_draw(sk_kp,mcp_cx, mcp_cy, mcp_r, slider1, 0, 100, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 11, _th_bg_r, _th_bg_g, _th_bg_b);
 
-  gfx_setfont(1, "Arial", mcp_lbl_font, 'b');
+  rkth_font(1,mcp_lbl_font,'b');
   gfx_measurestr("DRIVE", tw, th);
   lbl_x = mcp_cx - tw/2; lbl_y = mcp_lbl_cy;
   led_x = lbl_x - mcp_led_r - 5 * ret; led_y = lbl_y + th * 0.5;
@@ -346,7 +350,7 @@ gfx_ext_flags & 1 ? (
   gfx_x = lbl_x; gfx_y = lbl_y; gfx_drawstr("DRIVE");
 
   sprintf(#e1, "%.0f%%", slider1);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", mcp_val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,mcp_val_font,0);
   gfx_measurestr(#e1, tw, th); gfx_x = mcp_cx - tw/2; gfx_y = mcp_val_cy; gfx_drawstr(#e1);
 
   // ── Link badge (top-right corner, right-click for menu) ──
@@ -370,7 +374,6 @@ gfx_ext_flags & 1 ? (
 // ║  STANDALONE — vertical: header, knob, curve + meter strip            ║
 // ╚═══════════════════════════════════════════════════════════════════════╝
 
-  hdr_h = 34 * ret;
   mtr_w = 44 * ret;
   body_w = gfx_w - mtr_w;
 
@@ -384,6 +387,16 @@ gfx_ext_flags & 1 ? (
   rkdr_frame(sat_drawer);
   sat_drawer != rkdr_open ? sat_drawer = rkdr_open;   // BARE: no undo point, the project not marked (rk_drawer)
   sat_sh = rkdr_sh;
+  // the header grows with the window (the owner, 2026-12-16: "make the name and THEME button grow too", then
+  // "checkALL our other plugins and fix those as well"): sat_grow is how far the face is past its Floatter size
+  // (300 x 320, the rkth_text_rows line; in GROW the closed face, rkdr_B, so opening the drawer moves nothing) and
+  // never under 1, so at that size and below nothing moves; THEME and its panel follow it (rkth_scale, 1 there)
+  // (with the drawer open inside the window the face is its share of it: the drawer's 200 is added to the size)
+  sat_grow = max(1, min(gfx_w / (300*ret), rkdr_mode == 0 ? rkdr_B / (320*ret)
+                      : gfx_h / ((320 + (rkdr_mode == 1 && rkdr_open ? 200 : 0))*ret)));
+  sat_hs = ret * sat_grow;
+  rkth_scale = sat_grow;
+  hdr_h = 34*sat_hs;
   rkdr_mode == 0 ? (
     body_h = rkdr_B - hdr_h - sat_sh;   // the knob zone: the closed face, whatever the drawer does
     sat_split = 0;
@@ -402,7 +415,7 @@ gfx_ext_flags & 1 ? (
   // "Ensure its 12 o'clock position dont overlap drive"; seen too: a window wider than tall grew the knob from
   // its height and "60%" hid behind the curve -- both older than COMPACT). COMPACT when, on the normal split, the
   // curve's square is under 100 px at 100 % or the fitted knob under 26 px.
-  sat_top = hdr_h + 13 * ret + max(9, floor(min(body_w * 0.05, 13) * ret)) * 1.25;   // the DRIVE row's bottom + a gap
+  sat_top = hdr_h + 13 * ret + max(floor(10 * ret + 0.5), floor(min(body_w * 0.05, 13 * sat_grow) * ret)) * 1.25;   // the DRIVE row's bottom + a gap
   sat_k = 2.85 + 0.58 * ret;                                 // the block per R (its words scale with R * ret)
   sat_kr = (hdr_h + body_h * 0.48 - 6 * ret - sat_top) / sat_k;   // the normal split's knob, fitted
   sat_compact = sat_split && (min(body_w - 20 * ret, body_h * 0.52 - 20 * ret) < 100 * ret || sat_kr < 26 * ret);
@@ -424,8 +437,11 @@ gfx_ext_flags & 1 ? (
   knob_r = max(knob_r, 16 * ret);
   knob_cy = sat_top + 1.4 * knob_r + max(0, sat_av - (sat_k * knob_r + 4 * ret)) * 0.5;
 
-  lbl_font = max(8, floor(knob_r * 0.32 * ret));
-  val_font = max(8, floor(knob_r * 0.26 * ret));
+  // House rule 1.11 (2026-12-15): the label is bold and the value a value, so both floor at 10 (they were 8). The
+  // fit below does the rest: the knob gives way, then AMOUNT goes (TIGHT); nothing is drawn smaller.
+  sat_fl = floor(10 * ret + 0.5);
+  lbl_font = max(sat_fl, floor(knob_r * 0.32 * ret));
+  val_font = max(sat_fl, floor(knob_r * 0.26 * ret));
   lbl_gap = knob_r * 1.45;
   lbl_val_gap = lbl_font + 4 * ret;
   // fitted exactly (2026-10-07; the fonts floor at 8 px, so the block per R above undershoots at a small knob and the
@@ -436,8 +452,10 @@ gfx_ext_flags & 1 ? (
   loop(3,
     sat_blk = 1.4 * knob_r + 1.45 * knob_r + lbl_font + 4 * ret + val_font;
     sat_blk > sat_av - 4 * ret && knob_r > 12 * ret ? (
-      knob_r = max(12 * ret, knob_r * (sat_av - 4 * ret) / sat_blk);
-      lbl_font = max(8, floor(knob_r * 0.32 * ret)); val_font = max(8, floor(knob_r * 0.26 * ret));
+      // to the size whose block ends 4 px inside the room (scaling R by room / block never got there: the 4 px of the
+      // gap stayed over, so a knob held by the height lost AMOUNT whenever the fonts' rounding did not save it)
+      knob_r = max(12 * ret, min(knob_r * (sat_av - 4 * ret) / sat_blk, (sat_av - 8 * ret - lbl_font - val_font) / 2.85));
+      lbl_font = max(sat_fl, floor(knob_r * 0.32 * ret)); val_font = max(sat_fl, floor(knob_r * 0.26 * ret));
       lbl_gap = knob_r * 1.45; lbl_val_gap = lbl_font + 4 * ret;
     );
   );
@@ -447,8 +465,8 @@ gfx_ext_flags & 1 ? (
 
   // ── Title bar ──────────────────────────────────────────────────────
   gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
-  gfx_setfont(1, "Arial", floor(max(11, floor(hdr_h * 0.48)) * ret), 'b');
-  gfx_x = 10 * ret; gfx_y = (hdr_h - 14 * ret) * 0.5 + ret;
+  rkth_font(1,floor(max(11 * ret, hdr_h * 0.48)),'b');   // (it was max(11, hdr_h * 0.48) * ret: the screen scale twice, hdr_h already has it)
+  gfx_x = 10 * sat_hs; gfx_y = (hdr_h - 14 * sat_hs) * 0.5 + ret;
   gfx_drawstr("SATURATION");
   sat_tx = gfx_x;   // where the title ends
   rkth_dock_name(0, 0, sat_tx, hdr_h);   // double-click the name: the ReaKit FX dock (rk_theme)
@@ -457,17 +475,17 @@ gfx_ext_flags & 1 ? (
   // the face: LOSER is credited in this file's header and its author tag). Its width is the
   // cluster's own (rkth_cl_hdr_w; a close guess on the very first frame).
   rk_gear_r = max(5 * ret, hdr_h * 0.20);
-  rk_gear_x = body_w - rk_gear_r - 8 * ret;
+  rk_gear_x = body_w - rk_gear_r - 8 * sat_hs;
   rk_gear_y = hdr_h / 2;
   rk_badge_sz = max(9 * ret, hdr_h * 0.36);
   sat_thw = rkth_cl_hdr_w > 0 ? rkth_cl_hdr_w : 56 * rkth_scale;
-  sat_thr = rk_gear_x - rk_badge_sz - 13 * ret;   // the badge's left edge, less a gap
+  sat_thr = rk_gear_x - rk_badge_sz - 13 * sat_hs;   // the badge's left edge, less a gap
   // the track's name after the title (REAPER 7.81+, rk_theme's rkth_track_name): only with room for it AND the
   // cluster in the header; the cluster then follows the name (sat_tx moves to its end)
-  rkth_track_name(floor(max(11, floor(hdr_h * 0.48)) * ret), sat_thr - sat_thw - 12 * ret - sat_tx);
+  rkth_track_name(floor(max(11 * ret, hdr_h * 0.48)), sat_thr - sat_thw - 12 * sat_hs - sat_tx);
   sat_tx = gfx_x;
-  sat_tx + 12 * ret + sat_thw <= sat_thr ? (
-    sat_thx = sat_tx + 12 * ret; sat_thy = (hdr_h - ((RKTH_H_CHIP * rkth_scale) | 0)) / 2;
+  sat_tx + 12 * sat_hs + sat_thw <= sat_thr ? (
+    sat_thx = sat_tx + 12 * sat_hs; sat_thy = (hdr_h - ((RKTH_H_CHIP * rkth_scale) | 0)) / 2;
   ) : (
     sat_thx = 10 * ret; sat_thy = hdr_h + 4 * ret;
   );
@@ -486,18 +504,18 @@ gfx_ext_flags & 1 ? (
 
   // ── Gear + Link badge (header right; placed with the title, above) ──
   rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, drv_lr, drv_lg, drv_lb, mx, my, lmb_down);
-  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5 * ret, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, drv_lr, drv_lg, drv_lb, mx, my, lmb_down);
+  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5 * sat_hs, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, drv_lr, drv_lg, drv_lb, mx, my, lmb_down);
 
   gfx_set(0.15, 0.18, 0.22, 1);
   gfx_line(0, hdr_h - 1, gfx_w, hdr_h - 1);
 
   // ── Section header + LED ───────────────────────────────────────────
   sh_y = hdr_h + 5 * ret;
-  sh_font = max(9, floor(min(body_w * 0.05, 13) * ret));
+  sh_font = max(floor(10 * ret + 0.5), floor(min(body_w * 0.05, 13 * sat_grow) * ret));   // grows with the header (1 at the Floatter size)
   led_r_hdr = max(3, sh_font * 0.35);
   // folded (2026-10-07): the LED and the word at the left of the knob's line, no accent bar; the chip keeps its right
-  sat_fold ? ( gfx_setfont(1, "Arial", sh_font, 'b'); gfx_measurestr("DRIVE", tw, th); sh_y = knob_cy - th * 0.5; );
-  gfx_setfont(1, "Arial", sh_font, 'b');
+  sat_fold ? ( rkth_font(1,sh_font,'b'); gfx_measurestr("DRIVE", tw, th); sh_y = knob_cy - th * 0.5; );
+  rkth_font(1,sh_font,'b');
 
   // ── CURVE, popped open (COMPACT only) ──────────────────────────────
   // The user (2026-10-03): "can it be a drop down, kinda like swings mini browser is a pop open kinda thing?"
@@ -534,12 +552,12 @@ gfx_ext_flags & 1 ? (
   nv != slider2 ? ( slider2 = nv; slider_automate(2); atomic_set(dsp_dirty, 1); );
   sat_lmp_halo(led_cx, led_cy, led_r_hdr); sat_lmp_col();           // the light follows the drive
   btn_led_draw(led_cx, led_cy, led_r_hdr, slider2, "", mb0[0], sat_lmp_r, sat_lmp_g, sat_lmp_b, 0);
-  slider2 ? gfx_set(drv_lr, drv_lg, drv_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
+  slider2 ? rkth_ink(drv_lr, drv_lg, drv_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);   // (rk_theme: the look's text colour where the hue would not read)
   gfx_x = sh_cx - tw/2; gfx_y = sh_y; gfx_drawstr("DRIVE");
 
   !sat_fold ? (
   // Accent bar
-  gfx_setfont(1, "Arial", sh_font); gfx_measurestr("X", tw, th);
+  rkth_font(1,sh_font,0); gfx_measurestr("X", tw, th);
   bar_y = sh_y + th + 3 * ret;
   slider2 ? gfx_set(drv_lr, drv_lg, drv_lb, 0.45) : gfx_set(0.20, 0.20, 0.22, 0.30);
   gfx_rect(body_cx - body_w * 0.25, bar_y, body_w * 0.50, 2 * ret);
@@ -551,7 +569,7 @@ gfx_ext_flags & 1 ? (
     gfx_rect(sat_cvb_x, sat_cvb_y, sat_cvb_w, sat_cvb_h);
     sat_cv_open ? gfx_set(0.08, 0.08, 0.09, 1) : gfx_set(0.80, 0.82, 0.86, 1);
     sat_cvb_w > sat_cvb_h ? (
-      gfx_setfont(1, "Arial", sh_font, 'b');
+      rkth_font(1,sh_font,'b');
       gfx_measurestr("CURVE", tw, th);
       gfx_x = sat_cvb_x + (sat_cvb_w - tw) * 0.5; gfx_y = sat_cvb_y + (sat_cvb_h - th) * 0.5;
       gfx_drawstr("CURVE");
@@ -574,10 +592,10 @@ gfx_ext_flags & 1 ? (
   nv != slider1 ? ( slider1 = nv; slider_automate(1); atomic_set(dsp_dirty, 1); );
   rk_role_col(0, 1, drv_cr, drv_cg, drv_cb);  // DRIVE — drive role
   rk_knob_draw(sk_kp,cx, knob_cy, knob_r, slider1, 0, 100, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 11, _th_bg_r, _th_bg_g, _th_bg_b);
-  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); rkth_font(1,lbl_font,'b');
   !sat_tight ? ( gfx_measurestr("AMOUNT", tw, th); gfx_x = cx - tw/2; gfx_y = knob_cy + lbl_gap; gfx_drawstr("AMOUNT"); );
   sprintf(#dv, "%.0f%%", slider1);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#dv, tw, th); gfx_x = cx - tw/2; gfx_y = sat_tight ? knob_cy + knob_r + 3 * ret : knob_cy + lbl_gap + lbl_val_gap; gfx_drawstr(#dv);
 
   curve_zone_h > 0 ? (

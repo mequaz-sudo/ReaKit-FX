@@ -585,7 +585,7 @@ function rk_spectrum.draw_line(x1, y1, x2, y2)
  */
 function rk_spectrum.draw(bufindex)
   local(i, pwr, windowpos, dwindowpos, buf1, buf2, buf3, tx, ty, spectrum_fill, tpx, tpy, fill_slast, fill_slmin,
-        lx, ly, tx0, lx0, num_bins, last_bin, bin, ipnt, mag, freq, bottom, delta, time, rate_over_fftsize, nb, log2c,
+        lx, ly, tx0, lx0, fx0, fy0, num_bins, last_bin, bin, ipnt, mag, freq, bottom, delta, time, rate_over_fftsize, nb, log2c,
         sg, rr, lv, cv, c, n, f, yy, vv, sp, ha, hr, hg, hb, ha0)
 (
   // Select buffer to draw
@@ -804,6 +804,15 @@ function rk_spectrum.draw(bufindex)
 
       lx != -1 && tx >= rk_spectrum.left_margin && (ly < bottom-1 || ty < bottom-1) ? 
       (
+        // The first piece drawn starts one bin LEFT of the plot's edge (down low the bins stand ~12 px apart): begin
+        // it at the edge, at the height the trace has there (fx0, fy0). Until 2026-12-15 the fill and the trace ran
+        // that far over the edge: into the window's margin, or over whatever stands beside the plot (the 4-Band's
+        // knob column). The heat fill below always began at the edge.
+        fx0 = lx; fy0 = ly;
+        lx < rk_spectrum.left_margin ? (
+          fy0 = ly + (ty - ly) * (rk_spectrum.left_margin - lx) / max(tx - lx, 0.0001);
+          fx0 = rk_spectrum.left_margin;
+        );
         spectrum_fill == 2 ? (
           // HEAT (ReEQ 2's, MIT): per pixel column, the level over a working range (about -54 to -12 dB, with tilt)
           // eased with a smoothstep sets the colour (quiet to the trace's) and the strength, fading to the floor
@@ -823,13 +832,13 @@ function rk_spectrum.draw(bufindex)
           );
           // the trace over it: a thin, faint tint of its colour
           gfx_r = hr + (1 - hr) * 0.35; gfx_g = hg + (1 - hg) * 0.35; gfx_b = hb + (1 - hb) * 0.35; gfx_a = 0.5;
-          rk_spectrum.draw_line(lx, ly, tx, ty);
+          rk_spectrum.draw_line(fx0, fy0, tx, ty);
         ) :
         spectrum_fill ? (
           tx0=tx|0;
-          lx0=lx|0;
+          lx0=fx0|0;
           tx0>lx0? (
-            ly < bottom || ty < bottom ? gfx_triangle(lx0,bottom,lx0,ly,tx0-1,ty,tx0-1,bottom);
+            fy0 < bottom || ty < bottom ? gfx_triangle(lx0,bottom,lx0,fy0,tx0-1,ty,tx0-1,bottom);
           ) : (
             tx0 > fill_slast ? (
              fill_slast < bottom ? gfx_line(fill_slast,bottom,fill_slast,fill_slmin);
@@ -841,12 +850,12 @@ function rk_spectrum.draw(bufindex)
           fill_slast=tx0;
 
           // Draw a capping line for antialiasing
-          rk_spectrum.draw_line(lx, ly, tx, ty);
+          rk_spectrum.draw_line(fx0, fy0, tx, ty);
 
         ) : (
           (ly < bottom || ty < bottom) && !(ly > bottom - 1 && ty > bottom - 1) ? (
             //Line
-            rk_spectrum.draw_line(lx, ly, tx, ty);
+            rk_spectrum.draw_line(fx0, fy0, tx, ty);
           );
         );
       );

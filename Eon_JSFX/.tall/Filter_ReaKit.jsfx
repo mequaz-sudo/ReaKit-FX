@@ -307,6 +307,7 @@ file_var(0, fl_hp_last);
 file_var(0, fl_lp_last);
 rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
 rkth_nat_serialize();    // NATIVE (no slider of its own for it), LAST: anything new goes below
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above
 
 @slider
 recalc_dsp();
@@ -407,6 +408,7 @@ meter_process_sample(spl0, spl1);
 
 
 @gfx 260 588
+rkth_text_rows(0, 1, 277, 268);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
 gfx_clear = 0x443D38;
 // EON theme: bridge mirrors the band into the suite's segment; follow when live.
 rk_theme_apply();
@@ -498,7 +500,7 @@ function fl_knob(i, cx, cy, r, vy, vfont) local(m, cur, pos, nv, hz, on, tw, th,
   vy > 0 ? (
     fl_fmt(cur, on, #fl_v);
     on ? gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 1);
-    gfx_setfont(1, "Arial", vfont, vfont < 10 ? 0 : 'b');
+    rkth_font(1,vfont,vfont < 10 ? 0 : 'b');
     gfx_measurestr(#fl_v, tw, th); gfx_x = cx - tw / 2; gfx_y = vy; gfx_drawstr(#fl_v);
   );
   act;
@@ -531,7 +533,7 @@ function fl_slope_key(x, y, sw, h, fs) local(mb, nv) (
   mb = bm + 2 * BS;
   nv = fl_block_knobs ? slider3 : btn_segment_interact(mb, x, y, sw, h, 2, 0, slider3);
   nv != slider3 ? ( slider3 = nv; slider_automate(slider3); fl_dsp_req(); );
-  gfx_setfont(1, "Arial", fs, 'b');
+  rkth_font(1,fs,'b');
   btn_segment_draw(x, y, sw, h, 0, slider3, "12 dB", mb[0], ac_r, ac_g, ac_b);
   btn_segment_draw(x + sw, y, sw, h, 1, slider3, "24 dB", mb[0], ac_r, ac_g, ac_b);
   mb[6];
@@ -574,7 +576,7 @@ function fl_draw_curve(x, y, w, h, s, ev)
     db -= 12;
   );
   fs = max(7, floor(9 * s));
-  gfx_setfont(1, "Arial", fs);
+  rkth_font(1,fs,0);
   gfx_set(1, 1, 1, 0.40);
   gfx_measurestr("100", tw, th);
   gfx_x = rk_curve_f2x(100, x, w) + 2 * s; gfx_y = yb - th - 2 * s; gfx_drawstr("100");
@@ -791,7 +793,7 @@ gfx_ext_flags & 1 ? (
   fl_kz_h = fl_eh - fl_kz_y;
   fl_kz_lay();
   fl_lt > 0 && !fl_wide ? (
-    gfx_setfont(1, "Arial", mcp_val_font); gfx_measurestr("0", tw, th);   // the value line's real height
+    rkth_font(1,mcp_val_font,0); gfx_measurestr("0", tw, th);   // the value line's real height
     fl_blk_b = fl_blk - mcp_val_font + th;                                 // the block, to its value's foot
     fl_blk_y + fl_blk_b > fl_ly - ret ? (
       fl_blk_y = fl_ly - ret - fl_blk_b;
@@ -805,7 +807,7 @@ gfx_ext_flags & 1 ? (
     cx = fl_kz_x + fl_cell_w * (i + 0.5); cy = fl_blk_y + mcp_r;
     emb_widget_active |= fl_knob(i, cx, cy, mcp_r, 0, mcp_val_font);
     // the name and its light
-    gfx_setfont(1, "Arial", mcp_lbl_font, 'b');
+    rkth_font(1,mcp_lbl_font,'b');
     gfx_measurestr(i == 0 ? "HP" : "LP", tw, th);
     lbl_y = cy + mcp_r + 5*ret;
     lbl_x = cx - (tw + mcp_led_r * 2 + 4*ret) * 0.5 + mcp_led_r * 2 + 4*ret;
@@ -814,7 +816,7 @@ gfx_ext_flags & 1 ? (
     gfx_x = lbl_x; gfx_y = lbl_y; gfx_drawstr(i == 0 ? "HP" : "LP");
     // the value
     fl_fmt(i == 0 ? slider1 : slider2, fl_on(i), #fl_v);
-    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", mcp_val_font);
+    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,mcp_val_font,0);
     gfx_measurestr(#fl_v, tw, th); gfx_x = cx - tw / 2; gfx_y = lbl_y + mcp_lbl_font + 2*ret; gfx_drawstr(#fl_v);
     i += 1;
   );
@@ -849,7 +851,6 @@ gfx_ext_flags & 1 ? (
 // ║  key, the meter; the CURVE drawer below                               ║
 // ╚═══════════════════════════════════════════════════════════════════════╝
 
-  hdr_h = 34*ret;
   mtr_w = 44*ret;
   body_w = gfx_w - mtr_w;
 
@@ -864,6 +865,16 @@ gfx_ext_flags & 1 ? (
   rkdr_frame(fl_drawer);
   fl_drawer != rkdr_open ? fl_drawer = rkdr_open;   // BARE: no undo point, the project not marked (rk_drawer)
   fl_sh = rkdr_sh;
+  // the header grows with the window (the owner, 2026-12-16: "make the name and THEME button grow too", then
+  // "checkALL our other plugins and fix those as well"): fl_grow is how far the face is past its Floatter size
+  // (277 x 268, the rkth_text_rows line; in GROW the closed face, rkdr_B, so opening the drawer moves nothing) and
+  // never under 1, so at that size and below nothing moves; THEME and its panel follow it (rkth_scale, 1 there)
+  // (with the drawer open inside the window the face is its share of it: the drawer's 160 is added to the size)
+  fl_grow = max(1, min(gfx_w / (277*ret), rkdr_mode == 0 ? rkdr_B / (268*ret)
+                      : gfx_h / ((268 + (rkdr_mode == 1 && rkdr_open ? 160 : 0))*ret)));
+  fl_hs = ret * fl_grow;
+  rkth_scale = fl_grow;
+  hdr_h = 34*fl_hs;
   fl_fh = 0;                                         // the curve's room under the face (0 = none)
   rkdr_mode == 0 ? (
     fl_face_b = rkdr_B - fl_sh;                      // the closed face, less its strip, whatever the drawer does
@@ -880,25 +891,25 @@ gfx_ext_flags & 1 ? (
 
   // ── Title bar ──
   gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
-  gfx_setfont(1, "Arial", floor(max(11*ret, hdr_h * 0.48)), 'b');
-  gfx_x = 10*ret; gfx_y = (hdr_h - 14*ret) * 0.5 + 1;
+  rkth_font(1,floor(max(11*ret, hdr_h * 0.48)),'b');
+  gfx_x = 10*fl_hs; gfx_y = (hdr_h - 14*fl_hs) * 0.5 + 1;
   gfx_drawstr("FILTER");
   fl_tx = gfx_x;   // where the title ends
   rkth_dock_name(0, 0, fl_tx, hdr_h);   // double-click the name: the ReaKit FX dock (rk_theme)
   // ▸THEME sits in the header after the title, before the link badge, and under the header only in a window too
   // narrow for it. Its width is the cluster's own (rkth_cl_hdr_w; a close guess on the very first frame).
   rk_gear_r = max(5*ret, hdr_h * 0.20);
-  rk_gear_x = body_w - rk_gear_r - 8*ret;
+  rk_gear_x = body_w - rk_gear_r - 8*fl_hs;
   rk_gear_y = hdr_h / 2;
   rk_badge_sz = max(9*ret, hdr_h * 0.36);
   fl_thw = rkth_cl_hdr_w > 0 ? rkth_cl_hdr_w : 56*rkth_scale;
-  fl_thr = rk_gear_x - rk_badge_sz - 13*ret;   // the badge's left edge, less a gap
+  fl_thr = rk_gear_x - rk_badge_sz - 13*fl_hs;   // the badge's left edge, less a gap
   // the track's name after the title (REAPER 7.81+, rk_theme's rkth_track_name): only with room for it AND the
   // cluster in the header; the cluster then follows the name (fl_tx moves to its end)
-  rkth_track_name(floor(max(11*ret, hdr_h * 0.48)), fl_thr - fl_thw - 12*ret - fl_tx);
+  rkth_track_name(floor(max(11*ret, hdr_h * 0.48)), fl_thr - fl_thw - 12*fl_hs - fl_tx);
   fl_tx = gfx_x;
-  fl_tx + 12*ret + fl_thw <= fl_thr ? (
-    fl_thx = fl_tx + 12*ret; fl_thy = (hdr_h - ((RKTH_H_CHIP*rkth_scale)|0)) / 2;
+  fl_tx + 12*fl_hs + fl_thw <= fl_thr ? (
+    fl_thx = fl_tx + 12*fl_hs; fl_thy = (hdr_h - ((RKTH_H_CHIP*rkth_scale)|0)) / 2;
   ) : (
     fl_thx = 10*ret; fl_thy = hdr_h + 4*ret;
   );
@@ -918,7 +929,7 @@ gfx_ext_flags & 1 ? (
 
   // ── Gear + Link badge (placed with the title, above) ──
   rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, ac_r, ac_g, ac_b, mx, my, lmb_down);
-  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5*ret, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, ac_r, ac_g, ac_b, mx, my, lmb_down);
+  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5*fl_hs, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, ac_r, ac_g, ac_b, mx, my, lmb_down);
 
   gfx_set(0.15, 0.18, 0.22, 1);
   gfx_line(0, hdr_h - 1, gfx_w, hdr_h - 1);
@@ -926,33 +937,34 @@ gfx_ext_flags & 1 ? (
   // ── the layout: two columns, the SLOPE key along the bottom of the face ──
   col_w = body_w * 0.5;
   sh_y = hdr_h + 5*ret;
-  sh_font = max(9*ret, floor(min(col_w * 0.10, 13*ret)));
+  sh_font = max(10*ret, floor(min(col_w * 0.10, 13*fl_hs)));   // grows with the header (1 at the Floatter size)   // bold: 10 at least (house rule 1.11)
   led_r_hdr = max(3*ret, sh_font * 0.35);
-  gfx_setfont(1, "Arial", sh_font, 'b');
+  rkth_font(1,sh_font,'b');
   gfx_measurestr("HIGH PASS", tw, th);
   bar_y = sh_y + th + 3*ret;
-  key_h = max(12*ret, min(16*ret, body_h * 0.09));
-  key_w = max(30*ret, min(44*ret, col_w * 0.42));
+  key_h = max(14*ret, min(16*fl_hs, body_h * 0.09));            // the SLOPE key grows with the header too        // room for its words at 10 (they were 7 to 9)
+  key_w = max(34*ret, min(44*fl_hs, col_w * 0.42));
   key_y = fl_face_b - key_h - 6*ret;
-  key_font = max(7*ret, floor(key_h * 0.6));
+  key_font = max(10*ret, floor(key_h * 0.6));
   knob_top = bar_y + 8*ret;
   knob_bot = key_y - 6*ret;
   knob_zone_h = max(20*ret, knob_bot - knob_top);
   knob_r = min(col_w * 0.30, knob_zone_h * 0.26);
   knob_r = max(knob_r, 12*ret);
-  val_font = max(8*ret, floor(knob_r * 0.30));
+  val_font = max(10*ret, floor(knob_r * 0.30));           // a value: 10 at least (house rule 1.11; it was 8)
   // the block, the knob's scale (1.3 R up) to the value under it (1.45 R + the font): kept inside the zone, the knob
-  // made smaller rather than overlap (Saturation's rule)
-  fl_k = 2.75 + 0.30 * ret;
-  knob_r = min(knob_r, max(10*ret, (knob_zone_h - 4*ret) / fl_k));
-  knob_cy = knob_top + 1.3 * knob_r + max(0, (knob_zone_h - knob_r * fl_k) * 0.4);
+  // made smaller rather than overlap (Saturation's rule). The value's real size is in the sum now (it was an
+  // estimate per R); with no room left even at the smallest knob the value is left out, never drawn smaller.
+  knob_r = min(knob_r, max(10*ret, (knob_zone_h - 4*ret - val_font) / 2.75));
+  knob_cy = knob_top + 1.3 * knob_r + max(0, (knob_zone_h - knob_r * 2.75 - val_font) * 0.4);
   val_y = knob_cy + knob_r * 1.45;
+  val_y + val_font > key_y - 1*ret ? val_y = 0;
 
   // ── the CURVE chip (the dock, or a window too small for the drawer): at the right of the SLOPE key, a click pops
   // the curve over the face; a click on the chip or anywhere else closes it (a click inside it does nothing). Its
   // clicks are read here, before the widgets', so the click that closes it does nothing else (Saturation's chip).
   fl_chip ? (
-    gfx_setfont(1, "Arial", sh_font, 'b');
+    rkth_font(1,sh_font,'b');
     gfx_measurestr("CURVE", tw, th);
     fl_cb_h = key_h;
     fl_cb_w = tw + 14*ret;
@@ -981,12 +993,12 @@ gfx_ext_flags & 1 ? (
     on = fl_on(i);
     i == 0 ? ( cr = hp_lr; cg = hp_lg; cb = hp_lb; ) : ( cr = lp_lr; cg = lp_lg; cb = lp_lb; );
     // the section header: the light, the name, the accent bar
-    gfx_setfont(1, "Arial", sh_font, 'b');
+    rkth_font(1,sh_font,'b');
     gfx_measurestr(i == 0 ? "HIGH PASS" : "LOW PASS", tw, th);
     led_cx = cx - tw/2 - led_r_hdr - 5*ret; led_cy = sh_y + th * 0.5;
     fl_led(i, led_cx, led_cy, led_r_hdr);
     on ? gfx_set(cr, cg, cb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
-    gfx_setfont(1, "Arial", sh_font, 'b');
+    rkth_font(1,sh_font,'b');
     gfx_x = cx - tw/2; gfx_y = sh_y; gfx_drawstr(i == 0 ? "HIGH PASS" : "LOW PASS");
     on ? gfx_set(cr, cg, cb, 0.45) : gfx_set(0.20, 0.20, 0.22, 0.30);
     gfx_rect(cx - col_w * 0.33, bar_y, col_w * 0.66, 2*ret);
@@ -1007,7 +1019,7 @@ gfx_ext_flags & 1 ? (
     gfx_rect(fl_cb_x, fl_cb_y, fl_cb_w, fl_cb_h);
     fl_pop ? gfx_set(0.08, 0.08, 0.09, 1) : gfx_set(0.80, 0.82, 0.86, 1);
     fl_cb_w > fl_cb_h ? (
-      gfx_setfont(1, "Arial", sh_font, 'b');
+      rkth_font(1,sh_font,'b');
       gfx_measurestr("CURVE", tw, th);
       gfx_x = fl_cb_x + (fl_cb_w - tw) * 0.5; gfx_y = fl_cb_y + (fl_cb_h - th) * 0.5;
       gfx_drawstr("CURVE");

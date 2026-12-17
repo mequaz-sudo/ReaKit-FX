@@ -399,15 +399,16 @@ function qzg_sl10_step(sl, d) local(j, best) (       // the list's next entry ab
 // ---- text and shapes ----
 // Fonts: each size + weight keeps its own slot, created once and then only selected (wiki 4.3: re-sizing one slot
 // costs ~0.2 ms a call, and a frame asks for ~20 fonts). Slots 2..10 are this cache's; slot 1 is every library's
-// scratch slot (rk_theme sets it per call), 11 is rk_menu's, 16 rk_vu's. Arial, bold for labels, regular for values.
+// scratch slot (rk_theme sets it per call), 11 is rk_menu's, 16 rk_vu's. Bold for labels, regular for values, in the
+// TYPEFACE row's face (qzv_face: 0 Arial, 1 Segoe UI, 2 Tahoma; 2026-12-16), which is part of the key.
 function qzg_font(px, bold) local(sz, key, k, f) (
   sz = max(8, (px * max(1, qzg_txk)) | 0);   // qzg_txk: the window's TEXT size (1, 1.15, 1.3; the strips 1)
-  key = sz * 2 + (bold ? 1 : 0);
+  key = (sz * 2 + (bold ? 1 : 0)) * 4 + (qzv_face | 0);
   f = 0; k = 2;
   loop(9, f == 0 && qzg_fkey[k] == key ? f = k; k += 1; );
   f ? gfx_setfont(f) : (
     qzg_fnext = qzg_fnext < 2 || qzg_fnext >= 10 ? 2 : qzg_fnext + 1; qzg_fkey[qzg_fnext] = key;
-    gfx_setfont(qzg_fnext, "Arial", sz, bold ? 'b' : 0);
+    gfx_setfont(qzg_fnext, qzv_face == 1 ? "Segoe UI" : qzv_face == 2 ? "Tahoma" : "Arial", sz, bold ? 'b' : 0);
   );
 );
 function qzg_text(s, x, y) ( gfx_x = x; gfx_y = y; gfx_drawstr(s); );
@@ -2034,6 +2035,8 @@ function qzg_topbar() local(s, w, hot, tx, thw, thx, thy, p) (
   rkth_xhint(6, "The window's dots: always, or", "only while the pointer is over it");
   rkth_xrow(8, "TEXT", qzv_txt | 0, 3, "NORMAL", "LARGE", "LARGER");
   rkth_xhint(8, "The window's text size", "");
+  rkth_xrow(9, "TYPEFACE", qzv_face | 0, 3, "ARIAL", "SEGOE", "TAHOMA");   // the other free faces' row (rk_theme)
+  rkth_xhint(9, "The typeface of the words", "on this plugin");
   // (slot 7 was simple mode's WHEEL row until 1.0.7; not named any more, so the panel has no such row)
   rkth_cluster_hdr(thx, thy, 0, 0);    // rows THEME, KNOB, NAME BAR, the look rows (no meter here)
   rkth_nb_pick >= 0 ? ( qzg_set(220, rkth_nb_pick); rkth_nb_pick = -1; );   // the NAME BAR row (0x100 follows in the host)
@@ -2048,6 +2051,7 @@ function qzg_topbar() local(s, w, hot, tx, thw, thx, thy, p) (
   (p = rkth_xpick(5)) >= 0 ? qzv_an_strip = p == 0;
   (p = rkth_xpick(6)) >= 0 ? qzv_dots = p;
   (p = rkth_xpick(8)) >= 0 ? qzv_txt = p;
+  (p = rkth_xpick(9)) >= 0 ? qzv_face = p;
   qzg_set(221, rkth_local_off);        // NATIVE back to its row at once (the host head does it next pass anyway)
   qzg_th_st ? ( mx = my = -10000; lmb_down = rmb_down = 0; frame_wheel = 0; );
   !qzg_th_st && qzg_in(mx, my, thx, thy, thw, RKTH_H_CHIP * s) ? ( qzg_cur = 32649; qzg_hlp("Theme, looks and strip options"); );
@@ -3022,7 +3026,7 @@ function qzg_sig() local(h, k) (
        qzv_an_mode * 163.1 + qzv_an_disp * 167.3 + qzv_an_ceil * 173.9 + qzv_an_floor * 179.1 + qzv_an_tilt * 181.7 +
        qzv_an_win * 191.3 + qzv_an_fft * 193.9 + qzv_an_pre * 197.1 + qzv_an_peaks * 199.7 + qzv_an_piano * 211.3 +
        qzv_an_decay * 223.1 + qzv_an_smooth * 229.9 + qzv_an_strip * 227.7 + qzg_an_frz * 229.3 +   // the analyser (gate 5)
-       qzv_nlook * 239.1 + qzv_dots * 241.3 + qzv_txt * 251.9 +               // the native look (gate 6); gate 13
+       qzv_nlook * 239.1 + qzv_dots * 241.3 + qzv_txt * 251.9 + qzv_face * 317.3 +               // the native look (gate 6); gate 13
        qzg_hcur * 241.3 + qzg_htop * 251.1 + qzg_hdirty * 257.9 + qzv_ab * 263.3 +   // undo / redo, A / B
        qzm_byp * 269.9 + (qzm_byp > 0 ? floor(qz_byp_db * 10 + 0.5) * 271.3 : 0) +   // the bypass and its gain
        qz_cut_law * 277.1 +                                                           // the resonant cuts' law (an older save's check)

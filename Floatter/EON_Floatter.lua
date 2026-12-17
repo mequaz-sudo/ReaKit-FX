@@ -1,5 +1,5 @@
 -- @description EON Floatter
--- @version 1.0.12
+-- @version 1.0.13
 -- @author EON Studios
 -- @about
 --   Opens every EON plugin's floating window at the size EON designed for it,
@@ -43,7 +43,7 @@
 
 local r = reaper
 
-local VERSION   = "1.0.12"   -- shown in the panel; keep with @version above (deploy_floatter.sh checks the two agree)
+local VERSION   = "1.0.13"   -- shown in the panel; keep with @version above (deploy_floatter.sh checks the two agree)
 local EXT_D     = "EON_FloatSize"      -- captures / scale / global (the keys the pair used)
 local EXT_F     = "EON_Floatter"       -- this script's own state
 -- ⚠ Mirrored in rk_lua_core.lua (core.ALIVE_FLOATTER_*) for the Kit Bridge,
@@ -257,8 +257,23 @@ function L.set_capture(key, w, h, ident)
   index_add(key)
 end
 
+-- A plugin with a side fold (the 4-Band EQ's knobs-only view) keeps a second size: the window as it was captured
+-- with the graph folded away (<key>_fw / _fh, this machine's canvas px). The owner, 2026-12-16: "floatter should be
+-- saving my sizes when i hit capture" -- a new 4-Band opens folded, and what was sized and captured was that window.
+function L.get_fold(key)
+  local w = tonumber(r.GetExtState(EXT_D, key .. "_fw"))
+  local h = tonumber(r.GetExtState(EXT_D, key .. "_fh"))
+  if w and h and w >= 40 and h >= 40 then return w, h end
+  return nil
+end
+
+function L.set_fold(key, w, h)
+  r.SetExtState(EXT_D, key .. "_fw", tostring(math.floor(w + 0.5)), true)
+  r.SetExtState(EXT_D, key .. "_fh", tostring(math.floor(h + 0.5)), true)
+end
+
 function L.del_capture(key)
-  for _, suf in ipairs({ "_cw", "_ch", "_ident", "_w", "_h", "_dv" }) do
+  for _, suf in ipairs({ "_cw", "_ch", "_ident", "_w", "_h", "_dv", "_fw", "_fh" }) do
     r.DeleteExtState(EXT_D, key .. suf, true)
   end
   local keep = {}
@@ -332,13 +347,16 @@ local SIZES = {
   ["DeEsser_ReaKit"] = { w = 465, h = 376, gfx_w = 540, gfx_h = 520 },
   ["Delay_ReaKit"] = { w = 581, h = 560, gfx_w = 620, gfx_h = 760 },
   ["EON_Drum_Strip"] = { w = 504, h = 368, gfx_w = 300, gfx_h = 900 },
-  ["Filter_ReaKit"] = { w = 260, h = 244, gfx_w = 260, gfx_h = 283 },
+  ["Filter_ReaKit"] = { w = 277, h = 268, gfx_w = 260, gfx_h = 283 },
   ["Gate_ReaKit"] = { w = 512, h = 430, gfx_w = 560, gfx_h = 520 },
-  ["Limiter_ReaKit"] = { w = 680, h = 560, gfx_w = 680, gfx_h = 560 },
-  ["Quezy_ReaKit"] = { w = 648, h = 534, gfx_w = 648, gfx_h = 534 },
+  ["Limiter_ReaKit"] = { w = 527, h = 345, gfx_w = 680, gfx_h = 560 },
+  ["Quezy_ReaKit"] = { w = 564, h = 469, gfx_w = 648, gfx_h = 534 },
   ["GrandTour_ReaKit"] = { w = 720, h = 460, gfx_w = 340, gfx_h = 952 },
-  ["Saturation_ReaKit"] = { w = 288, h = 306, gfx_w = 220, gfx_h = 320 },
-  ["StereoWidth_ReaKit"] = { w = 291, h = 204, gfx_w = 200, gfx_h = 280 },
+  ["Saturation_ReaKit"] = { w = 300, h = 320, gfx_w = 220, gfx_h = 320 },
+  ["StereoWidth_ReaKit"] = { w = 333, h = 305, gfx_w = 200, gfx_h = 280 },
+  ["ExpressBus_ReaKit"] = { w = 726, h = 261, gfx_w = 420, gfx_h = 850 },
+  ["4BandEQ_ReaKit"] = { w = 564, h = 469, gfx_w = 200, gfx_h = 600 },
+  ["DirtSqueeze_ReaKit"] = { w = 489, h = 200, gfx_w = 420, gfx_h = 200 },
   -- EON SIZES END
 }
 
@@ -831,6 +849,60 @@ function W.drawer_add(e, h)
   return open and room_add(d, h) or 0, open
 end
 
+-- ── The side fold (the 4-Band EQ's KNOBS view, 2026-12-15) ───────────────────
+-- The drawer turned on its side: the 4-Band's KNOBS view folds its graph away, and the window gives up the graph's
+-- width and takes it back (the owner: "make the graph part collapsable like we do with swings mini browser"). The
+-- knobs stand at the LEFT of the face and the fold's handle on its outer RIGHT edge (as Swing's), so the width
+-- comes off the window's RIGHT side: the knobs do not move and the handle keeps to the edge. The state is the plugin's own hidden slider again: 0 = the graph shows, anything else = folded,
+-- and the number is the canvas width the knobs and the handle take at the window's height (the plugin knows its
+-- own layout; this script does not repeat the sum). The rules are the drawer's: only the graph's width is taken
+-- and given back, so a hand size is kept; first sight adopts the window as it is; a size Floatter SETS is the
+-- UNFOLDED size and the fold is taken off it; a value is acted on once read the same twice; a hidden float is
+-- left alone; the plugin finds itself in the served list and only then leaves the fold to the window.
+-- name: the slider's own name, so a 4-Band from before the fold (that index is one of REAPER's own there) reads
+-- as not folded.
+local SIDE = {
+  ["4BandEQ_ReaKit"] = { param = 26, name = "Graph folded" },   -- slider27 eq4_fold
+}
+
+-- The fold, read off the plugin's slider: nil when the record's FX cannot be read, 0 = the graph shows, else the
+-- canvas width the folded face asks for.
+function W.side_want(e, sd)
+  if not (e.tr and e.fx and r.ValidatePtr2(0, e.tr, "MediaTrack*")) then return nil end
+  local _, nm = r.TrackFX_GetParamName(e.tr, e.fx, sd.param, "")
+  if (nm or ""):sub(1, #sd.name) ~= sd.name then return 0 end
+  local v = r.TrackFX_GetParam(e.tr, e.fx, sd.param)
+  return v >= 0.5 and round(v) or 0
+end
+
+-- A size Floatter sets (w the UNFOLDED canvas width, h the height): the width to set instead while the graph is
+-- folded, then true and what was left off; w itself and false while it shows; w and nil for any other plugin. The
+-- plugin's number is for the height its window has NOW, and the knob column's width follows the height, so it is
+-- scaled to the height being set (the dial).
+function W.side_w(e, w, h)
+  local sd = SIDE[e.key]
+  if not sd then return w, nil end
+  local want = W.side_want(e, sd)
+  if not want or want <= 0 then return w, false end
+  local c = e.canvas and L.rect(e.canvas)
+  if c and c.h >= 40 then want = want * h / c.h end
+  local nw = math.max(40, math.min(round(want), round(w)))
+  return nw, true, round(w) - nw
+end
+
+-- The size to SET (w x h the unfolded size, src as W.effective names it): for a folded window with a folded size
+-- of yours (L.get_fold) that size exactly, the height too, and nothing to fit afterwards; otherwise W.side_w's
+-- width at the height given. Returns the width, the height, folded (nil = no side fold), what the fold leaves off
+-- the unfolded width, and true when the size is your folded capture.
+function W.side_size(e, w, h, src)
+  local sw, sfold, scut = W.side_w(e, w, h)
+  if sfold and src == "yours" then
+    local fw, fh = L.get_fold(e.key)
+    if fw then return fw, fh, true, math.max(0, round(w) - fw), true end
+  end
+  return sw, h, sfold, scut, false
+end
+
 -- What this key should be sized to: yours first, then EON's. Both are the
 -- CLOSED size for a plugin with a drawer. A Saturation capture from before
 -- 1.0.5 holds the whole old face, the curve under the knob: it is taken as
@@ -894,9 +966,15 @@ end
 -- w x h is the CLOSED size of a plugin with a drawer; an open drawer is added here.
 local function apply(e, w, h, src)
   if not e.canvas then return false end
+  local sw, sh, sfold, scut, exact = W.side_size(e, w, h, src)   -- a folded graph: its width is left off, or your folded size
+  h = sh
   local add, open = W.drawer_add(e, h)
-  if not L.set_canvas(e.hwnd, e.canvas, w, h + add) then return false end
+  if not L.set_canvas(e.hwnd, e.canvas, sw, h + add) then return false end
   if DRAWERS[e.key] then e.dr_grown, e.dr_last = add, open end
+  if sfold ~= nil then e.sf_on, e.sf_last, e.sf_cut = sfold, sfold, sfold and scut or nil end
+  -- a folded width set from a scaled number: side_serve fits it once (not your folded size: that is exact)
+  e.sf_fit, e.sf_fw = (sfold and not exact) and W.dr_tick or nil, nil
+  w = sw
   h = h + add
   e.src, e.applied, e.applied_t, e.adopted = src, { w = round(w), h = round(h) }, r.time_precise(), false
   W.unkeep(e)                                     -- sized by Floatter: the hand size is over
@@ -1049,7 +1127,7 @@ function W.poll(now)
     if e and e.key ~= key then e = nil end   -- a recycled HWND address: not the same window
     if not e then
       e = { hwnd = o.hwnd, tr = o.tr, fx = o.fx, key = key, tries = 0, settled = false }
-      if DRAWERS[key] then e.fg = r.TrackFX_GetFXGUID(o.tr, o.fx) end   -- the drawer service follows it by GUID
+      if DRAWERS[key] or SIDE[key] then e.fg = r.TrackFX_GetFXGUID(o.tr, o.fx) end   -- the drawer service follows it by GUID
       W.win[a] = e
       W.rev = W.rev + 1
     else
@@ -1144,6 +1222,77 @@ function W.drawer_serve(e, d, list)
   W.rev = W.rev + 1
 end
 
+-- One window with a side fold: listed as served, as a drawer's window is, then narrowed or widened to what its
+-- slider asks. See "The side fold" above.
+function W.side_serve(e, sd, list)
+  if not (e.settled and e.tr and e.fx and r.ValidatePtr2(0, e.tr, "MediaTrack*")) then return end
+  e.fg = e.fg or r.TrackFX_GetFXGUID(e.tr, e.fx)
+  if r.TrackFX_GetFXGUID(e.tr, e.fx) ~= e.fg then                     -- moved in the chain: follow its GUID
+    local found
+    for i = 0, r.TrackFX_GetCount(e.tr) - 1 do
+      if r.TrackFX_GetFXGUID(e.tr, i) == e.fg then found = i; break end
+    end
+    if not found then return end
+    e.fx = found
+  end
+  if not r.JS_Window_IsVisible(e.hwnd) then return end             -- hidden: in the ReaKit FX dock
+  if not (e.canvas and r.JS_Window_IsWindow(e.canvas)) then e.canvas = L.find_canvas(e.hwnd) end
+  if not e.canvas then return end
+  local c = L.rect(e.canvas)
+  if not c or c.x <= -32000 then return end                           -- minimised
+  local want = W.side_want(e, sd)
+  if want == nil then return end
+  local tn = r.GetMediaTrackInfo_Value(e.tr, "IP_TRACKNUMBER")
+  if tn == 0 then return end
+  list[#list + 1] = tn < 0 and -1 or tn - 1
+  list[#list + 1] = e.fx
+  local folded = want > 0
+  if e.sf_on == nil then e.sf_on, e.sf_last = folded, folded; return end   -- first contact: taken as it is
+  if folded ~= e.sf_last then e.sf_last = folded; return end               -- read once: wait for the second
+  if folded == e.sf_on then                                                -- the window matches already
+    -- ...but a size Floatter SET on a folded window (apply) took the plugin's number for the height the window had
+    -- THEN, scaled to the new height (W.side_w), or the slider's default when the plugin had not drawn yet: a new
+    -- 4-Band, which opens folded since 2026-12-15, came out 171 wide where its knobs take 176. Once the plugin has
+    -- drawn at the height it now has, its number is exact: fit the width to it, ONCE (a hand size after that is
+    -- the user's and is left alone).
+    if folded and e.sf_fit and W.dr_tick - e.sf_fit >= W.DRAWER_GAP then
+      if e.sf_fw ~= want then e.sf_fw = want; return end                   -- read the same twice
+      e.sf_fit, e.sf_fw = nil, nil
+      local fw = math.max(40, want)
+      if fw ~= c.w and L.set_canvas(e.hwnd, e.canvas, fw, c.h) then
+        if e.sf_cut then e.sf_cut = e.sf_cut + (c.w - fw) end              -- the unfolded width stays what it was
+        if e.applied then e.applied = { w = e.applied.w + (fw - c.w), h = e.applied.h }; e.applied_t = r.time_precise() end
+        W.rev = W.rev + 1
+      end
+    end
+    return
+  end
+  if W.dr_tick - (e.sf_at or -1e9) < W.DRAWER_GAP then return end
+  local nw
+  if folded then
+    local fw = L.get_fold(e.key)                       -- your folded width, when one was captured
+    nw = math.max(40, math.min(fw or want, c.w))
+    e.sf_cut = c.w - nw
+  else
+    -- what the fold took is given back; a window first met folded (a reopened project) goes to the size this
+    -- plugin's windows are set to
+    local add = e.sf_cut
+    if not add or add <= 0 then
+      local w = W.effective(e.key)
+      add = w and (round(w) - c.w) or 0
+    end
+    nw = c.w + math.max(0, add)
+    e.sf_cut = nil
+  end
+  if nw ~= c.w and not L.set_canvas(e.hwnd, e.canvas, nw, c.h) then return end
+  e.sf_on, e.sf_at = folded, W.dr_tick
+  if e.applied then                                    -- the record moves with it (as the drawer's does)
+    e.applied = { w = e.applied.w + (nw - c.w), h = e.applied.h }
+    e.applied_t = r.time_precise()
+  end
+  W.rev = W.rev + 1
+end
+
 -- Every tick: serve each window with a drawer, publish which ones are served,
 -- and the heartbeat (once a second; 0 while Floatter is switched off).
 function W.drawers()
@@ -1154,6 +1303,8 @@ function W.drawers()
     for a, e in pairs(W.win) do
       local d = e.key and DRAWERS[e.key]
       if d and not W.quiet_q[a] and #list < DRW_MAX * 2 then W.drawer_serve(e, d, list) end
+      local sd = e.key and SIDE[e.key]
+      if sd and not W.quiet_q[a] and #list < DRW_MAX * 2 then W.side_serve(e, sd, list) end
     end
   end
   local key = table.concat(list, " ")
@@ -1249,9 +1400,11 @@ function W.quiet_tick(now)
       if not L.get_capture(q.key) and L.get_legacy(q.key) then
         L.convert_legacy(q.hwnd, canvas, q.key)
       end
-      local w, h = W.effective(q.key)
+      local w, h, src = W.effective(q.key)
       if w then
-        L.set_canvas(q.hwnd, canvas, w, h + (W.drawer_add(q, h)))   -- an open drawer on top of the closed size
+        local sw, sh = W.side_size({ key = q.key, tr = q.tr, fx = q.fx, canvas = canvas }, w, h, src)   -- a folded graph left off
+        h = sh
+        L.set_canvas(q.hwnd, canvas, sw, h + (W.drawer_add(q, h)))  -- an open drawer on top of the closed size
         W.unkeep(q)                               -- sized by the pass: the hand size is over
         W.quiet_sized = (W.quiet_sized or 0) + 1
       end
@@ -1328,7 +1481,33 @@ function W.capture(e)
   local d = DRAWERS[e.key]
   local add = (d and S.enabled() and (e.dr_grown or 0) > 0 and W.drawer_open(e, d)) and room_in(d, rc.h) or 0
   if rc.h - add < 40 then return false end
-  L.set_capture(e.key, rc.w, rc.h - add, L.fx_ident(e.tr, e.fx))
+  -- a folded graph (the side fold): the window as it stands is kept as the FOLDED size (L.set_fold), which is what
+  -- a folded window is set to from now on. Until 2026-12-16 this refused ("bring the graph back first") whenever
+  -- what the fold took off was not known -- and opening the panel restarts this script, so on the knobs-only window
+  -- a new 4-Band opens as it was never known: the owner's Capture kept nothing. The UNFOLDED size is kept beside
+  -- it so every "is there a size of yours" question still has one answer: the window's width plus what this
+  -- Floatter took off it where that is known; else the unfolded size already kept; else EON's width (never
+  -- narrower than this window) at this height, which is where the handle then brings the graph out to.
+  local sd, sadd = SIDE[e.key], 0
+  if sd and S.enabled() and (W.side_want(e, sd) or 0) > 0 then
+    L.set_fold(e.key, rc.w, rc.h)
+    if e.sf_on and (e.sf_cut or 0) > 0 then
+      sadd = e.sf_cut
+    else
+      if not L.get_capture(e.key) then
+        local ew = W.eon_size(e.key)
+        L.set_capture(e.key, math.max(rc.w, round(ew or rc.w)), rc.h, L.fx_ident(e.tr, e.fx))
+      end
+      e.sf_on, e.sf_last, e.sf_cut = true, true, nil
+      e.sf_fit, e.sf_fw = nil, nil
+      e.src, e.applied, e.applied_t = "yours", { w = rc.w, h = rc.h }, r.time_precise()
+      W.unkeep(e)
+      W.rev = W.rev + 1
+      S.say(("%s: kept %d x %d as yours"):format(L.pretty(e.key), rc.w, rc.h))
+      return true
+    end
+  end
+  L.set_capture(e.key, rc.w + sadd, rc.h - add, L.fx_ident(e.tr, e.fx))
   if DRAWERS[e.key] then r.SetExtState(EXT_D, e.key .. "_dv", "1", true) end
   e.src, e.applied, e.applied_t = "yours", { w = rc.w, h = rc.h }, r.time_precise()
   W.unkeep(e)                                     -- the hand size is stored now, for good

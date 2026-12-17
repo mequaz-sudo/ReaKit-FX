@@ -996,11 +996,57 @@ do
   fill_new_paths()
 end
 
+-- FLOATTER (2026-12-15, the owner: "can our helper indicate to our plugins whether Floater has started or not? ...
+-- a button that ... starts Floater"). +5 of the EMBED band tells every free plugin what rk_theme's FLOATTER bar
+-- needs: 1 = EON Floatter runs, 2 = it runs but is switched off in its own panel, 3 = it is not running and can be
+-- started from here, 4 = it is not found, 5 = the bar was closed for good (ExtState floatter_hint = "0"). Mode 7 =
+-- START (as a person running the start action: Floatter's panel shows that it is on, then closes by itself), mode 8 =
+-- the bar's x. Floatter is found as an action REAPER already knows, else where ReaPack puts it; it is only added to
+-- the action list when it is started.
+DOCK.fl = { look = -100 }
+function DOCK.fl.find()
+  local F = DOCK.fl
+  local sec = r.SectionFromUniqueID(0)
+  for i = 0, 100000 do
+    local id, nm = r.kbd_enumerateActions(sec, i)
+    if not id or id == 0 then break end
+    if nm == "Script: EON_Floatter.lua" then F.cmd = id; return end
+  end
+  local sep = package.config:sub(1, 1)
+  local res = r.GetResourcePath() .. sep .. "Scripts" .. sep
+  for _, p in ipairs({ res .. "ReaKit FX" .. sep .. "EON Floatter" .. sep .. "EON_Floatter.lua",
+                       res .. "ReaKit" .. sep .. "Floatter" .. sep .. "EON_Floatter.lua" }) do
+    if r.file_exists(p) then F.path = p; return end
+  end
+end
+function DOCK.fl.state(now)
+  local F = DOCK.fl
+  if now - (tonumber(r.GetExtState("EON_Floatter", "alive_t")) or 0) < 2.5 then
+    return r.GetExtState("EON_Floatter", "enabled") ~= "0" and 1 or 2
+  end
+  if r.GetExtState("EON_ReaKitFX", "floatter_hint") == "0" then return 5 end
+  if not (F.cmd or F.path) and now - F.look >= 30 then F.look = now; F.find() end
+  return (F.cmd or F.path) and 3 or 4
+end
+function DOCK.fl.start(now)
+  local F = DOCK.fl
+  if DOCK.fl.state(now) ~= 3 then return end
+  local c = F.cmd
+  if not c and F.path then
+    local ok, id = pcall(r.AddRemoveReaScript, true, 0, F.path, true)
+    c = ok and id and id > 0 and id or nil
+  end
+  if not c then return end
+  r.SetExtState("EON_Floatter", "launch_src", "setup:" .. r.time_precise(), false)
+  r.Main_OnCommand(c, 0)
+end
+
 local served = r.gmem_read(EMB + 12)       -- a request older than this run is not ours to serve
 local hb_last, def_t, paths = 0, -10, nil
 local function embed_tick(now)
   local t = os.time()
   if t ~= hb_last then hb_last = t; r.gmem_write(EMB, t); r.gmem_write(EMB + 3, 8) end   -- +3: the long view served (7: GainKit's and the Filter's; 8: Quezy's too)
+  if t ~= DOCK.fl.t then DOCK.fl.t = t; r.gmem_write(EMB + 5, DOCK.fl.state(now)) end      -- +5: EON Floatter, for the FLOATTER bar
   local g = r.gmem_read(EMB + 12)
   if g ~= served then
     served = g
@@ -1018,6 +1064,11 @@ local function embed_tick(now)
     elseif mode == 5 or mode == 6 then
       swap_length(math.floor(r.gmem_read(EMB + 9) + 0.5), math.floor(r.gmem_read(EMB + 10) + 0.5),
                   math.floor(r.gmem_read(EMB + 11) + 0.5), mode == 5)
+    elseif mode == 7 then
+      DOCK.fl.start(now)
+    elseif mode == 8 then
+      r.SetExtState("EON_ReaKitFX", "floatter_hint", "0", true)
+      r.gmem_write(EMB + 5, DOCK.fl.state(now))           -- the bar goes at once, in every plugin
     end
     r.gmem_write(EMB + 2, g)
   end
@@ -1107,6 +1158,7 @@ r.atexit(function()
   r.gmem_write(EMB, 0)                                         -- the EMBED row says NEEDS PLUS at once
   r.gmem_write(EMB + 3, 0)                                     -- and no strip offers the long view
   r.gmem_write(EMB + 4, 0)                                     -- nor shows a swap waiting
+  r.gmem_write(EMB + 5, 0)                                     -- nor says anything about EON Floatter
   if sec and cmd and cmd > 0 then r.SetToggleCommandState(sec, cmd, 0); r.RefreshToolbar2(sec, cmd) end
 end)
 loop()

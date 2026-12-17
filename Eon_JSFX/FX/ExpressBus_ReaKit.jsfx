@@ -134,6 +134,7 @@ import ../../ReaKit/rk_vu.jsfx-inc
 import ../../ReaKit/rk_gmem_link.jsfx-inc
 import ../../ReaKit/rk_playstate.jsfx-inc
 import ../../ReaKit/rk_theme.jsfx-inc
+import ../../ReaKit/rk_txt.jsfx-inc
 
 // ═══════════════════════════════════════════════════════════════════════════
 @init
@@ -428,7 +429,7 @@ function eb_button(bx, by, bw, bh, txt, is_on, bmx, bmy, blmb,
   is_on ? setcol(r_on, g_on, b_on, 1) : setcol(r_off, g_off, b_off, 1);
   gfx_rect(bx, by, bw, bh);
   setcol(0.95, 0.95, 0.95, 1);
-  gfx_setfont(1, "Arial", max(8, floor(bh * 0.65)));
+  rkth_font(1,max(8, floor(bh * 0.65)),0);
   gfx_measurestr(txt, tw, th);
   gfx_x = bx + (bw - tw) * 0.5;
   gfx_y = by + (bh - th) * 0.5;
@@ -457,22 +458,21 @@ function eb_knob(mem, cx, cy, rad, si, vmin, vmax, defval, steps, ticks, cr, cg,
 function eb_kx(i) ( kn_x0 + kn_sp * (i % kn_cols); );
 function eb_ky(i) ( kn_y + kn_rowh * floor(i / kn_cols); );
 
-function eb_label(cx, cy, top_txt, bot_txt)
-  local(tw, th, vf)
+// A knob's label and value under it (the floating face only). House rule 1.11 (2026-12-15): neither is drawn under
+// the text floor (eb_fl / eb_fv, set per frame); in a slot too narrow (eb_slot, the row's knob spacing) the label
+// takes its short word and the value drops its unit, or is left out (rk_txt.jsfx-inc holds the rule). This face's
+// labels are plain, so they always go through the lib's plain path.
+function eb_label(cx, cy, top_txt, top_short, bot_txt)
+  local(vf)
 (
-  setcol(0.18, 0.18, 0.18, 0.80);
-  gfx_setfont(1, "Arial", max(8, _lbl_fsz));
-  gfx_measurestr(top_txt, tw, th);
-  gfx_x = cx - tw * 0.5;  gfx_y = cy + _lbl_off;
-  gfx_drawstr(top_txt);
+  // Near black and solid (the owner, 2026-12-16: the labels are "a little hard to see"): it was a dark grey at 0.80
+  // over the mid-grey panel, about half the contrast. The section words (SIDECHAIN, FEED, RELEASE) match.
+  setcol(0.05, 0.05, 0.06, 1);
+  rk_txt_label(cx, cy + _lbl_off, eb_slot - 2*_ui, top_txt, top_short, 1, 0, max(eb_fl, _lbl_fsz), 0);
   setcol(0.98, 0.98, 0.98, 0.90);
-  // The value is bold from 10 px only: a bold 8-9 px "5" draws as a "6"
-  // (wiki 4.7), and both knob rows reach 9.
-  vf = max(7, _val_fsz);
-  gfx_setfont(1, "Arial", vf, vf >= 10 ? 'b' : 0);
-  gfx_measurestr(bot_txt, tw, th);
-  gfx_x = cx - tw * 0.5;  gfx_y = cy + _val_off;
-  gfx_drawstr(bot_txt);
+  vf = max(eb_fv, _val_fsz);           // 10 or more, so always bold (bold under 10 misreads, wiki 4.7)
+  rkth_font(1,vf,'b');
+  rk_txt_value(bot_txt, cx, cy + _val_off, eb_slot - 6*_ui);
 );
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -488,9 +488,11 @@ recalc_dsp();
 
 rk_link_pull() ? recalc_dsp();
 
+// the flag is cleared BEFORE the recalculation: a knob move that lands while it runs sets the flag again and is
+// picked up on the next block. Cleared after, that move was lost (guides review 2026-09-30, item 13).
 atomic_get(dsp_dirty) ? (
-  recalc_dsp();
   atomic_set(dsp_dirty, 0);
+  recalc_dsp();
 );
 
 // Reaper7 GR meter (update slider15 once per block, not per sample)
@@ -605,6 +607,7 @@ gr_display < gr_meter ? (
 
 // ═══════════════════════════════════════════════════════════════════════════
 @gfx 420 850
+rkth_text_rows(0, 1, 726, 261);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
 // 0x200 (embedded click-through) is now armed conditionally inside the
 // embedded branch — only over dead zones — see below.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -686,12 +689,12 @@ _nv != slider1 ? (
 );
 ssl_knob_draw(_kx1, _r1_cy, _emb_r, slider1, -60, 0, 0, _m[0], 0.25, 0.80, 0.30, 0);
 setcol(0.95, 0.95, 0.95, 0.90);
-gfx_setfont(1, "Arial", _lbl_font);
+rkth_font(1,_lbl_font,0);
 gfx_measurestr("THR", _tw, _th);
 gfx_x = _kx1 - _tw * 0.5;  gfx_y = _r1_cy - _emb_r - _th - 1;
 gfx_drawstr("THR");
 setcol(0.95, 0.95, 0.95, 0.85);
-gfx_setfont(1, "Arial", _val_font, 'b');
+rkth_font(1,_val_font,'b');
 sprintf(#_vs, "%.1f", slider1);
 gfx_measurestr(#_vs, _tw, _th);
 gfx_x = _kx1 - _tw * 0.5;  gfx_y = _r1_cy + _emb_r + 2;
@@ -706,12 +709,12 @@ _nv != slider2 ? (
 );
 ssl_knob_draw(_kx2, _r1_cy, _emb_r, slider2, 1, 20, 0, _m[0], 0.55, 0.65, 0.80, 0);
 setcol(0.95, 0.95, 0.95, 0.90);
-gfx_setfont(1, "Arial", _lbl_font);
+rkth_font(1,_lbl_font,0);
 gfx_measurestr("RAT", _tw, _th);
 gfx_x = _kx2 - _tw * 0.5;  gfx_y = _r1_cy - _emb_r - _th - 1;
 gfx_drawstr("RAT");
 setcol(0.95, 0.95, 0.95, 0.85);
-gfx_setfont(1, "Arial", _val_font, 'b');
+rkth_font(1,_val_font,'b');
 sprintf(#_vs, "%.1f:1", slider2);
 gfx_measurestr(#_vs, _tw, _th);
 gfx_x = _kx2 - _tw * 0.5;  gfx_y = _r1_cy + _emb_r + 2;
@@ -726,12 +729,12 @@ _nv != slider3 ? (
 );
 ssl_knob_draw(_kx3, _r1_cy, _emb_r, slider3, 0.1, 30, 0, _m[0], 0.80, 0.55, 0.25, 0);
 setcol(0.95, 0.95, 0.95, 0.90);
-gfx_setfont(1, "Arial", _lbl_font);
+rkth_font(1,_lbl_font,0);
 gfx_measurestr("ATK", _tw, _th);
 gfx_x = _kx3 - _tw * 0.5;  gfx_y = _r1_cy - _emb_r - _th - 1;
 gfx_drawstr("ATK");
 setcol(0.95, 0.95, 0.95, 0.85);
-gfx_setfont(1, "Arial", _val_font, 'b');
+rkth_font(1,_val_font,'b');
 sprintf(#_vs, "%.1f", slider3);
 gfx_measurestr(#_vs, _tw, _th);
 gfx_x = _kx3 - _tw * 0.5;  gfx_y = _r1_cy + _emb_r + 2;
@@ -749,12 +752,12 @@ _nv != slider4 ? (
 );
 ssl_knob_draw(_kx1, _r2_cy, _emb_r, slider4, 50, 3200, 0, _m[0], 0.80, 0.55, 0.25, 0);
 setcol(0.95, 0.95, 0.95, 0.90);
-gfx_setfont(1, "Arial", _lbl_font);
+rkth_font(1,_lbl_font,0);
 gfx_measurestr("REL", _tw, _th);
 gfx_x = _kx1 - _tw * 0.5;  gfx_y = _r2_cy - _emb_r - _th - 1;
 gfx_drawstr("REL");
 setcol(0.95, 0.95, 0.95, 0.85);
-gfx_setfont(1, "Arial", _val_font, 'b');
+rkth_font(1,_val_font,'b');
 slider4 >= 1000 ? sprintf(#_vs, "%.1fs", slider4 / 1000) : sprintf(#_vs, "%.0fms", slider4);
 gfx_measurestr(#_vs, _tw, _th);
 gfx_x = _kx1 - _tw * 0.5;  gfx_y = _r2_cy + _emb_r + 2;
@@ -769,12 +772,12 @@ _nv != slider6 ? (
 );
 ssl_knob_draw(_kx2, _r2_cy, _emb_r, slider6, -24, 24, 0, _m[0], 0.80, 0.80, 0.80, 0);
 setcol(0.95, 0.95, 0.95, 0.90);
-gfx_setfont(1, "Arial", _lbl_font);
+rkth_font(1,_lbl_font,0);
 gfx_measurestr("MKP", _tw, _th);
 gfx_x = _kx2 - _tw * 0.5;  gfx_y = _r2_cy - _emb_r - _th - 1;
 gfx_drawstr("MKP");
 setcol(0.95, 0.95, 0.95, 0.85);
-gfx_setfont(1, "Arial", _val_font, 'b');
+rkth_font(1,_val_font,'b');
 sprintf(#_vs, "%.1f", slider6);
 gfx_measurestr(#_vs, _tw, _th);
 gfx_x = _kx2 - _tw * 0.5;  gfx_y = _r2_cy + _emb_r + 2;
@@ -789,12 +792,12 @@ _nv != slider14 ? (
 );
 ssl_knob_draw(_kx3, _r2_cy, _emb_r, slider14, 0, 100, 0, _m[0], 0.80, 0.80, 0.80, 0);
 setcol(0.95, 0.95, 0.95, 0.90);
-gfx_setfont(1, "Arial", _lbl_font);
+rkth_font(1,_lbl_font,0);
 gfx_measurestr("MIX", _tw, _th);
 gfx_x = _kx3 - _tw * 0.5;  gfx_y = _r2_cy - _emb_r - _th - 1;
 gfx_drawstr("MIX");
 setcol(0.95, 0.95, 0.95, 0.85);
-gfx_setfont(1, "Arial", _val_font, 'b');
+rkth_font(1,_val_font,'b');
 sprintf(#_vs, "%d%%", slider14 | 0);
 gfx_measurestr(#_vs, _tw, _th);
 gfx_x = _kx3 - _tw * 0.5;  gfx_y = _r2_cy + _emb_r + 2;
@@ -808,7 +811,7 @@ _ebg = max(2, floor(_ew * 0.02));
 _btn_total_w = _ebw * 3 + _ebg * 2;
 _ebx = floor((_ew - _btn_total_w) * 0.5);
 
-gfx_setfont(1, "Arial", max(8, _ebh - 4));
+rkth_font(1,max(8, _ebh - 4),0);
 
 eb_button(_ebx, _btn_y, _ebw, _ebh, "MAN", slider11 == 0, mx, my, lmb_down,
           0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
@@ -852,7 +855,7 @@ gfx_rect(_gr_bar_x, _gr_bar_y, _gr_bar_w, _gr_bar_h, 0);
 // GR readout inside bar
 _gr_bar_w > 50 ? (
   setcol(0.90, 0.92, 0.95, 0.75);
-  gfx_setfont(1, "Arial", max(7, _gr_bar_h - 2));
+  rkth_font(1,max(7, _gr_bar_h - 2),0);
   sprintf(#_grs, "%.1f dB GR", gr_vu_db);
   gfx_measurestr(#_grs, _tw, _th);
   _tw < _gr_bar_w - 4 ? (
@@ -890,20 +893,30 @@ setcol(1, 1, 1, 0.08);        gfx_rect(0, gfx_h - floor(gfx_h * 0.02), gfx_w, fl
 // chip tracks the slider even when it is changed from REAPER's own param
 // list; the cluster never writes a host slider, it surfaces the pick.
 rkth_namebar(eb_name_bar);
-rkth_cluster_hdr(6 * rk_sc, 6 * rk_sc, 1, zm_theme);
+// THEME and the name grow with the window (the owner, 2026-12-16: "make the name and THEME button grow too"): both
+// kept one size beside knobs twice as large. eb_grow is how far the window is past this face's Floatter size (726 x
+// 261, the rkth_text_rows line's numbers) and never under 1: at that size and below, and in the upright window a
+// new instance opens in (420 x 850), nothing moves.
+eb_grow = max(1, min(gfx_w / (726 * _ui), gfx_h / (261 * _ui)));
+rkth_scale = eb_grow;
+rkth_cluster_hdr(6 * rk_sc * eb_grow, 6 * rk_sc * eb_grow, 1, zm_theme);
 rkth_nb_pick >= 0 ? (
   eb_name_bar = rkth_nb_pick; slider_automate(eb_name_bar); rkth_nb_pick = -1;
 );
 rkth_vu_pick >= 0 ? ( zm_theme = rkth_vu_pick; rkth_vu_pick = -1; );
 
 // ── Logo ────────────────────────────────────────────────────────────────
-setcol(0.22, 0.22, 0.22, 0.60);
-gfx_setfont(1, "Arial", max(10, min(14, floor(gfx_w * 0.02))));
+// A solid name, as the Limiter's (the owner, 2026-12-15, of that one: "needs a solid name for ppl to see so they
+// know double click the name"). It was pale (0.60 of a mid grey) and plain.
+setcol(0.10, 0.10, 0.10, 1);
+eb_nfs = max(floor(10 * _ui + 0.5), min(floor(14 * eb_grow), floor(gfx_w * 0.02)));   // 14 at most, times eb_grow (THEME, above)
+rkth_font(1,eb_nfs,'b');
 gfx_measurestr("EXPRESS BUS", _eb_nw, _eb_nh);
-gfx_x = floor(gfx_w * 0.02);  gfx_y = gfx_h - max(16, floor(gfx_w * 0.03));
+eb_ny = gfx_h - max(16, floor(gfx_w * 0.03)) - floor(max(0, eb_nfs - 14 * _ui) * 0.4);   // a grown name stands clear of the bar under it
+gfx_x = floor(gfx_w * 0.02);  gfx_y = eb_ny;
 gfx_drawstr("EXPRESS BUS");
 // double-click the name: the ReaKit FX dock (rk_theme)
-rkth_dock_name(floor(gfx_w * 0.02), gfx_h - max(16, floor(gfx_w * 0.03)), _eb_nw, _eb_nh);
+rkth_dock_name(floor(gfx_w * 0.02), eb_ny, _eb_nw, _eb_nh);
 
 // ── Compute effective layout height (cap for portrait windows) ──
 // Limit layout height to maintain readable proportions
@@ -932,7 +945,12 @@ kn_cols = 6; kn_rowh = 0;
 // positions and sizes change here and in the three "eb_tall ?" lines below; every control is the same call as in
 // the wide layout, which is untouched (kn_cols = 6, kn_rowh = 0).
 // From a window about as tall as it is wide: the wide layout uses a height of 0.45 of the width and no more.
-eb_tall = gfx_h > gfx_w * 0.8;
+// 2026-12-16: from a window taller than it is wide (it was 0.8 of the width). Between the flat face and this one
+// now stands the two-row arrangement (eb_mid, below), which fills a squarish window better: its knobs are bound by
+// the width (0.073 of it) where this layout's are bound by the height (0.042 of it), so at 0.8 the knobs fell to
+// under half their size at the change, and past square the two-row face runs thin (a small meter, wide gaps:
+// pictures). A new window (420 x 850) opens in this layout as before.
+eb_tall = gfx_h > gfx_w;
 eb_tall ? (
   vu_r = max(30, min(floor(gfx_w * 0.33), floor(gfx_h * 0.16)));
   eb_vu_top = max(30 * _ui, floor(gfx_h * 0.05));          // under the THEME button
@@ -943,57 +961,90 @@ eb_tall ? (
   kn_y = floor(gfx_h * 0.41);
   kn_rowh = floor(gfx_h * 0.155);
 );
-_lbl_fsz = max(9, floor(kn_r * 0.40));
-_val_fsz = max(9, floor(kn_r * 0.38));
+// ── A wide window taller than the layout (the owner, 2026-12-16: "fix Express Bus empty lower half", "Express Bus
+// always had all that extra space at the bottom. We need to get rid of that") ──
+// The wide layout is as tall as 0.45 of the width and no more, and it sat at the top: a window between that shape
+// and the upright one (then 0.8) kept everything in its upper part and left the rest empty. One row of six knobs is
+// bound by the WIDTH there, so more height could not make anything bigger.
+//   * eb_mid, a window taller than half its width: the six main knobs stand in TWO rows of three beside the meter,
+//     which lets them take the height (about twice the size in a square-ish window); the switch row keeps its
+//     distance from the bottom, and the meter sits level with the middle of the knobs' block.
+//   * between 0.45 and 0.5 the few spare pixels (eb_sp) are spread over the rows, each by its share of the height.
+// At the Floatter size, in any window as flat, and in the upright layout both are off and nothing moves.
+eb_mid = !eb_tall && gfx_h > gfx_w * 0.5;
+eb_sp = (eb_tall || eb_mid) ? 0 : max(0, gfx_h - _lay_h);
+kn_y += floor(eb_sp * 0.28);
+eb_mid ? (
+  eb_by = gfx_h - floor(_lay_h * 0.27);                               // the switch row: as far from the bottom as in the flat face
+  eb_kb = eb_by - floor(_lay_h * 0.06) - floor(9 * _ui) - _lay_top;   // the knobs' block: down to the section words
+  kn_cols = 3;
+  kn_sp = floor(kn_area_w / 3.25);
+  kn_x0 = floor(kn_sp * 0.6);
+  kn_rowh = floor(eb_kb / 2);
+  // A row holds the knob with its dots (2.25 r and a little), then the label and the value under it (0.86 r, never
+  // under the text floor, times the owner's text size: with LARGER the values reached the row below).
+  eb_tk = max(1, rkth_txt_k);
+  kn_r = floor((kn_rowh - 15 * _ui) / (2.35 + 0.86 * eb_tk));
+  kn_r < 24 * _ui ? kn_r = floor((kn_rowh - 15 * _ui - 21 * _ui * eb_tk) / 2.35);
+  kn_r = max(14, min(kn_r, floor(kn_sp * 0.36)));
+  eb_txh = max(0.86 * kn_r, 21 * _ui) * eb_tk;
+  kn_y = _lay_top + floor((kn_rowh - (kn_r * 2.25 + 15 * _ui + eb_txh)) * 0.5 + 1.25 * kn_r);   // the block centred in its row
+);
+eb_fl = floor(9 * _ui + 0.5);          // the text floor: labels and section words (plain)
+eb_fv = floor(10 * _ui + 0.5);         // values (bold)
+_lbl_fsz = max(eb_fl, floor(kn_r * 0.40));
+_val_fsz = max(eb_fv, floor(kn_r * 0.38));
 _lbl_off = kn_r + 6;
-_val_off = kn_r + 20;
-eb_tall ? _val_off = _lbl_off + max(9, _lbl_fsz) + 4;   // the bigger label needs the value a line lower
+_val_off = max(kn_r + 20, _lbl_off + _lbl_fsz + 3);
+eb_tall ? _val_off = _lbl_off + _lbl_fsz + 4;           // the bigger label needs the value a line lower
+eb_slot = kn_sp;                       // what a main knob's label and value may fill
 
 // Threshold (slider1)
 _m = km + 0 * KS;
 eb_knob(_m, eb_kx(0), eb_ky(0), kn_r, 1, -60, 0, 0, 0, 21, 0.25, 0.80, 0.30);
 sprintf(#v, "%.1f", slider1);
-eb_label(eb_kx(0), eb_ky(0), "THRESHOLD", #v);
+eb_label(eb_kx(0), eb_ky(0), "THRESHOLD", "THRESH", #v);
 
 // Ratio (slider2)
 _m = km + 1 * KS;
 eb_knob(_m, eb_kx(1), eb_ky(1), kn_r, 2, 1, 20, 4, 0, 21, 0.55, 0.65, 0.80);
 sprintf(#v, "%.1f:1", slider2);
-eb_label(eb_kx(1), eb_ky(1), "RATIO", #v);
+eb_label(eb_kx(1), eb_ky(1), "RATIO", "RATIO", #v);
 
 // Attack (slider3)
 _m = km + 2 * KS;
 eb_knob(_m, eb_kx(2), eb_ky(2), kn_r, 3, 0.1, 30, 10, 0, 21, 0.80, 0.55, 0.25);
 sprintf(#v, "%.1f ms", slider3);
-eb_label(eb_kx(2), eb_ky(2), "ATTACK", #v);
+eb_label(eb_kx(2), eb_ky(2), "ATTACK", "ATK", #v);
 
 // Release (slider4)
 _m = km + 3 * KS;
 eb_knob(_m, eb_kx(3), eb_ky(3), kn_r, 4, 50, 3200, 200, 0, 21, 0.80, 0.55, 0.25);
 slider4 >= 1000 ? sprintf(#v, "%.1f s", slider4 / 1000) : sprintf(#v, "%.0f ms", slider4);
-eb_label(eb_kx(3), eb_ky(3), "RELEASE", #v);
+eb_label(eb_kx(3), eb_ky(3), "RELEASE", "REL", #v);
 
 // Knee (slider5)
 _m = km + 4 * KS;
 eb_knob(_m, eb_kx(4), eb_ky(4), kn_r, 5, 0, 20, 6, 0, 21, 0.65, 0.65, 0.65);
 slider5 == 0 ? sprintf(#v, "HARD") : sprintf(#v, "%.1f dB", slider5);
-eb_label(eb_kx(4), eb_ky(4), "KNEE", #v);
+eb_label(eb_kx(4), eb_ky(4), "KNEE", "KNEE", #v);
 
 // Makeup (slider6)
 _m = km + 5 * KS;
 eb_knob(_m, eb_kx(5), eb_ky(5), kn_r, 6, -24, 24, 0, 0, 21, 0.80, 0.80, 0.80);
 sprintf(#v, "%.1f dB", slider6);
-eb_label(eb_kx(5), eb_ky(5), "MAKEUP", #v);
+eb_label(eb_kx(5), eb_ky(5), "MAKEUP", "MAKE", #v);
 
 // ── Row 2: Buttons + small knobs ────────────────────────────────────────
 bw = max(36, floor(gfx_w * 0.065));
 bh = max(14, floor(_lay_h * 0.07));
 gapx = max(3, floor(gfx_w * 0.008));
-by = _lay_top + floor(_lay_h * 0.68);
+by = _lay_top + floor(_lay_h * 0.68) + floor(eb_sp * 0.68);   // spread with the window (eb_sp, above)
+eb_mid ? by = eb_by;
 
 // Section headers
 bx1 = floor(gfx_w * 0.03);
-_hdr_fsz = max(8, floor(_lay_h * 0.04));
+_hdr_fsz = max(eb_fl, floor(_lay_h * 0.04));
 _hdr_gap = _hdr_fsz + max(3, floor(_lay_h * 0.015));
 _sec_gap = floor(gfx_w * 0.025);
 // Tall: bigger switches, the three groups in one row centred on the window
@@ -1002,7 +1053,7 @@ eb_tall ? (
   eb_bw3 = max(30, floor(gfx_w * 0.088));
   bh = max(16, floor(gfx_h * 0.03));
   by = floor(gfx_h * 0.715);
-  _hdr_fsz = max(9, min(floor(gfx_w * 0.026), floor(gfx_h * 0.015)));   // by the shorter side: a square window kept them small
+  _hdr_fsz = max(eb_fl, min(floor(gfx_w * 0.026), floor(gfx_h * 0.015)));   // by the shorter side: a square window kept them small
   _hdr_gap = _hdr_fsz + max(3, floor(gfx_h * 0.006));
   // A window narrower than the row (under about 260 px: REAPER's own docker can do that; its floating window and the
   // ReaKit FX dock cannot) shrinks the switches to fit; the row ran off both edges there (the self audit, 2026-12-15).
@@ -1013,8 +1064,8 @@ eb_tall ? (
   );
   bx1 = max(2, floor((gfx_w - ((bw * 2 + gapx) * 2 + _sec_gap * 2 + eb_bw3 * 3 + gapx * 2)) * 0.5));
 );
-setcol(0.22, 0.22, 0.22, 0.70);
-gfx_setfont(1, "Arial", _hdr_fsz);
+setcol(0.05, 0.05, 0.06, 1);
+rkth_font(1,_hdr_fsz,0);
 
 // ── SC (slider7) ──
 gfx_x = bx1;  gfx_y = by - _hdr_gap;  gfx_drawstr("SIDECHAIN");
@@ -1029,8 +1080,8 @@ eb_button(bx1 + bw + gapx, by, bw, bh, "EXT", slider7 == 1, mx, my, lmb_down,
 
 // ── FEED (slider10) ──
 bx2 = bx1 + (bw * 2 + gapx) + _sec_gap;
-setcol(0.22, 0.22, 0.22, 0.70);
-gfx_setfont(1, "Arial", _hdr_fsz);
+setcol(0.05, 0.05, 0.06, 1);
+rkth_font(1,_hdr_fsz,0);
 gfx_x = bx2;  gfx_y = by - _hdr_gap;  gfx_drawstr("FEED");
 eb_button(bx2, by, bw, bh, "FF", slider10 == 0, mx, my, lmb_down,
           0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
@@ -1044,8 +1095,8 @@ eb_button(bx2 + bw + gapx, by, bw, bh, "FB", slider10 == 1, mx, my, lmb_down,
 // ── RELEASE MODE (slider11) ──
 bx3 = bx2 + (bw * 2 + gapx) + _sec_gap;
 bw3 = eb_tall ? eb_bw3 : max(30, floor(gfx_w * 0.055));
-setcol(0.22, 0.22, 0.22, 0.70);
-gfx_setfont(1, "Arial", _hdr_fsz);
+setcol(0.05, 0.05, 0.06, 1);
+rkth_font(1,_hdr_fsz,0);
 gfx_x = bx3;  gfx_y = by - _hdr_gap;  gfx_drawstr("RELEASE");
 eb_button(bx3, by, bw3, bh, "MAN", slider11 == 0, mx, my, lmb_down,
           0.15, 0.35, 0.60, 0.18, 0.18, 0.19) ? (
@@ -1065,6 +1116,7 @@ sk_r = max(12, floor(kn_r * 0.65));
 sk_y = by + floor(_lay_h * 0.02);
 sk_x0 = bx3 + (bw3 + gapx) * 3 + floor(gfx_w * 0.03);
 sk_sp = max(40, floor(gfx_w * 0.065));
+eb_mid ? sk_r = max(12, min(sk_r, floor(sk_sp * 0.36)));   // the main knobs are bigger there: these keep to their spacing
 
 // Set label globals for small knobs
 // Tall: a row of four across the window under the switches, a size up, their text a size up too (9 at least)
@@ -1074,39 +1126,41 @@ eb_tall ? (
   sk_sp = floor(gfx_w / 4);
   sk_x0 = floor(sk_sp * 0.5);
 );
-_lbl_fsz = floor(sk_r * 0.38);
-_val_fsz = floor(sk_r * 0.34);
+_lbl_fsz = max(eb_fl, floor(sk_r * 0.38));
+_val_fsz = max(eb_fv, floor(sk_r * 0.34));
 _lbl_off = sk_r + 4;
-_val_off = sk_r + 14;
-eb_tall ? ( _lbl_fsz = max(9, floor(sk_r * 0.42)); _val_fsz = max(9, floor(sk_r * 0.38)); _val_off = sk_r + 4 + _lbl_fsz + 3; );
+_val_off = max(sk_r + 14, _lbl_off + _lbl_fsz + 2);     // the label is 9 or more now: the value a line under it
+eb_tall ? ( _lbl_fsz = max(eb_fl, floor(sk_r * 0.42)); _val_fsz = max(eb_fv, floor(sk_r * 0.38)); _val_off = sk_r + 4 + _lbl_fsz + 3; );
+eb_slot = sk_sp;                       // what a small knob's label and value may fill
 
 // SC HP (slider8)
 _m = km + 6 * KS;
 eb_knob(_m, sk_x0, sk_y, sk_r, 8, 20, 500, 75, 0, 11, 0.55, 0.65, 0.80);
 sprintf(#v, "%d Hz", slider8 | 0);
-eb_label(sk_x0, sk_y, "SC HP", #v);
+eb_label(sk_x0, sk_y, "SC HP", "SC HP", #v);
 
 // LINK (slider9)
 _m = km + 7 * KS;
 eb_knob(_m, sk_x0 + sk_sp, sk_y, sk_r, 9, 0, 100, 100, 0, 11, 0.55, 0.65, 0.80);
 sprintf(#v, "%d%%", slider9 | 0);
-eb_label(sk_x0 + sk_sp, sk_y, "LINK", #v);
+eb_label(sk_x0 + sk_sp, sk_y, "LINK", "LINK", #v);
 
 // SAT (slider13)
 _m = km + 8 * KS;
 eb_knob(_m, sk_x0 + sk_sp * 2, sk_y, sk_r, 13, 0, 100, 0, 0, 11, 0.80, 0.55, 0.25);
 sprintf(#v, "%d%%", slider13 | 0);
-eb_label(sk_x0 + sk_sp * 2, sk_y, "SAT", #v);
+eb_label(sk_x0 + sk_sp * 2, sk_y, "SAT", "SAT", #v);
 
 // MIX (slider14)
 _m = km + 9 * KS;
 eb_knob(_m, sk_x0 + sk_sp * 3, sk_y, sk_r, 14, 0, 100, 100, 0, 11, 0.80, 0.80, 0.80);
 sprintf(#v, "%d%%", slider14 | 0);
-eb_label(sk_x0 + sk_sp * 3, sk_y, "MIX", #v);
+eb_label(sk_x0 + sk_sp * 3, sk_y, "MIX", "MIX", #v);
 
 // ── GR VU Meter (rk_vu, GR mode) ────────────────────────────────────────
 vu_cx = gfx_w - vu_r * 1.3 - floor(gfx_w * 0.015);
-vu_cy = _lay_top + vu_r * 1.34 + floor(_lay_h * 0.03);
+vu_cy = _lay_top + vu_r * 1.34 + floor(_lay_h * 0.03) + floor(eb_sp * 0.28);   // down with the knob row beside it
+eb_mid ? vu_cy = _lay_top + floor(eb_kb * 0.5 + vu_r * 0.6);                    // level with the middle of the two knob rows
 eb_tall ? ( vu_cx = floor(gfx_w * 0.5); vu_cy = eb_vu_top + vu_r * 1.4; );   // across the top, centred
 
 rk_vu_theme(zm_theme);
@@ -1118,12 +1172,24 @@ rk_sc = _ui;
 rk_ar = 0.15;  rk_ag = 0.15;  rk_ab = 0.15;
 _lk_sz = max(8, floor(_lay_h * 0.04));
 eb_tall ? _lk_sz = max(8, floor(gfx_w * 0.024));
-rk_link_draw_gear(gfx_w - _lk_sz * 3, gfx_h - _lk_sz * 2, _lk_sz,
+eb_gx = gfx_w - _lk_sz * 3;  eb_bx = gfx_w - _lk_sz * 7;  eb_mnx = gfx_w - 220*rk_sc;
+// A small wide window (a docker; a floating window cannot be this narrow): the last small knob's label and value
+// reach the bottom right corner, and the gear and the link ring sat on them (pictures, 2026-12-15). There the two
+// move to the bottom left, after the name, where nothing else is drawn.
+!eb_tall && sk_x0 + sk_sp * 3.5 > eb_bx - _lk_sz && sk_y + _val_off + _val_fsz > gfx_h - _lk_sz * 3.2 ? (
+  eb_gx = floor(gfx_w * 0.02) + _eb_nw + _lk_sz * 2.5;  eb_bx = eb_gx + _lk_sz * 1.8;  eb_mnx = max(2, eb_gx - _lk_sz);
+);
+// The gear's centre line, clear of the lighter bar along the bottom (2 % of the height). The group ring is centred
+// on the same line: it was drawn from that line DOWN, so it hung under the gear and onto the bar (the owner,
+// 2026-12-16: "the grouping number kind of sits right below on that lower gray bar ... I want it to sit up a
+// little higher"). At the Floatter size the gear does not move.
+eb_ly = gfx_h - max(_lk_sz * 2, floor(gfx_h * 0.02) + _lk_sz * 1.3);
+rk_link_draw_gear(eb_gx, eb_ly, _lk_sz,
                   rk_ar, rk_ag, rk_ab, mx, my, lmb_down);
-rk_link_draw_badge(gfx_w - _lk_sz * 7, gfx_h - _lk_sz * 2, _lk_sz * 1.8,
+rk_link_draw_badge(eb_bx, eb_ly - _lk_sz * 0.9, _lk_sz * 1.8,
                    rk_ar, rk_ag, rk_ab, mx, my, lmb_down);
-// Anchored above the bottom-right gear (menu is 118*sc tall + gap)
-rk_link_draw_menu(gfx_w - 220*rk_sc, gfx_h - _lk_sz*3 - 122*rk_sc, rk_sc, rk_ar, rk_ag, rk_ab, mx, my, lmb_down);
+// Anchored above the gear (menu is 118*sc tall + gap)
+rk_link_draw_menu(eb_mnx, eb_ly - _lk_sz - 122*rk_sc, rk_sc, rk_ar, rk_ag, rk_ab, mx, my, lmb_down);
 rkth_cluster_overlay();   // open THEME/KNOB/VU panels draw on top
 
 // NAME BAR re-applied every VISIBLE pass — that, not the @init line, is what
@@ -1170,3 +1236,4 @@ ser_ver < 1 ? zm_theme = rkth_vu_face_migrate(zm_theme);
 // rk_theme's own hooks, after everything this plugin has ever written (older blobs end above them):
 rkth_self_serialize();   // the theme this instance painted itself (no bridge)
 rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above

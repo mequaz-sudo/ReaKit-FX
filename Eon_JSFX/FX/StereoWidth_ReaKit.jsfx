@@ -113,6 +113,8 @@ file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
 rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
 rkth_nat_serialize();    // NATIVE (no slider of its own for it), LAST: anything new goes below
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above
+
 @slider
 recalc_dsp();
 rk_link_on_slider();
@@ -155,6 +157,7 @@ rk_ps_active ? (
 
 
 @gfx 200 280
+rkth_text_rows(0, 1, 333, 305);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
 gfx_clear = 0x443D38;
 // EON theme: bridge mirrors the band into ReaKitStereoWidth; follow when live.
 rk_theme_apply();
@@ -239,8 +242,8 @@ function draw_corr_meter(ox, oy, w, h, val) (
   gfx_rect(ox + w - 1, oy, 1, h);            // +1
 
   // Labels
-  lbl_font = max(7, floor(min(h * 0.55, 9) * ret));
-  gfx_setfont(1, "Arial", lbl_font);
+  lbl_font = max(gfx_ext_flags & 1 ? 7 : floor(9 * ret + 0.5), floor(min(h * 0.55, 9) * ret));   // 9 at least in a window (house rule 1.11)
+  rkth_font(1,lbl_font,0);
   gfx_set(0.45, 0.48, 0.52, 1);
   gfx_measurestr("-1", tw, th);
   gfx_x = ox + 2; gfx_y = oy + (h - th) * 0.5; gfx_drawstr("-1");
@@ -303,7 +306,7 @@ function sw_draw_field(ox, oy, w, h) local(s, cx, cy, r, d, wp, i, idx, l, rr, x
   gfx_set(0.28, 0.32, 0.38, 0.35);
   gfx_line(cx - d, cy - d, cx + d, cy + d);
   gfx_line(cx + d, cy - d, cx - d, cy + d);
-  gfx_setfont(1, "Arial", max(7, floor(min(s * 0.07, 10) * ret)));
+  rkth_font(1,max(gfx_ext_flags & 1 ? 7 : floor(9 * ret + 0.5), floor(min(s * 0.07, 10) * ret)),0);
   gfx_set(0.45, 0.48, 0.52, 1);
   gfx_measurestr("M", tw, th);
   gfx_x = cx - tw * 0.5; gfx_y = oy + 3 * ret; gfx_drawstr("M");
@@ -354,8 +357,8 @@ function sw_draw_drawer(ox, oy, w, h, box) local(pad, gap, s, x0, cw, bw, fs, tw
   cw = w - 2 * pad;
   y0 = oy + pad;
   bh = max(14*ret, min(20*ret, floor(h * 0.12)));
-  fs = max(8*ret, floor(min(cw * 0.06, 11*ret)));
-  gfx_setfont(1, "Arial", fs);
+  fs = max(10*ret, floor(min(cw * 0.06, 11*ret)));   // a value: 10 at least (house rule 1.11)
+  rkth_font(1,fs,0);
   gfx_measurestr("+0.00", vw, th);                      // the widest value: the bar never moves with the number
   cw >= vw + gap + 40*ret ? (
     x0 = ox + pad;
@@ -363,7 +366,7 @@ function sw_draw_drawer(ox, oy, w, h, box) local(pad, gap, s, x0, cw, bw, fs, tw
     draw_corr_meter(x0, y0, bw, bh, corr_smooth);
     sprintf(#cv, "%+.2f", corr_smooth);
     corr_smooth >= 0 ? gfx_set(0.15, 0.85, 0.40, 0.8) : gfx_set(0.90, 0.50, 0.10, 0.8);
-    gfx_setfont(1, "Arial", fs);
+    rkth_font(1,fs,0);
     gfx_measurestr(#cv, tw, th);
     gfx_x = ox + w - pad - tw; gfx_y = y0 + (bh - th) * 0.5; gfx_drawstr(#cv);
     y0 += bh + gap;
@@ -399,7 +402,7 @@ gfx_ext_flags & 1 ? (
   // its place is known BEFORE the knob runs: a press on the tab is the tab's, not the knob's (one press both
   // unfolded the meter and grabbed the knob when they touched -- outside audit 2026-10-07)
   !sw_strip_corr ? (
-    gfx_setfont(1, "Arial", max(7, floor(9*ret)), 'b');
+    rkth_font(1,max(7, floor(9*ret)),'b');
     gfx_measurestr("CORR", sw_tab_tw, sw_tab_th);
     sw_tab_w = sw_tab_tw + 12*ret; sw_tab_x = (gfx_w - sw_tab_w) * 0.5; sw_tab_y = gfx_h - sw_tab_h - 1;
     sw_tab_hov = mx >= sw_tab_x && mx <= sw_tab_x + sw_tab_w && my >= sw_tab_y && my <= gfx_h;
@@ -432,7 +435,7 @@ gfx_ext_flags & 1 ? (
   rk_knob_draw(sk_kp,mcp_cx, mcp_cy, mcp_r, slider1, 0, 200, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 11, _th_bg_r, _th_bg_g, _th_bg_b);
 
   // Label + LED
-  gfx_setfont(1, "Arial", mcp_lbl_font, 'b');
+  rkth_font(1,mcp_lbl_font,'b');
   gfx_measurestr("WIDTH", tw, th);
   lbl_x = mcp_cx - tw/2; lbl_y = mcp_lbl_cy;
   led_x = lbl_x - mcp_led_r - 5; led_y = lbl_y + th * 0.5;
@@ -446,7 +449,7 @@ gfx_ext_flags & 1 ? (
 
   // Value readout
   sprintf(#e1, "%.0f%%", slider1);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", mcp_val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,mcp_val_font,0);
   gfx_measurestr(#e1, tw, th); gfx_x = mcp_cx - tw/2; gfx_y = mcp_val_cy; gfx_drawstr(#e1);
 
   // ── Link badge ──
@@ -474,7 +477,7 @@ gfx_ext_flags & 1 ? (
     );
   ) : (
     // ── the CORR tab: a click brings the meter back ──
-    gfx_setfont(1, "Arial", max(7, floor(9*ret)), 'b');
+    rkth_font(1,max(7, floor(9*ret)),'b');
     gfx_measurestr("CORR", tw, th);                                 // (placed above, before the knob)
     gfx_set(_th_td_r, _th_td_g, _th_td_b, sw_tab_hov ? 0.35 : 0.18);
     gfx_rect(sw_tab_x, sw_tab_y, sw_tab_w, sw_tab_h, 1);
@@ -498,7 +501,6 @@ gfx_ext_flags & 1 ? (
 // ║  STANDALONE — header, knob, meter; the STEREO FIELD drawer below      ║
 // ╚═══════════════════════════════════════════════════════════════════════╝
 
-  hdr_h = 34*ret;
   mtr_w = 44*ret;
   body_w = gfx_w - mtr_w;
 
@@ -514,6 +516,16 @@ gfx_ext_flags & 1 ? (
   rkdr_frame(sw_drawer);
   sw_drawer != rkdr_open ? sw_drawer = rkdr_open;   // BARE: no undo point, the project not marked (rk_drawer)
   sw_sh = rkdr_sh;
+  // the header grows with the window (the owner, 2026-12-16: "make the name and THEME button grow too", then
+  // "checkALL our other plugins and fix those as well"): sw_grow is how far the face is past its Floatter size
+  // (333 x 305, the rkth_text_rows line; in GROW the closed face, rkdr_B, so opening the drawer moves nothing) and
+  // never under 1, so at that size and below nothing moves; THEME and its panel follow it (rkth_scale, 1 there)
+  // (with the drawer open inside the window the face is its share of it: the drawer's 160 is added to the size)
+  sw_grow = max(1, min(gfx_w / (333*ret), rkdr_mode == 0 ? rkdr_B / (305*ret)
+                      : gfx_h / ((305 + (rkdr_mode == 1 && rkdr_open ? 160 : 0))*ret)));
+  sw_hs = ret * sw_grow;
+  rkth_scale = sw_grow;
+  hdr_h = 34*sw_hs;
   sw_fh = 0;                                         // the field's room under the face (0 = none)
   rkdr_mode == 0 ? (
     sw_face_b = rkdr_B - sw_sh;                      // the closed face, less its strip, whatever the drawer does
@@ -541,7 +553,7 @@ gfx_ext_flags & 1 ? (
   // ran into the WIDTH row): the block -- the scale out to 1.4 R above the centre, 1.45 R down to WIDTH, its words
   // -- stays between the WIDTH row's accent bar and the zone's bottom, the knob made smaller rather than overlap
   // (Saturation's rule). At the designed size it moves under 3 px.
-  sw_top = hdr_h + 14*ret + max(9*ret, floor(min(body_w * 0.05, 13*ret))) * 1.25;   // the WIDTH row's bar + a gap
+  sw_top = hdr_h + 14*ret + max(10*ret, floor(min(body_w * 0.05, 13*sw_hs))) * 1.25;   // the WIDTH row's bar + a gap
   sw_bot = hdr_h + knob_zone_h - 2*ret;
   // FOLDED (2026-10-07; the user: all six stacked in a side dock, about 155 px each): a body too short for the
   // WIDTH row AND the smallest knob (under 44 px left for the block) keeps both by folding the row onto the knob's
@@ -552,8 +564,10 @@ gfx_ext_flags & 1 ? (
   knob_r = min(knob_r, max(12*ret, (sw_bot - sw_top - 4*ret) / sw_k));
   knob_cy = max(knob_cy, sw_top + 1.4 * knob_r);
 
-  lbl_font = max(8*ret, floor(knob_r * 0.32));
-  val_font = max(8*ret, floor(knob_r * 0.26));
+  // House rule 1.11 (2026-12-15): both floor at 10 (they were 8); the fit below lets the knob give way, then WIDTH
+  // goes (TIGHT); nothing is drawn smaller.
+  lbl_font = max(10*ret, floor(knob_r * 0.32));
+  val_font = max(10*ret, floor(knob_r * 0.26));
   lbl_gap = knob_r * 1.45;
   lbl_val_gap = lbl_font + 4*ret;
   // fitted exactly (2026-10-07; the fonts floor at 8 px, so the block per R above undershoots at a small knob and the
@@ -565,7 +579,7 @@ gfx_ext_flags & 1 ? (
     sw_blk = 1.4 * knob_r + 1.45 * knob_r + lbl_font + 4 * ret + val_font;
     sw_blk > (sw_bot - sw_top) - 4 * ret && knob_r > 12*ret ? (
       knob_r = max(12*ret, knob_r * ((sw_bot - sw_top) - 4 * ret) / sw_blk);
-      lbl_font = max(8*ret, floor(knob_r * 0.32)); val_font = max(8*ret, floor(knob_r * 0.26));
+      lbl_font = max(10*ret, floor(knob_r * 0.32)); val_font = max(10*ret, floor(knob_r * 0.26));
       lbl_gap = knob_r * 1.45; lbl_val_gap = lbl_font + 4 * ret;
     );
   );
@@ -575,8 +589,8 @@ gfx_ext_flags & 1 ? (
 
   // ── Title bar ──
   gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
-  gfx_setfont(1, "Arial", floor(max(11*ret, hdr_h * 0.48)), 'b');
-  gfx_x = 10*ret; gfx_y = (hdr_h - 14*ret) * 0.5 + 1;
+  rkth_font(1,floor(max(11*ret, hdr_h * 0.48)),'b');
+  gfx_x = 10*sw_hs; gfx_y = (hdr_h - 14*sw_hs) * 0.5 + 1;
   gfx_drawstr("STEREO WIDTH");
   sw_tx = gfx_x;   // where the title ends
   rkth_dock_name(0, 0, sw_tx, hdr_h);   // double-click the name: the ReaKit FX dock (rk_theme)
@@ -585,17 +599,17 @@ gfx_ext_flags & 1 ? (
   // the face). Its width is the cluster's own (rkth_cl_hdr_w; a close guess on the very
   // first frame).
   rk_gear_r = max(5*ret, hdr_h * 0.20);
-  rk_gear_x = body_w - rk_gear_r - 8*ret;
+  rk_gear_x = body_w - rk_gear_r - 8*sw_hs;
   rk_gear_y = hdr_h / 2;
   rk_badge_sz = max(9*ret, hdr_h * 0.36);
   sw_thw = rkth_cl_hdr_w > 0 ? rkth_cl_hdr_w : 56*rkth_scale;
-  sw_thr = rk_gear_x - rk_badge_sz - 13*ret;   // the badge's left edge, less a gap
+  sw_thr = rk_gear_x - rk_badge_sz - 13*sw_hs;   // the badge's left edge, less a gap
   // the track's name after the title (REAPER 7.81+, rk_theme's rkth_track_name): only with room for it AND the
   // cluster in the header; the cluster then follows the name (sw_tx moves to its end)
-  rkth_track_name(floor(max(11*ret, hdr_h * 0.48)), sw_thr - sw_thw - 12*ret - sw_tx);
+  rkth_track_name(floor(max(11*ret, hdr_h * 0.48)), sw_thr - sw_thw - 12*sw_hs - sw_tx);
   sw_tx = gfx_x;
-  sw_tx + 12*ret + sw_thw <= sw_thr ? (
-    sw_thx = sw_tx + 12*ret; sw_thy = (hdr_h - ((RKTH_H_CHIP*rkth_scale)|0)) / 2;
+  sw_tx + 12*sw_hs + sw_thw <= sw_thr ? (
+    sw_thx = sw_tx + 12*sw_hs; sw_thy = (hdr_h - ((RKTH_H_CHIP*rkth_scale)|0)) / 2;
   ) : (
     sw_thx = 10*ret; sw_thy = hdr_h + 4*ret;
   );
@@ -614,18 +628,18 @@ gfx_ext_flags & 1 ? (
 
   // ── Gear + Link badge (placed with the title, above) ──
   rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, wd_lr, wd_lg, wd_lb, mx, my, lmb_down);
-  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5*ret, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, wd_lr, wd_lg, wd_lb, mx, my, lmb_down);
+  rk_link_draw_badge(rk_gear_x - rk_badge_sz - 5*sw_hs, rk_gear_y - rk_badge_sz / 2, rk_badge_sz, wd_lr, wd_lg, wd_lb, mx, my, lmb_down);
 
   gfx_set(0.15, 0.18, 0.22, 1);
   gfx_line(0, hdr_h - 1, gfx_w, hdr_h - 1);
 
   // ── Section header + LED ──
   sh_y = hdr_h + 5*ret;
-  sh_font = max(9*ret, floor(min(body_w * 0.05, 13*ret)));
+  sh_font = max(10*ret, floor(min(body_w * 0.05, 13*sw_hs)));   // grows with the header (1 at the Floatter size)
   led_r_hdr = max(3*ret, sh_font * 0.35);
   // folded (2026-10-07): the LED and the word at the left of the knob's line, no accent bar; the chip keeps its right
-  sw_fold ? ( gfx_setfont(1, "Arial", sh_font, 'b'); gfx_measurestr("WIDTH", tw, th); sh_y = knob_cy - th * 0.5; );
-  gfx_setfont(1, "Arial", sh_font, 'b');
+  sw_fold ? ( rkth_font(1,sh_font,'b'); gfx_measurestr("WIDTH", tw, th); sh_y = knob_cy - th * 0.5; );
+  rkth_font(1,sh_font,'b');
 
   // ── the FIELD chip (the dock, or a window too small for the drawer): at the right of the WIDTH row, a click pops
   // the drawer's content (the field and the correlation) over the face; a click on the chip or anywhere else closes
@@ -660,12 +674,12 @@ gfx_ext_flags & 1 ? (
   nv != slider2 ? ( slider2 = nv; slider_automate(2); atomic_set(dsp_dirty, 1); );
   sw_lmp_col();                                                    // the light shows the width
   btn_led_draw(led_cx, led_cy, led_r_hdr, slider2, "", mb0[0], sw_lmp_r, sw_lmp_g, sw_lmp_b, 0);
-  slider2 ? gfx_set(wd_lr, wd_lg, wd_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
+  slider2 ? rkth_ink(wd_lr, wd_lg, wd_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);   // (rk_theme: the look's text colour where the hue would not read)
   gfx_x = sh_cx - tw/2; gfx_y = sh_y; gfx_drawstr("WIDTH");
 
   !sw_fold ? (
   // Accent bar
-  gfx_setfont(1, "Arial", sh_font); gfx_measurestr("X", tw, th);
+  rkth_font(1,sh_font,0); gfx_measurestr("X", tw, th);
   bar_y = sh_y + th + 3*ret;
   slider2 ? gfx_set(wd_lr, wd_lg, wd_lb, 0.45) : gfx_set(0.20, 0.20, 0.22, 0.30);
   gfx_rect(body_cx - body_w * 0.25, bar_y, body_w * 0.50, 2*ret);
@@ -677,7 +691,7 @@ gfx_ext_flags & 1 ? (
     gfx_rect(sw_cb_x, sw_cb_y, sw_cb_w, sw_cb_h);
     sw_pop ? gfx_set(0.08, 0.08, 0.09, 1) : gfx_set(0.80, 0.82, 0.86, 1);
     sw_cb_w > sw_cb_h ? (
-      gfx_setfont(1, "Arial", sh_font, 'b');
+      rkth_font(1,sh_font,'b');
       gfx_measurestr("FIELD", tw, th);
       gfx_x = sw_cb_x + (sw_cb_w - tw) * 0.5; gfx_y = sw_cb_y + (sw_cb_h - th) * 0.5;
       gfx_drawstr("FIELD");
@@ -701,21 +715,26 @@ gfx_ext_flags & 1 ? (
   rk_knob_draw(sk_kp,cx, knob_cy, knob_r, slider1, 0, 200, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 11, _th_bg_r, _th_bg_g, _th_bg_b);
 
   // Knob label
-  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); rkth_font(1,lbl_font,'b');
   !sw_tight ? ( gfx_measurestr("WIDTH", tw, th); gfx_x = cx - tw/2; gfx_y = knob_cy + lbl_gap; gfx_drawstr("WIDTH"); );
 
   // Value readout
   sprintf(#wv, "%.0f%%", slider1);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#wv, tw, th); gfx_x = cx - tw/2; gfx_y = sw_tight ? knob_cy + knob_r + 3 * ret : knob_cy + lbl_gap + lbl_val_gap; gfx_drawstr(#wv);
 
   // Semantic labels above knob
-  sem_font = max(7*ret, floor(knob_r * 0.22));
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.7); gfx_setfont(1, "Arial", sem_font);
+  // 9 at least (was 7), and OUTSIDE the knob's scale: at a small knob the two words were drawn across its dots.
+  // Each sits clear of the scale (1.3 R); with no room between the scale and the face's edge both are left out.
+  sem_font = max(9*ret, floor(knob_r * 0.22));
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.9); rkth_font(1,sem_font,0);
   gfx_measurestr("MONO", tw, th);
-  gfx_x = cx - knob_r * 1.6; gfx_y = knob_cy - knob_r * 0.15; gfx_drawstr("MONO");
-  gfx_measurestr("WIDE", tw, th);
-  gfx_x = cx + knob_r * 1.6 - tw; gfx_y = knob_cy - knob_r * 0.15; gfx_drawstr("WIDE");
+  sw_sem_x = cx - knob_r * 1.3 - 3*ret - tw;
+  sw_sem_x >= 3*ret ? (
+    gfx_x = min(sw_sem_x, cx - knob_r * 1.6); gfx_y = knob_cy - th * 0.5; gfx_drawstr("MONO");
+    gfx_measurestr("WIDE", tw, th);
+    gfx_x = max(cx + knob_r * 1.3 + 3*ret, cx + knob_r * 1.6 - tw); gfx_y = knob_cy - th * 0.5; gfx_drawstr("WIDE");
+  );
 
   // ── Meter: the face's height ──
   mtr_x = body_w + 5*ret; mtr_y = hdr_h + 8*ret;

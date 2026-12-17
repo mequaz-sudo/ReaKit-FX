@@ -1,0 +1,60 @@
+// rk_txt.jsfx-inc -- a knob's label and value that never shrink under the text floor.
+// Part of the ReaKit framework by EON Studios.
+//
+// House rule 1.11 (2026-12-15): a face draws no text under the floor (9 for labels, 10 for values, at 100 %, times
+// the screen scale; bold reads badly under 10, wiki 4.7). A text that has no room at that size is cut short or left
+// out, never drawn smaller. These three functions are that rule for the commonest case, a row of knobs each in a
+// slot of its own width:
+//
+//   rk_txt_tight(widest, size, slot)   1 when the row's widest label, bold at `size`, does not fit a slot. Ask once
+//                                      per row, so a whole row changes style together.
+//   rk_txt_label(cx, y, slot, full, short, tight, size, tsize, above)
+//                                      the label centred on cx. Not tight: `full`, bold at `size`. Tight: plain at
+//                                      `tsize`, `full` where it fits the slot and `short` where it does not; neither
+//                                      fits, nothing is drawn. y is the text's top, or its bottom when `above` is 1.
+//                                      Leaves the line's height in rk_txt_h either way. Returns 1 when it drew.
+//   rk_txt_value(str, cx, y, slot)     the value centred on cx in the CURRENT font. Wider than the slot, it loses
+//                                      its unit, the part from the first space ("-20.0 dB" -> "-20.0"; str itself
+//                                      is cut); still too wide, nothing is drawn. Returns 1 when it drew.
+//
+// `slot` is the width the text may fill; pass the knob's slot less the gap wanted to its neighbour. The colour is
+// the caller's, set before the call. The font is rk_theme's rkth_font (Arial at the size given, until the user picks
+// another in the THEME panel's TEXT and TYPEFACE rows), so a label follows those rows as the value beside it does:
+// ⚠ import rk_theme.jsfx-inc BEFORE this file. Until the self audit of 2026-12-15 it set Arial itself, and on the
+// four faces that use it the labels stayed as they were while the values grew and changed typeface.
+// Nothing here keeps state between frames, and nothing here runs outside @gfx.
+//
+// First users (2026-12-15): DDC_ReaKit, DeEsser_ReaKit, ExpressBus_ReaKit. Each had its own copy of these lines for
+// an hour; this file is the one master.
+
+@init
+
+function rk_txt_tight(widest, size, slot) local(w, h) (
+  rkth_font(1, size, 'b');
+  gfx_measurestr(widest, w, h);
+  w > slot;
+);
+
+function rk_txt_label(cx, y, slot, full, short, tight, size, tsize, above) local(w, h, t) (
+  t = full;
+  tight ? (
+    rkth_font(1, tsize, 0);
+    gfx_measurestr(full, w, h);
+    w > slot ? ( t = short; gfx_measurestr(short, w, h); );
+  ) : (
+    rkth_font(1, size, 'b');
+    gfx_measurestr(full, w, h);
+  );
+  rk_txt_h = h;
+  w <= slot ? ( gfx_x = cx - w * 0.5; gfx_y = above ? y - h : y; gfx_drawstr(t); 1; ) : 0;
+);
+
+function rk_txt_value(str, cx, y, slot) local(w, h, n, len) (
+  gfx_measurestr(str, w, h);
+  w > slot ? (
+    len = strlen(str); n = 0;
+    while (n < len && str_getchar(str, n) != 32) ( n += 1; );
+    n > 0 && n < len ? ( strcpy_substr(#rk_txt_cut, str, 0, n); strcpy(str, #rk_txt_cut); gfx_measurestr(str, w, h); );
+  );
+  w <= slot ? ( gfx_x = cx - w * 0.5; gfx_y = y; gfx_drawstr(str); 1; ) : 0;
+);

@@ -203,7 +203,7 @@ with. With EON Swing running, they also follow the theme picked in Swing (SSL, N
 
 ## Across the plugins
 
-- **Presets**: 89 factory presets in REAPER's preset menu, named for the job (Vocal Smooth, Kick Punch, Drum Bus
+- **Presets**: 157 factory presets in REAPER's preset menu, named for the job (Vocal Smooth, Kick Punch, Drum Bus
   Glue, Hi-Hat Tame, De-Mud...). A preset sets the sound and leaves the look alone; GainKit's six look presets set
   the look (Mono track and Stereo track also set MONO).
 - **Mixer strip or track panel**: the THEME panel's EMBED row moves a plugin between the two, with GainKit Plus

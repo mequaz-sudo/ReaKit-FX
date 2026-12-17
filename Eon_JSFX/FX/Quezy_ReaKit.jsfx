@@ -940,7 +940,7 @@ qza_an_on ? (
 // The version field from day one (wiki 3.4): each later batch of fields gets its own new gate, never this one.
 // Gate 2 (build step 4a): the window's view state. Older saves stop after the version and keep @init's defaults.
 qz_ser_rd = file_avail(0) >= 0;       // reading (a load, a preset, an undo); -1 while REAPER saves
-qz_ser_ver = 15;
+qz_ser_ver = 16;
 file_var(0, qz_ser_ver);
 qz_ser_ver >= 2 ? (
   file_var(0, qzv_range);
@@ -1023,6 +1023,10 @@ qz_ser_ver >= 15 ? (
   qz_ser_rd ? file_var(0, qz_cut_law) : file_var(0, _srz_law);
 );
 qz_ser_rd ? qz_law_chk = qz_ser_ver < 15;   // a gate-15 read also clears a check an older read left pending
+// Gate 16 (2026-12-16): the TYPEFACE row (0 Arial, 1 Segoe UI, 2 Tahoma). Older saves keep 0: Arial, as before.
+qz_ser_ver >= 16 ? (
+  file_var(0, qzv_face);
+);
 
 @gfx 648 534
 gfx_clear = -1;                    // REAPER never clears: a drawn pass paints every pixel, a skipped one keeps the picture
@@ -1036,6 +1040,7 @@ is_embedded = gfx_ext_flags & 1;
 rk_srf_load();
 CTRL = (_srf_cap & 4) > 0; SHIFT = (_srf_cap & 8) > 0; ALT = (_srf_cap & 16) > 0;
 lmb_down = LMB && !prev_LMB; rmb_down = RMB && !prev_RMB;
+rkth_fl_poll();   // rk_theme's FLOATTER bar (this face has its own THEME badge, so it asks here)
 frame_wheel = rk_srf_wheel();
 qzg_ch = gfx_getchar();            // the pass's one key read (wiki 6.1): Esc for the menu; typed values take theirs here
 is_embedded ? (

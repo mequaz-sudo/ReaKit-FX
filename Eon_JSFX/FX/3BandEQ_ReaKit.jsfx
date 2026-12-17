@@ -178,7 +178,7 @@ eq3_xd = -1; eq3_xc_k = -1;   // no label held, no click to pair
 // other one switches (slider14 + slider_automate: undo, automation, link groups); the sound crossfades in @sample.
 // The words shorten to CL | SM where the header is short of room, and the switch goes where even that does not fit.
 function eq3_filter_switch(x, y, h, room) local(w0, w1, tw, th, pad, hv0, hv1, short) (
-  gfx_setfont(1, "Arial", (RKTH_F_CHIP * rkth_scale) | 0, 'b');
+  rkth_font(1,(RKTH_F_CHIP * rkth_scale) | 0,'b');
   pad = 7 * rkth_scale;
   gfx_measurestr("CLASSIC", w0, th); gfx_measurestr("SMOOTH", w1, th);
   short = w0 + w1 + 4 * pad > room;
@@ -325,7 +325,7 @@ function eq3_display(x, y, w, h, ev_lmb, ev_wheel)
   dl = eq3_fx(fcl); dm = eq3_fx(fcm); dh = eq3_fx(fch);
 
   // ── what the pointer is over: the range chip, a dot, a line, the mid zone ──
-  gfx_setfont(1, "Arial", 9 * eq3_s, 'b');
+  rkth_font(1,9 * eq3_s,'b');
   gfx_measurestr("±24", tw, th);
   rx = eq3_gx + 3 * eq3_s; ry = eq3_gy + 3 * eq3_s; rw = tw + 8 * eq3_s; rh = th + 2 * eq3_s;
   hov = mx >= eq3_gx && mx < eq3_gx + eq3_gw && my >= eq3_gy && my < eq3_gy + eq3_gh ? (
@@ -428,7 +428,7 @@ function eq3_display(x, y, w, h, ev_lmb, ev_wheel)
   gfx_line(eq3_gx, eq3_dby(eq3_rng / 2), eq3_gx + eq3_gw, eq3_dby(eq3_rng / 2));
   gfx_line(eq3_gx, eq3_dby(-eq3_rng / 2), eq3_gx + eq3_gw, eq3_dby(-eq3_rng / 2));
   gfx_set(1, 1, 1, 0.22); gfx_line(eq3_gx, eq3_dby(0), eq3_gx + eq3_gw, eq3_dby(0));
-  gfx_setfont(1, "Arial", 9 * eq3_s);
+  rkth_font(1,9 * eq3_s,0);
   gfx_set(1, 1, 1, 0.40);
   gfx_x = eq3_fx(100) + 2 * eq3_s; gfx_y = eq3_gy + eq3_gh - th - 14 * eq3_s; gfx_drawstr("100");
   gfx_x = eq3_fx(1000) + 2 * eq3_s; gfx_drawstr("1k");
@@ -480,7 +480,7 @@ function eq3_display(x, y, w, h, ev_lmb, ev_wheel)
     i += 1;
   );
   // the range chip
-  gfx_setfont(1, "Arial", 9 * eq3_s, 'b');
+  rkth_font(1,9 * eq3_s,'b');
   gfx_set(1, 1, 1, hov == 9 ? 0.22 : 0.12); gfx_rect(rx, ry, rw, rh);
   gfx_set(1, 1, 1, 0.85); sprintf(#eq3_rg, "±%d", eq3_rng);
   gfx_measurestr(#eq3_rg, tw, th); gfx_x = rx + (rw - tw) / 2; gfx_y = ry + 1 * eq3_s; gfx_drawstr(#eq3_rg);
@@ -579,6 +579,8 @@ file_var(0, rk_ps_en_rec);
 file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
 rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above
+
 @slider
 recalc_gains();
 rk_link_on_slider();
@@ -695,6 +697,7 @@ meter_process_sample(spl0, spl1);
 
 
 @gfx 460 1380
+rkth_text_rows(0, 1, 418, 228);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
 // @gfx is the floating window's first size AND the mixer strip's shape: a strip
 // is its width x 1380/460 (3x), so the four rows get ~63 px each at a strip's
 // ~84 px (2026-09-28; was 460 900, ~41 px rows). EON Floatter's SIZES row for
@@ -789,8 +792,8 @@ gfx_ext_flags & 1 ? (
   // row below ~81 px ran its value into the next row's knob -- all of them at a
   // mixer strip's ~84 x 164 (user, 2026-09-28: "looks squashed"). A strip the
   // mixer pane keeps short drops the value line before the knob gets too small.
-  gfx_setfont(1, "Arial", mcp_lbl_font, 'b'); gfx_measurestr("HIGH", tw, mcp_lbl_h);
-  gfx_setfont(1, "Arial", mcp_val_font);      gfx_measurestr("+0.0 dB", tw, mcp_val_h);
+  rkth_font(1,mcp_lbl_font,'b'); gfx_measurestr("HIGH", tw, mcp_lbl_h);
+  rkth_font(1,mcp_val_font,0);      gfx_measurestr("+0.0 dB", tw, mcp_val_h);
   // The knob styles draw their scale dots out to 1.25 r, so the knob's share of
   // the block is 2.25 r: the dots over the top row's knob used to be cut off by
   // the strip's edge.
@@ -828,7 +831,7 @@ gfx_ext_flags & 1 ? (
   nv != slider5 ? ( slider5 = nv; mark_dirty(16); );
   rk_knob_draw(sk_kp,mcp_cx, ky, mcp_r, slider5, -24, 24, 1, m[0], 0.75, 0.18, 0.15, 9, _th_bg_r, _th_bg_g, _th_bg_b);
 
-  gfx_setfont(1, "Arial", mcp_lbl_font, 'b');
+  rkth_font(1,mcp_lbl_font,'b');
   gfx_measurestr("HIGH", tw, th);
   lbl_x = mcp_cx - tw/2; lbl_y = row_y + mcp_lbl_cy;
   led_x = lbl_x - mcp_led_r - 5*ret; led_y = lbl_y + th * 0.5;
@@ -841,7 +844,7 @@ gfx_ext_flags & 1 ? (
 
   mcp_show_val ? (
     sprintf(#e1, "%+.1f dB", slider5);
-    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", mcp_val_font);
+    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,mcp_val_font,0);
     gfx_measurestr(#e1, tw, th); gfx_x = mcp_cx - tw/2; gfx_y = row_y + mcp_val_cy; gfx_drawstr(#e1);
   );
 
@@ -856,7 +859,7 @@ gfx_ext_flags & 1 ? (
   nv != slider3 ? ( slider3 = nv; mark_dirty(4); );
   rk_knob_draw(sk_kp,mcp_cx, ky, mcp_r, slider3, -24, 24, 1, m[0], 0.15, 0.62, 0.28, 9, _th_bg_r, _th_bg_g, _th_bg_b);
 
-  gfx_setfont(1, "Arial", mcp_lbl_font, 'b');
+  rkth_font(1,mcp_lbl_font,'b');
   gfx_measurestr("MID", tw, th);
   lbl_x = mcp_cx - tw/2; lbl_y = row_y + mcp_lbl_cy;
   led_x = lbl_x - mcp_led_r - 5*ret; led_y = lbl_y + th * 0.5;
@@ -869,7 +872,7 @@ gfx_ext_flags & 1 ? (
 
   mcp_show_val ? (
     sprintf(#e2, "%+.1f dB", slider3);
-    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", mcp_val_font);
+    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,mcp_val_font,0);
     gfx_measurestr(#e2, tw, th); gfx_x = mcp_cx - tw/2; gfx_y = row_y + mcp_val_cy; gfx_drawstr(#e2);
   );
 
@@ -884,7 +887,7 @@ gfx_ext_flags & 1 ? (
   nv != slider1 ? ( slider1 = nv; mark_dirty(1); );
   rk_knob_draw(sk_kp,mcp_cx, ky, mcp_r, slider1, -24, 24, 1, m[0], 0.15, 0.30, 0.72, 9, _th_bg_r, _th_bg_g, _th_bg_b);
 
-  gfx_setfont(1, "Arial", mcp_lbl_font, 'b');
+  rkth_font(1,mcp_lbl_font,'b');
   gfx_measurestr("LOW", tw, th);
   lbl_x = mcp_cx - tw/2; lbl_y = row_y + mcp_lbl_cy;
   led_x = lbl_x - mcp_led_r - 5*ret; led_y = lbl_y + th * 0.5;
@@ -897,7 +900,7 @@ gfx_ext_flags & 1 ? (
 
   mcp_show_val ? (
     sprintf(#e3, "%+.1f dB", slider1);
-    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", mcp_val_font);
+    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,mcp_val_font,0);
     gfx_measurestr(#e3, tw, th); gfx_x = mcp_cx - tw/2; gfx_y = row_y + mcp_val_cy; gfx_drawstr(#e3);
   );
 
@@ -913,7 +916,7 @@ gfx_ext_flags & 1 ? (
   rk_role_col(1, 1, 0.62, 0.62, 0.65);  // OUTPUT — gain role
   rk_knob_draw(sk_kp,mcp_cx, ky, mcp_r, slider6, -24, 24, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 9, _th_bg_r, _th_bg_g, _th_bg_b);
 
-  gfx_setfont(1, "Arial", mcp_lbl_font, 'b');
+  rkth_font(1,mcp_lbl_font,'b');
   gfx_measurestr("OUT", tw, th);
   lbl_x = mcp_cx - tw/2; lbl_y = row_y + mcp_lbl_cy;
   led_x = lbl_x - mcp_led_r - 5*ret; led_y = lbl_y + th * 0.5;
@@ -926,7 +929,7 @@ gfx_ext_flags & 1 ? (
 
   mcp_show_val ? (
     sprintf(#e4, "%+.1f dB", slider6);
-    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", mcp_val_font);
+    gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,mcp_val_font,0);
     gfx_measurestr(#e4, tw, th); gfx_x = mcp_cx - tw/2; gfx_y = row_y + mcp_val_cy; gfx_drawstr(#e4);
   );
 
@@ -1026,8 +1029,9 @@ gfx_ext_flags & 1 ? (
   eq3_cmp = body_h < 150*ret;
   eq3_cmp ? (
     eq3_top = hdr_h + 2*ret;
-    main_r = max(14*ret, min(sec_w * 0.30, (eq3_fh - 4*ret - eq3_top - 24*ret) / 2.45));
-    lbl_font = max(8*ret, floor(main_r * 0.32)); val_font = max(8*ret, floor(main_r * 0.27)); xo_font = val_font;
+    // (house rule 1.11, 2026-12-15: the words floor at 10 here too, they fell to 8; the knob gives the 4 px)
+    main_r = max(14*ret, min(sec_w * 0.30, (eq3_fh - 4*ret - eq3_top - 28*ret) / 2.45));
+    lbl_font = max(10*ret, floor(main_r * 0.32)); val_font = max(10*ret, floor(main_r * 0.27)); xo_font = val_font;
     lbl_gap = main_r * 1.45; lbl_val_gap = 0;
     eq3_up = lbl_gap + xo_font + 2*ret; stack_h = main_r + 3*ret + val_font + 4*ret;
     knob_cy = eq3_top + eq3_up + max(0, (eq3_fh - 4*ret - eq3_top) - (eq3_up + stack_h)) * 0.5;
@@ -1035,7 +1039,7 @@ gfx_ext_flags & 1 ? (
 
   // Title
   gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
-  gfx_setfont(1, "Arial", floor(max(11*ret, hdr_h * 0.48)), 'b');
+  rkth_font(1,floor(max(11*ret, hdr_h * 0.48)),'b');
   gfx_x = 10*ret; gfx_y = (hdr_h - 14*ret) * 0.5 + 1*ret;
   gfx_drawstr("3-BAND EQ");   // no credit line on the face: LOSER is credited in this file's header and author tag
   rkth_dock_name(0, 0, gfx_x, hdr_h);   // double-click the name: the ReaKit FX dock (rk_theme)
@@ -1053,7 +1057,7 @@ gfx_ext_flags & 1 ? (
   rk_gear_x = body_w - rk_gear_r - 8*ret;
   rk_badge_sz = max(9*ret, hdr_h * 0.36);
   eq3_tnx = gfx_x;
-  gfx_setfont(1, "Arial", (RKTH_F_CHIP * rkth_scale) | 0, 'b');
+  rkth_font(1,(RKTH_F_CHIP * rkth_scale) | 0,'b');
   gfx_measurestr("CLASSIC", tw, th); eq3_sww = tw + 14 * rkth_scale;
   gfx_measurestr("SMOOTH", tw, th); eq3_sww += tw + 14 * rkth_scale;
   // in the dock the BANDS chip shows only past the switch + 150 (below): keep that room too, or the name would hide
@@ -1087,7 +1091,7 @@ gfx_ext_flags & 1 ? (
   // POP (the ReaKit FX dock): the BANDS chip, where the header has room after the switch
   eq3_popchip_hv = 0;
   rkdr_mode == 2 ? (
-    gfx_setfont(1, "Arial", (RKTH_F_CHIP * rkth_scale) | 0, 'b'); gfx_measurestr("BANDS", tw, th);
+    rkth_font(1,(RKTH_F_CHIP * rkth_scale) | 0,'b'); gfx_measurestr("BANDS", tw, th);
     eq3_pcw = tw + 12 * rkth_scale; eq3_pch = (RKTH_H_CHIP * rkth_scale) | 0;
     eq3_pcx = rk_gear_x - rk_badge_sz - 13*ret - eq3_pcw;
     eq3_pcx > eq3_swx + 150 * rkth_scale ? (
@@ -1106,10 +1110,10 @@ gfx_ext_flags & 1 ? (
 
   // Section headers + LEDs
   sh_y = hdr_h + 6*ret;
-  sh_font = max(9*ret, floor(min(sec_w * 0.10, 13*ret)));
-  eq3_cmp ? ( sh_font = xo_font; gfx_setfont(1, "Arial", sh_font, 'b'); gfx_measurestr("0", tw, th); sh_y = knob_cy - lbl_gap - th; );   // COMPACT: on the crossover labels' line
+  sh_font = max(10*ret, floor(min(sec_w * 0.10, 13*ret)));   // bold: 10 at least (house rule 1.11)
+  eq3_cmp ? ( sh_font = xo_font; rkth_font(1,sh_font,'b'); gfx_measurestr("0", tw, th); sh_y = knob_cy - lbl_gap - th; );   // COMPACT: on the crossover labels' line
   led_r_hdr = max(3*ret, sh_font * 0.35);
-  gfx_setfont(1, "Arial", sh_font, 'b');
+  rkth_font(1,sh_font,'b');
 
   mb0 = bm + 0 * BS;
   gfx_measurestr("LOW", tw, th); sh_cx = sec_w * 0.5;
@@ -1117,7 +1121,7 @@ gfx_ext_flags & 1 ? (
   nv = btn_led_interact(mb0, led_cx, led_cy, led_r_hdr, slider7);
   nv != slider7 ? ( slider7 = nv; mark_dirty(64); );
   btn_led_draw(led_cx, led_cy, led_r_hdr, slider7, "", mb0[0], lo_lr, lo_lg, lo_lb, 0);
-  slider7 ? gfx_set(lo_lr, lo_lg, lo_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
+  slider7 ? rkth_ink(lo_lr, lo_lg, lo_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
   !eq3_cmp ? ( gfx_x = sh_cx - tw/2; gfx_y = sh_y; gfx_drawstr("LOW"); );
 
   mb1 = bm + 1 * BS;
@@ -1126,7 +1130,7 @@ gfx_ext_flags & 1 ? (
   nv = btn_led_interact(mb1, led_cx, led_cy, led_r_hdr, slider8);
   nv != slider8 ? ( slider8 = nv; mark_dirty(128); );
   btn_led_draw(led_cx, led_cy, led_r_hdr, slider8, "", mb1[0], md_lr, md_lg, md_lb, 0);
-  slider8 ? gfx_set(md_lr, md_lg, md_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
+  slider8 ? rkth_ink(md_lr, md_lg, md_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
   !eq3_cmp ? ( gfx_x = sh_cx - tw/2; gfx_y = sh_y; gfx_drawstr("MID"); );
 
   mb2 = bm + 2 * BS;
@@ -1135,7 +1139,7 @@ gfx_ext_flags & 1 ? (
   nv = btn_led_interact(mb2, led_cx, led_cy, led_r_hdr, slider9);
   nv != slider9 ? ( slider9 = nv; mark_dirty(256); );
   btn_led_draw(led_cx, led_cy, led_r_hdr, slider9, "", mb2[0], hi_lr, hi_lg, hi_lb, 0);
-  slider9 ? gfx_set(hi_lr, hi_lg, hi_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
+  slider9 ? rkth_ink(hi_lr, hi_lg, hi_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
   !eq3_cmp ? ( gfx_x = sh_cx - tw/2; gfx_y = sh_y; gfx_drawstr("HIGH"); );
 
   mb3 = bm + 3 * BS;
@@ -1144,12 +1148,12 @@ gfx_ext_flags & 1 ? (
   nv = btn_led_interact(mb3, led_cx, led_cy, led_r_hdr, slider10);
   nv != slider10 ? ( slider10 = nv; mark_dirty(512); );
   btn_led_draw(led_cx, led_cy, led_r_hdr, slider10, "", mb3[0], ou_lr, ou_lg, ou_lb, 0);
-  slider10 ? gfx_set(ou_lr, ou_lg, ou_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);
+  slider10 ? rkth_ink(ou_lr, ou_lg, ou_lb, 0.90) : gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.75);   // (rk_theme: the look's text colour where the hue would not read)
   gfx_x = sh_cx - tw/2; gfx_y = sh_y; gfx_drawstr("OUTPUT");
 
   // Accent bars (not COMPACT)
   !eq3_cmp ? (
-  gfx_setfont(1, "Arial", sh_font); gfx_measurestr("X", tw, th);
+  rkth_font(1,sh_font,0); gfx_measurestr("X", tw, th);
   bar_y = sh_y + th + 3*ret;
   slider7 ? gfx_set(lo_lr, lo_lg, lo_lb, 0.45) : gfx_set(0.20, 0.20, 0.22, 0.30);
   gfx_rect(sec_w * 0.15, bar_y, sec_w * 0.70, 2*ret);
@@ -1185,15 +1189,19 @@ gfx_ext_flags & 1 ? (
   eq3_dd ? ( eq3_ev_wheel = 0; lmb_down = 0; frame_wheel = 0; );   // a drag in the display keeps the mouse
 
   // the crossover labels over the knobs: the live values, and controls (eq3_xo_label), before the knobs
-  gfx_setfont(1, "Arial", xo_font, 'b'); gfx_measurestr("0", tw, th);
+  rkth_font(1,xo_font,'b'); gfx_measurestr("0", tw, th);
   eq3_ly = knob_cy - lbl_gap - th;
   eq3_fmt_hz(eq3_lo(), #eq3_a); eq3_fmt_hz(eq3_hi(), #eq3_b);
+  // the widest of the three (MID's) does not fit its section, COMPACT: beside the LED at its left: all three drop
+  // their "Hz" (they are controls, so they are never left out; they ran into the LEDs and each other)
+  sprintf(#eq3_l1, "%s - %s Hz", #eq3_a, #eq3_b); gfx_measurestr(#eq3_l1, eq3_xw, eq3_xh);
+  eq3_nohz = eq3_xw > sec_w - 6*ret - (eq3_cmp ? (6*ret + led_r_hdr * 2) * 2 : 0);
   gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
-  sprintf(#eq3_l0, "< %s Hz", #eq3_a);            eq3_xo_label(0, sec_w * 0.5, eq3_ly, #eq3_l0);
+  sprintf(#eq3_l0, eq3_nohz ? "< %s" : "< %s Hz", #eq3_a);            eq3_xo_label(0, sec_w * 0.5, eq3_ly, #eq3_l0);
   gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
-  sprintf(#eq3_l1, "%s - %s Hz", #eq3_a, #eq3_b); eq3_xo_label(1, sec_w * 1.5, eq3_ly, #eq3_l1);
+  sprintf(#eq3_l1, eq3_nohz ? "%s - %s" : "%s - %s Hz", #eq3_a, #eq3_b); eq3_xo_label(1, sec_w * 1.5, eq3_ly, #eq3_l1);
   gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1);
-  sprintf(#eq3_l2, "> %s Hz", #eq3_b);            eq3_xo_label(2, sec_w * 2.5, eq3_ly, #eq3_l2);
+  sprintf(#eq3_l2, eq3_nohz ? "> %s" : "> %s Hz", #eq3_b);            eq3_xo_label(2, sec_w * 2.5, eq3_ly, #eq3_l2);
 
   // LOW knob
   cx = sec_w * 0.5; m = km + 0 * KS;
@@ -1201,10 +1209,10 @@ gfx_ext_flags & 1 ? (
   nv = floor(nv*10 + 0.5)/10; nv = clamp(nv, -24, 24);
   nv != slider1 ? ( slider1 = nv; mark_dirty(1); );
   rk_knob_draw(sk_kp,cx, knob_cy, main_r, slider1, -24, 24, 1, m[0], lo_cr, lo_cg, lo_cb, 9, _th_bg_r, _th_bg_g, _th_bg_b);
-  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); rkth_font(1,lbl_font,'b');
   !eq3_cmp ? ( gfx_measurestr("GAIN", tw, th); gfx_x = cx - tw/2; gfx_y = knob_cy + lbl_gap; gfx_drawstr("GAIN"); );
   sprintf(#lv, "%+.1f dB", slider1);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#lv, tw, th); gfx_x = cx - tw/2; gfx_y = eq3_cmp ? knob_cy + main_r + 3*ret : knob_cy + lbl_gap + lbl_val_gap; gfx_drawstr(#lv);
 
   // MID knob
@@ -1213,10 +1221,10 @@ gfx_ext_flags & 1 ? (
   nv = floor(nv*10 + 0.5)/10; nv = clamp(nv, -24, 24);
   nv != slider3 ? ( slider3 = nv; mark_dirty(4); );
   rk_knob_draw(sk_kp,cx, knob_cy, main_r, slider3, -24, 24, 1, m[0], md_cr, md_cg, md_cb, 9, _th_bg_r, _th_bg_g, _th_bg_b);
-  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); rkth_font(1,lbl_font,'b');
   !eq3_cmp ? ( gfx_measurestr("GAIN", tw, th); gfx_x = cx - tw/2; gfx_y = knob_cy + lbl_gap; gfx_drawstr("GAIN"); );
   sprintf(#mv, "%+.1f dB", slider3);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#mv, tw, th); gfx_x = cx - tw/2; gfx_y = eq3_cmp ? knob_cy + main_r + 3*ret : knob_cy + lbl_gap + lbl_val_gap; gfx_drawstr(#mv);
 
   // HIGH knob
@@ -1225,10 +1233,10 @@ gfx_ext_flags & 1 ? (
   nv = floor(nv*10 + 0.5)/10; nv = clamp(nv, -24, 24);
   nv != slider5 ? ( slider5 = nv; mark_dirty(16); );
   rk_knob_draw(sk_kp,cx, knob_cy, main_r, slider5, -24, 24, 1, m[0], hi_cr, hi_cg, hi_cb, 9, _th_bg_r, _th_bg_g, _th_bg_b);
-  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); rkth_font(1,lbl_font,'b');
   !eq3_cmp ? ( gfx_measurestr("GAIN", tw, th); gfx_x = cx - tw/2; gfx_y = knob_cy + lbl_gap; gfx_drawstr("GAIN"); );
   sprintf(#hv, "%+.1f dB", slider5);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#hv, tw, th); gfx_x = cx - tw/2; gfx_y = eq3_cmp ? knob_cy + main_r + 3*ret : knob_cy + lbl_gap + lbl_val_gap; gfx_drawstr(#hv);
 
   // OUTPUT knob
@@ -1238,10 +1246,10 @@ gfx_ext_flags & 1 ? (
   nv != slider6 ? ( slider6 = nv; mark_dirty(32); );
   rk_role_col(1, 1, 0.62, 0.62, 0.65);  // OUTPUT — gain role
   rk_knob_draw(sk_kp,cx, knob_cy, main_r, slider6, -24, 24, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 9, _th_bg_r, _th_bg_g, _th_bg_b);
-  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(_th_tx_r, _th_tx_g, _th_tx_b, 1); rkth_font(1,lbl_font,'b');
   !eq3_cmp ? ( gfx_measurestr("LEVEL", tw, th); gfx_x = cx - tw/2; gfx_y = knob_cy + lbl_gap; gfx_drawstr("LEVEL"); );
   sprintf(#ov, "%+.1f dB", slider6);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#ov, tw, th); gfx_x = cx - tw/2; gfx_y = eq3_cmp ? knob_cy + main_r + 3*ret : knob_cy + lbl_gap + lbl_val_gap; gfx_drawstr(#ov);
 
   // Meter: the face's height (the display runs under it too)

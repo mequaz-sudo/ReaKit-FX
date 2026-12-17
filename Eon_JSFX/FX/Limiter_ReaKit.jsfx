@@ -75,9 +75,26 @@ la_buf_R = freemem; freemem += LA_MAX;
 GR_HIST_LEN = 640;
 gr_hist = freemem; freemem += GR_HIST_LEN;
 
-// True peak sample history (4 per channel)
-tp_hist_L = freemem; freemem += 4;
-tp_hist_R = freemem; freemem += 4;
+// True peak sample history (8 per channel: lim_tp_read's eight taps)
+tp_hist_L = freemem; freemem += 8;
+tp_hist_R = freemem; freemem += 8;
+// the second stage (lim_s2_step): the reader's history of the signal after the gain, a short delay for that signal
+// and for the dry one beside it, and the last sixteen gain targets and held gains. One block, cleared together.
+lim_s2_mem = freemem;
+lim_s2_hl  = freemem; freemem += 32;   // each sample written twice, 16 apart: the last 16 are always in one run
+lim_s2_hr  = freemem; freemem += 32;
+lim_s2_pl  = freemem; freemem += 16;
+lim_s2_pr  = freemem; freemem += 16;
+lim_s2_dl  = freemem; freemem += 16;
+lim_s2_dr  = freemem; freemem += 16;
+lim_s2_g   = freemem; freemem += 16;
+lim_s2_m   = freemem; freemem += 16;
+// The true-peak reader's taps: a windowed-sinc 4x interpolator (Kaiser, beta 5), eight samples per point.
+// A = a quarter point's taps (the other quarter point's are the same in reverse); B = the half point's, which
+// are symmetric (four values). Each set sums to 1.
+LIM_TP_A0 = -0.0042186307; LIM_TP_A1 =  0.0247853322; LIM_TP_A2 = -0.0823383691; LIM_TP_A3 =  0.2775503548;
+LIM_TP_A4 =  0.8933808001; LIM_TP_A5 = -0.1442213198; LIM_TP_A6 =  0.0466581706; LIM_TP_A7 = -0.0115963381;
+LIM_TP_B0 = -0.0103496626; LIM_TP_B1 =  0.0486410901; LIM_TP_B2 = -0.1535664203; LIM_TP_B3 =  0.6152749929;
 
 // GUI knob / button memory
 KS = 16; BS = 8;
@@ -109,6 +126,21 @@ gr_min_blk = 1.0;       // minimum gain in current block (feeds display)
 la_write   = 0;
 la_len     = 0;
 la_tap = la_tap0 = 0; la_xf = 1; la_xf_step = 1;   // the read point @sample uses, the one it fades from, the fade (1 = none)
+// The second stage's timing, in samples. Its reader finds a peak between the samples 8 and 7 back; the gain for it
+// is held LIM_S2_H samples, averaged over LIM_S2_A, and meets the signal LIM_S2_D samples late, so the samples
+// around the peak (9 .. 6 back) leave with the whole gain on them: D >= A + 8, H >= D - 5, D <= 15 (rings of 16).
+LIM_S2_D = 11; LIM_S2_H = 6; LIM_S2_A = 3;
+lim_s2_w = 0; lim_s2_on = 0; lim_s2_i = 0; lim_s2_j = 0; lim_s2_gs = 1;
+// lim_tp_read16's points: sinc under a Kaiser window (beta 8), 16 samples per point, each row summing to 1.
+// LIM_TQ_A = the point three quarters of the way (read backwards: one quarter), LIM_TQ_B = the half-way point's half.
+// LIM_TQ_SUM = the largest sum of a row's sizes (1.9473), rounded up: no point can be larger than that times its samples.
+LIM_TQ_SUM = 1.95;
+LIM_TQ_A0 = -0.0001531621; LIM_TQ_A1 =  0.0011378612; LIM_TQ_A2 = -0.0041348325; LIM_TQ_A3 =  0.0111194790;
+LIM_TQ_A4 = -0.0251739979; LIM_TQ_A5 =  0.0519342703; LIM_TQ_A6 = -0.1073195865; LIM_TQ_A7 =  0.2903844101;
+LIM_TQ_A8 =  0.8970489958; LIM_TQ_A9 = -0.1642634868; LIM_TQ_A10 =  0.0739938968; LIM_TQ_A11 = -0.0364058090;
+LIM_TQ_A12 =  0.0170048010; LIM_TQ_A13 = -0.0069691682; LIM_TQ_A14 =  0.0022816060; LIM_TQ_A15 = -0.0004852774;
+LIM_TQ_B0 = -0.0004074246; LIM_TQ_B1 =  0.0023134313; LIM_TQ_B2 = -0.0076509042; LIM_TQ_B3 =  0.0195368031;
+LIM_TQ_B4 = -0.0429132360; LIM_TQ_B5 =  0.0875955904; LIM_TQ_B6 = -0.1858530367; LIM_TQ_B7 =  0.6273787768;
 la_snap    = 1;   // the first sample takes the lookahead as it is then (the saved one at load, or after a rate change), no fade
 
 // Auto release
@@ -193,6 +225,103 @@ function recalc_dsp()
 
   // True peak state
   tp_enabled = slider8;
+  // The second stage needs the lookahead: with Lookahead at 0 the plugin stays at no delay at all, as before.
+  lim_s2_on = tp_enabled && la_len > 0;
+);
+
+// ── lim_tp_read ────────────────────────────────────────────────
+// The true peak around the middle of the eight samples at h (oldest first): the two middle samples and the three
+// points between them (LIM_TP_*, @init). No transcendentals: called from @sample.
+function lim_tp_read(h)
+  local(a, b, c, d, e, f, g, i, pk)
+(
+  a = h[0]; b = h[1]; c = h[2]; d = h[3]; e = h[4]; f = h[5]; g = h[6]; i = h[7];
+  pk = max(abs(d), abs(e));
+  pk = max(pk, abs(a * LIM_TP_A0 + b * LIM_TP_A1 + c * LIM_TP_A2 + d * LIM_TP_A3
+                 + e * LIM_TP_A4 + f * LIM_TP_A5 + g * LIM_TP_A6 + i * LIM_TP_A7));
+  pk = max(pk, abs((a + i) * LIM_TP_B0 + (b + g) * LIM_TP_B1 + (c + f) * LIM_TP_B2 + (d + e) * LIM_TP_B3));
+  pk = max(pk, abs(i * LIM_TP_A0 + g * LIM_TP_A1 + f * LIM_TP_A2 + e * LIM_TP_A3
+                 + d * LIM_TP_A4 + c * LIM_TP_A5 + b * LIM_TP_A6 + a * LIM_TP_A7));
+  pk;
+);
+// ── lim_tp_read16 ───────────────────────────────────────────────
+// The second stage's reader: as lim_tp_read, from SIXTEEN samples at h (oldest first), the pair in the middle being
+// h[7] and h[8]. On dense high sounds (cymbals, noise) the eight-sample reader reads a peak between two samples up
+// to 2 dB low; this one about 1 dB closer (measured on the drum loop, 2026-12-15). The first stage keeps the short
+// one: it only steers the slow gain. No transcendentals: called from @sample.
+function lim_tp_read16(h)
+  local(pk, q0, q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12, q13, q14, q15)
+(
+  // the sixteen into locals first: memory is read once a sample, not once a point
+  q0 = h[0]; q1 = h[1]; q2 = h[2]; q3 = h[3]; q4 = h[4]; q5 = h[5]; q6 = h[6]; q7 = h[7];
+  q8 = h[8]; q9 = h[9]; q10 = h[10]; q11 = h[11]; q12 = h[12]; q13 = h[13]; q14 = h[14]; q15 = h[15];
+  pk = max(abs(q7), abs(q8));
+  pk = max(pk, abs(q0 * LIM_TQ_A0 + q1 * LIM_TQ_A1 + q2 * LIM_TQ_A2 + q3 * LIM_TQ_A3
+                 + q4 * LIM_TQ_A4 + q5 * LIM_TQ_A5 + q6 * LIM_TQ_A6 + q7 * LIM_TQ_A7
+                 + q8 * LIM_TQ_A8 + q9 * LIM_TQ_A9 + q10 * LIM_TQ_A10 + q11 * LIM_TQ_A11
+                 + q12 * LIM_TQ_A12 + q13 * LIM_TQ_A13 + q14 * LIM_TQ_A14 + q15 * LIM_TQ_A15));
+  pk = max(pk, abs((q0 + q15) * LIM_TQ_B0 + (q1 + q14) * LIM_TQ_B1 + (q2 + q13) * LIM_TQ_B2 + (q3 + q12) * LIM_TQ_B3
+                 + (q4 + q11) * LIM_TQ_B4 + (q5 + q10) * LIM_TQ_B5 + (q6 + q9) * LIM_TQ_B6 + (q7 + q8) * LIM_TQ_B7));
+  pk = max(pk, abs(q15 * LIM_TQ_A0 + q14 * LIM_TQ_A1 + q13 * LIM_TQ_A2 + q12 * LIM_TQ_A3
+                 + q11 * LIM_TQ_A4 + q10 * LIM_TQ_A5 + q9 * LIM_TQ_A6 + q8 * LIM_TQ_A7
+                 + q7 * LIM_TQ_A8 + q6 * LIM_TQ_A9 + q5 * LIM_TQ_A10 + q4 * LIM_TQ_A11
+                 + q3 * LIM_TQ_A12 + q2 * LIM_TQ_A13 + q1 * LIM_TQ_A14 + q0 * LIM_TQ_A15));
+  pk;
+);
+
+// ── lim_s2_step ────────────────────────────────────────────────
+// THE SECOND STAGE, True Peak on (2026-12-15). The gain's attack is as long as the lookahead, so on a sudden loud
+// sound the gain is not all there when the sound leaves the delay, and the last stage, a clip on the samples, took
+// the rest. A clip holds the samples at the ceiling and not what lies between them: a sudden high tone left with
+// its true peak 2.3 dB over the ceiling (.dev_tests/limiter_true_peak_test.py). Here the signal AFTER the gain is
+// read once more by the true-peak reader, and what is still over is taken down by a second gain that is in place
+// before the peak arrives (held LIM_S2_H samples, averaged over LIM_S2_A, the signal LIM_S2_D samples late; its
+// reader is the longer lim_tp_read16). Where
+// the first gain is already enough this gain is 1 and the signal is only LIM_S2_D samples later (reported to the
+// host with the lookahead). The clip stays behind it. True Peak off: nothing here runs, the output is what it was.
+// pl, pr = the signal after the gain; dl, dr = the dry signal beside it (Mix, Delta, Bypass).
+// Out: lim_o_pl / pr / dl / dr, and lim_s2_gs = the second gain (for the meter).
+// Switching True Peak fades between the two paths over 5 ms (lim_s2_w), as Delta does. No transcendentals.
+function lim_s2_clear() ( memset(lim_s2_mem, 0, 160); memset(lim_s2_g, 1, 32); lim_s2_i = 0; lim_s2_j = 0; lim_s2_gs = 1; lim_s2_pk0 = lim_s2_pk1 = 0; );
+function lim_s2_step(pl, pr, dl, dr)
+  local(k, g, m, s, rd, bl, br)
+(
+  lim_s2_w <= 0 && !lim_s2_on ? (
+    lim_o_pl = pl; lim_o_pr = pr; lim_o_dl = dl; lim_o_dr = dr; lim_s2_gs = 1;
+  ) : (
+    lim_s2_w <= 0 ? lim_s2_clear();   // coming on: nothing left over from the last time
+    lim_s2_w = lim_s2_on ? min(lim_s2_w + lim_dw_step, 1) : max(lim_s2_w - lim_dw_step, 0);
+    lim_s2_hl[lim_s2_j] = pl; lim_s2_hl[lim_s2_j + 16] = pl;
+    lim_s2_hr[lim_s2_j] = pr; lim_s2_hr[lim_s2_j + 16] = pr;
+    lim_s2_j = (lim_s2_j + 1) & 15;   // now the oldest of the sixteen
+    // The reader is skipped where it could not find anything: no point it makes is larger than LIM_TQ_SUM times
+    // the largest of its sixteen samples (the sum of a row's sizes), so with every sample of the last 16 .. 32
+    // under the ceiling / LIM_TQ_SUM the gain is 1 for certain. lim_s2_pk0 / pk1 = the largest sample of this run of
+    // sixteen and of the one before.
+    lim_s2_pk0 = max(lim_s2_pk0, max(abs(pl), abs(pr)));
+    lim_s2_j == 0 ? ( lim_s2_pk1 = lim_s2_pk0; lim_s2_pk0 = 0; );
+    max(lim_s2_pk0, lim_s2_pk1) * LIM_TQ_SUM <= lim_ceil_s ? ( g = 1; ) : (
+      g = max(lim_tp_read16(lim_s2_hl + lim_s2_j), lim_tp_read16(lim_s2_hr + lim_s2_j));
+      g = g > lim_ceil_s ? lim_ceil_s / g : 1;
+    );
+    lim_s2_g[lim_s2_i] = g;
+    m = g; k = 1;
+    loop(LIM_S2_H - 1, m = min(m, lim_s2_g[(lim_s2_i + 16 - k) & 15]); k += 1; );
+    lim_s2_m[lim_s2_i] = m;
+    s = m; k = 1;
+    loop(LIM_S2_A - 1, s += lim_s2_m[(lim_s2_i + 16 - k) & 15]; k += 1; );
+    lim_s2_gs = s / LIM_S2_A;
+    lim_s2_pl[lim_s2_i] = pl; lim_s2_pr[lim_s2_i] = pr; lim_s2_dl[lim_s2_i] = dl; lim_s2_dr[lim_s2_i] = dr;
+    rd = (lim_s2_i + 16 - LIM_S2_D) & 15;
+    bl = lim_s2_pl[rd] * lim_s2_gs; br = lim_s2_pr[rd] * lim_s2_gs;
+    lim_s2_w >= 1 ? (
+      lim_o_pl = bl; lim_o_pr = br; lim_o_dl = lim_s2_dl[rd]; lim_o_dr = lim_s2_dr[rd];
+    ) : (
+      lim_o_pl = pl + (bl - pl) * lim_s2_w; lim_o_pr = pr + (br - pr) * lim_s2_w;
+      lim_o_dl = dl + (lim_s2_dl[rd] - dl) * lim_s2_w; lim_o_dr = dr + (lim_s2_dr[rd] - dr) * lim_s2_w;
+    );
+    lim_s2_i = (lim_s2_i + 1) & 15;
+  );
 );
 
 // ── lim_la_step ──────────────────────────────────────────────────────────────
@@ -225,244 +354,8 @@ recalc_dsp();
 
 // ── @SLIDER ──────────────────────────────────────────────────────────────────
 
-@slider
-recalc_dsp();
-rk_link_on_slider();
-
-// ── @BLOCK ───────────────────────────────────────────────────────────────────
-
-@block
-
-// PDC — must live in @block per REAPER spec
-pdc_delay  = la_len;
-pdc_bot_ch = 0;
-pdc_top_ch = 2;
-
-// Snap on first block
-snap_params ? (
-  recalc_dsp();
-  snap_params = 0;
-);
-
-// GFX → DSP bridge
-dsp_dirty ? ( recalc_dsp(); dsp_dirty = 0; );
-
-// Parameter linking
-rk_link_pull() ? ( recalc_dsp(); );
-
-// GR display: convert min-gain-in-block to dB (log is fine in @block)
-_gr_db_raw = gr_min_blk > 0.00001 ? lin2db(gr_min_blk) : -60;
-gr_db_disp += (_gr_db_raw - gr_db_disp) * (1 - gr_disp_coeff);
-gr_min_blk = 1.0;
-
-// Host GR meter (negative = gain reduction)
-ext_gr_meter = min(0, gr_db_disp);
-
-
-// ── @SAMPLE ──────────────────────────────────────────────────────────────────
-rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
-
-@sample
-
-rk_ps_tick();
-
-rk_ps_active ? (
-
-// Glides (see recalc_dsp). Seated on the first sample after an @init (la_snap, which lim_la_step
-// clears on either path below), so a project opens at its saved settings with no ramp.
-la_snap ? ( lim_in_s = in_gain_lin; lim_ceil_s = ceiling_lin; lim_mix_s = mix_frac; lim_dw = slider9 ? 1 : 0; );
-lim_in_s   += (in_gain_lin - lim_in_s) * lim_sm_c;
-lim_ceil_s += (ceiling_lin - lim_ceil_s) * lim_sm_c;
-lim_mix_s  += (mix_frac - lim_mix_s) * lim_sm_c;
-abs(mix_frac - lim_mix_s) < 0.000001 ? lim_mix_s = mix_frac;   // land exactly (Mix 0% = 0: no denormal tail)
-
-slider10 == 1 ? (
-  // ── Bypass — maintain lookahead latency ────────────────────────────────
-  lim_la_step(spl0, spl1);
-  spl0 = la_out_l;
-  spl1 = la_out_r;
-) : (
-
-  // ── 1. Input gain (glided) ─────────────────────────────────────────────
-  inL = spl0 * lim_in_s;
-  inR = spl1 * lim_in_s;
-
-  // ── 2. True peak detection (Hermite 4-point, no transcendentals) ───────
-  // Shift history
-  tp_hist_L[0] = tp_hist_L[1];
-  tp_hist_L[1] = tp_hist_L[2];
-  tp_hist_L[2] = tp_hist_L[3];
-  tp_hist_L[3] = inL;
-  tp_hist_R[0] = tp_hist_R[1];
-  tp_hist_R[1] = tp_hist_R[2];
-  tp_hist_R[2] = tp_hist_R[3];
-  tp_hist_R[3] = inR;
-
-  tp_enabled ? (
-    // L channel — interpolate between hist[1] and hist[2]
-    _y0 = tp_hist_L[0]; _y1 = tp_hist_L[1];
-    _y2 = tp_hist_L[2]; _y3 = tp_hist_L[3];
-    _c0 = _y1;
-    _c1 = 0.5 * (_y2 - _y0);
-    _c2 = _y0 - 2.5 * _y1 + 2.0 * _y2 - 0.5 * _y3;
-    _c3 = 0.5 * (_y3 - _y0) + 1.5 * (_y1 - _y2);
-    // t = 0.25
-    _v = ((_c3 * 0.25 + _c2) * 0.25 + _c1) * 0.25 + _c0;
-    pk_L = abs(_v);
-    // t = 0.50
-    _v = ((_c3 * 0.50 + _c2) * 0.50 + _c1) * 0.50 + _c0;
-    pk_L = max(pk_L, abs(_v));
-    // t = 0.75
-    _v = ((_c3 * 0.75 + _c2) * 0.75 + _c1) * 0.75 + _c0;
-    pk_L = max(pk_L, abs(_v));
-    pk_L = max(pk_L, max(abs(_y1), abs(_y2)));
-
-    // R channel
-    _y0 = tp_hist_R[0]; _y1 = tp_hist_R[1];
-    _y2 = tp_hist_R[2]; _y3 = tp_hist_R[3];
-    _c0 = _y1;
-    _c1 = 0.5 * (_y2 - _y0);
-    _c2 = _y0 - 2.5 * _y1 + 2.0 * _y2 - 0.5 * _y3;
-    _c3 = 0.5 * (_y3 - _y0) + 1.5 * (_y1 - _y2);
-    _v = ((_c3 * 0.25 + _c2) * 0.25 + _c1) * 0.25 + _c0;
-    pk_R = abs(_v);
-    _v = ((_c3 * 0.50 + _c2) * 0.50 + _c1) * 0.50 + _c0;
-    pk_R = max(pk_R, abs(_v));
-    _v = ((_c3 * 0.75 + _c2) * 0.75 + _c1) * 0.75 + _c0;
-    pk_R = max(pk_R, abs(_v));
-    pk_R = max(pk_R, max(abs(_y1), abs(_y2)));
-  ) : (
-    // Sample peak only
-    pk_L = abs(inL);
-    pk_R = abs(inR);
-  );
-
-  // ── 3. Stereo-linked peak (100% linked — preserves image) ─────────────
-  peak = max(pk_L, pk_R);
-
-  // ── 4. Gain target (brickwall — just division, no transcendentals) ─────
-  peak > lim_ceil_s ? (
-    gain_target = lim_ceil_s / peak;
-  ) : (
-    gain_target = 1.0;
-  );
-
-  // ── 5. Envelope follower (attack / release) ───────────────────────────
-  gain_target < gr_env ? (
-    // Attack — fast (mode-dependent coefficient)
-    gr_env = gain_target + atk_coeff * (gr_env - gain_target);
-  ) : (
-    // Release
-    slider7 ? (
-      // Auto release: blend fast/slow based on GR depth
-      prog_env += (gr_env - prog_env) * (1 - auto_env_coeff);
-      _fast = gain_target + auto_fast_coeff * (gr_env - gain_target);
-      _slow = gain_target + auto_slow_coeff * (gr_env - gain_target);
-      gr_env = _slow + prog_env * (_fast - _slow);
-    ) : (
-      gr_env = gain_target + rel_coeff * (gr_env - gain_target);
-    );
-  );
-
-  // Clamp: never boost, never go negative
-  gr_env = min(max(gr_env, 0.0001), 1.0);
-
-  // Track minimum for display
-  gr_min_blk = min(gr_min_blk, gr_env);
-
-  // ── 6. Lookahead ring buffer (lim_la_step: one read point, faded) ──────
-  lim_la_step(inL, inR);
-  dlyL = la_out_l;
-  dlyR = la_out_r;
-
-  // ── 7. Apply gain reduction ────────────────────────────────────────────
-  procL = dlyL * gr_env;
-  procR = dlyR * gr_env;
-
-  // ── 8. Safety hard clip at ceiling (catches edge cases) ────────────────
-  procL = min(lim_ceil_s, max(-lim_ceil_s, procL));
-  procR = min(lim_ceil_s, max(-lim_ceil_s, procR));
-
-  // ── 9. Mix (parallel dry/wet, glided) ──────────────────────────────────
-  outL = dlyL + lim_mix_s * (procL - dlyL);
-  outR = dlyR + lim_mix_s * (procR - dlyR);
-
-  // ── 10. Output ─────────────────────────────────────────────────────────
-  // Delta = what the limiter removed. Switching it crossfades over 5 ms (lim_dw 0..1);
-  // at rest the output is exactly the normal path (0) or the delta (1).
-  lim_dw = slider9 ? min(lim_dw + lim_dw_step, 1) : max(lim_dw - lim_dw_step, 0);
-  lim_dw <= 0 ? (
-    spl0 = outL;
-    spl1 = outR;
-  ) : lim_dw >= 1 ? (
-    spl0 = dlyL - procL;
-    spl1 = dlyR - procR;
-  ) : (
-    spl0 = outL + (dlyL - procL - outL) * lim_dw;
-    spl1 = outR + (dlyR - procR - outR) * lim_dw;
-  );
-
-); // end !bypass
-
-// ── 11. Level metering ───────────────────────────────────────────────────
-meter_process_sample(spl0, spl1);
-
-); // end rk_ps_active
-
-
-// ── @SERIALIZE ───────────────────────────────────────────────────────────────
-
-@serialize
-
-// Play-state enable toggles (persist across sessions)
-file_var(0, rk_ps_en_play);
-file_var(0, rk_ps_en_rec);
-file_var(0, rk_ps_en_stop);
-file_var(0, rk_ps_inited);
-rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
-rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
-
-
-// ── @GFX ─────────────────────────────────────────────────────────────────────
-
-@gfx 680 560
-// 0x200 (embedded click-through) is now armed conditionally inside the
-// embedded branch — only over dead zones — see below.
-
-rk_link_key = gfx_getchar();
-// EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow when live.
-// am/rd/gn (GR amber, clip red, safe green) stay semantic.
-rk_theme_apply();
-sk_kp = (rkth_active() && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
-rkth_active() ? (   // not a raw band test: NATIVE (for the whole set) leaves the plugin's own colours
-  bg_r=gmem[GS_THEME_BASE]; bg_g=gmem[GS_THEME_BASE+1]; bg_b=gmem[GS_THEME_BASE+2]; // BG
-  tx_r=gmem[GS_THEME_BASE+6]; tx_g=gmem[GS_THEME_BASE+7]; tx_b=gmem[GS_THEME_BASE+8]; // TEXT
-  _th_td_r=gmem[GS_THEME_BASE+9]; _th_td_g=gmem[GS_THEME_BASE+10]; _th_td_b=gmem[GS_THEME_BASE+11]; // TEXT_DIM
-  kn_r=gmem[GS_THEME_BASE+12]; kn_g=gmem[GS_THEME_BASE+13]; kn_b=gmem[GS_THEME_BASE+14]; // ACCENT
-  ac_r=gmem[GS_THEME_BASE+12]; ac_g=gmem[GS_THEME_BASE+13]; ac_b=gmem[GS_THEME_BASE+14]; // ACCENT
-) : (
-  bg_r=0.12; bg_g=0.13; bg_b=0.16; kn_r=0.62; kn_g=0.62; kn_b=0.65; ac_r=0.20; ac_g=0.65; ac_b=0.95;
-  tx_r=0.85; tx_g=0.85; tx_b=0.88;             // native title/label grey
-  _th_td_r=0.51; _th_td_g=0.51; _th_td_b=0.53; // native dim grey (tx * 0.6)
-);
-mx = mouse_x; my = mouse_y;
-LMB = mouse_cap & 1; RMB = mouse_cap & 2;
-CTRL = mouse_cap & 4; SHIFT = mouse_cap & 8;
-lmb_down = LMB && !prev_LMB;
-rmb_down = RMB && !prev_RMB;
-frame_wheel = mouse_wheel / 120;
-mouse_wheel = 0;
-ret = max(1, gfx_ext_retina);
-rk_link_menu_gate();
-
-// Update meter dB values
-mtr_update_db();
-
-// ── GR history update (display-rate) ────────────────────────────────────────
-gr_hist[gr_hist_pos] = gr_db_disp;
-gr_hist_pos = (gr_hist_pos + 1) % GR_HIST_LEN;
-
-
+// The three drawing helpers below stood inside @gfx until 2026-12-15, where every frame defined them again (the
+// rules page: a function is defined in @init, never in @gfx). Moved here unchanged.
 // ═══════════════════════════════════════════════════════════════════════
 //  HELPER: GR history scrolling bar
 // ═══════════════════════════════════════════════════════════════════════
@@ -501,7 +394,7 @@ function draw_gr_history(bx, by, bw, bh, hist_ptr, hist_len, hist_pos)
   // draws as a "6" (wiki 4.7).
   gfx_set(am_r, am_g, am_b, 1);
   gf = max(9, floor(bh * 0.32 * ret));
-  gfx_setfont(1, "Arial", gf, gf >= 10 ? 'b' : 0);
+  rkth_font(1,gf,gf >= 10 ? 'b' : 0);
   gr_db_disp < -0.05 ? (
     sprintf(#gr_txt, "%.1f dB", gr_db_disp);
   ) : (
@@ -513,7 +406,7 @@ function draw_gr_history(bx, by, bw, bh, hist_ptr, hist_len, hist_pos)
 
   // "GR" label (top-right)
   gfx_set(tx_r * 0.5, tx_g * 0.5, tx_b * 0.5, 0.6);
-  gfx_setfont(1, "Arial", max(8, floor(bh * 0.26 * ret)));
+  rkth_font(1,max(8, floor(bh * 0.26 * ret)),0);
   gfx_measurestr("GR", tw, th);
   gfx_x = bx + bw - tw - 4; gfx_y = by + (bh - th) * 0.5;
   gfx_drawstr("GR");
@@ -576,6 +469,236 @@ function draw_toggle_btn(bx, by, bw, bh, label, active)
   gfx_rect(bx, by, 1, bh); gfx_rect(bx + bw - 1, by, 1, bh);
 );
 
+@slider
+recalc_dsp();
+rk_link_on_slider();
+
+// ── @BLOCK ───────────────────────────────────────────────────────────────────
+
+@block
+
+// PDC — must live in @block per REAPER spec
+pdc_delay  = la_len + (lim_s2_on ? LIM_S2_D : 0);   // the lookahead, and the second stage's few samples
+pdc_bot_ch = 0;
+pdc_top_ch = 2;
+
+// Snap on first block
+snap_params ? (
+  recalc_dsp();
+  snap_params = 0;
+);
+
+// GFX → DSP bridge
+// cleared BEFORE the recalculation, so a knob move that lands while it runs is not lost (guides review, item 13)
+dsp_dirty ? ( dsp_dirty = 0; recalc_dsp(); );
+
+// Parameter linking
+rk_link_pull() ? ( recalc_dsp(); );
+
+// GR display: convert min-gain-in-block to dB (log is fine in @block)
+_gr_db_raw = gr_min_blk > 0.00001 ? lin2db(gr_min_blk) : -60;
+gr_db_disp += (_gr_db_raw - gr_db_disp) * (1 - gr_disp_coeff);
+gr_min_blk = 1.0;
+
+// Host GR meter (negative = gain reduction)
+ext_gr_meter = min(0, gr_db_disp);
+
+
+// ── @SAMPLE ──────────────────────────────────────────────────────────────────
+rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
+
+@sample
+
+rk_ps_tick();
+
+rk_ps_active ? (
+
+// Glides (see recalc_dsp). Seated on the first sample after an @init (la_snap, which lim_la_step
+// clears on either path below), so a project opens at its saved settings with no ramp.
+la_snap ? ( lim_in_s = in_gain_lin; lim_ceil_s = ceiling_lin; lim_mix_s = mix_frac; lim_dw = slider9 ? 1 : 0;
+            lim_s2_w = lim_s2_on ? 1 : 0; lim_s2_clear(); );
+lim_in_s   += (in_gain_lin - lim_in_s) * lim_sm_c;
+lim_ceil_s += (ceiling_lin - lim_ceil_s) * lim_sm_c;
+lim_mix_s  += (mix_frac - lim_mix_s) * lim_sm_c;
+abs(mix_frac - lim_mix_s) < 0.000001 ? lim_mix_s = mix_frac;   // land exactly (Mix 0% = 0: no denormal tail)
+
+slider10 == 1 ? (
+  // ── Bypass — maintain lookahead latency ────────────────────────────────
+  lim_la_step(spl0, spl1);
+  lim_s2_step(la_out_l, la_out_r, la_out_l, la_out_r);   // (the same few samples of delay as the working path)
+  spl0 = lim_o_dl;
+  spl1 = lim_o_dr;
+) : (
+
+  // ── 1. Input gain (glided) ─────────────────────────────────────────────
+  inL = spl0 * lim_in_s;
+  inR = spl1 * lim_in_s;
+
+  // ── 2. True peak detection (4x: an 8-tap interpolator per point, no transcendentals) ──
+  // lim_tp_read: the three points between two samples, each from the eight samples around it, and the two samples
+  // themselves. Until 2026-12-15 a 4-point Hermite curve stood here and read steady high tones up to 1.1 dB low
+  // (worst at a quarter of the sample rate), so the output's true peak sat that far over the ceiling. Measured on
+  // the compiled plugin by .dev_tests/limiter_true_peak_test.py. This reader is at most 0.45 dB low.
+  // The pair of samples it reads between is 3 and 4 samples back (the Hermite's: 1 and 2): inside the lookahead.
+  // Shift history
+  tp_hist_L[0] = tp_hist_L[1];
+  tp_hist_L[1] = tp_hist_L[2];
+  tp_hist_L[2] = tp_hist_L[3];
+  tp_hist_L[3] = tp_hist_L[4];
+  tp_hist_L[4] = tp_hist_L[5];
+  tp_hist_L[5] = tp_hist_L[6];
+  tp_hist_L[6] = tp_hist_L[7];
+  tp_hist_L[7] = inL;
+  tp_hist_R[0] = tp_hist_R[1];
+  tp_hist_R[1] = tp_hist_R[2];
+  tp_hist_R[2] = tp_hist_R[3];
+  tp_hist_R[3] = tp_hist_R[4];
+  tp_hist_R[4] = tp_hist_R[5];
+  tp_hist_R[5] = tp_hist_R[6];
+  tp_hist_R[6] = tp_hist_R[7];
+  tp_hist_R[7] = inR;
+
+  tp_enabled ? (
+    pk_L = lim_tp_read(tp_hist_L);
+    pk_R = lim_tp_read(tp_hist_R);
+  ) : (
+    // Sample peak only
+    pk_L = abs(inL);
+    pk_R = abs(inR);
+  );
+
+  // ── 3. Stereo-linked peak (100% linked — preserves image) ─────────────
+  peak = max(pk_L, pk_R);
+
+  // ── 4. Gain target (brickwall — just division, no transcendentals) ─────
+  peak > lim_ceil_s ? (
+    gain_target = lim_ceil_s / peak;
+  ) : (
+    gain_target = 1.0;
+  );
+
+  // ── 5. Envelope follower (attack / release) ───────────────────────────
+  gain_target < gr_env ? (
+    // Attack — fast (mode-dependent coefficient)
+    gr_env = gain_target + atk_coeff * (gr_env - gain_target);
+  ) : (
+    // Release
+    slider7 ? (
+      // Auto release: blend fast/slow based on GR depth
+      prog_env += (gr_env - prog_env) * (1 - auto_env_coeff);
+      _fast = gain_target + auto_fast_coeff * (gr_env - gain_target);
+      _slow = gain_target + auto_slow_coeff * (gr_env - gain_target);
+      gr_env = _slow + prog_env * (_fast - _slow);
+    ) : (
+      gr_env = gain_target + rel_coeff * (gr_env - gain_target);
+    );
+  );
+
+  // Clamp: never boost, never go negative
+  gr_env = min(max(gr_env, 0.0001), 1.0);
+
+  // Track minimum for display
+  gr_min_blk = min(gr_min_blk, gr_env);
+
+  // ── 6. Lookahead ring buffer (lim_la_step: one read point, faded) ──────
+  lim_la_step(inL, inR);
+  dlyL = la_out_l;
+  dlyR = la_out_r;
+
+  // ── 7. Apply gain reduction ────────────────────────────────────────────
+  procL = dlyL * gr_env;
+  procR = dlyR * gr_env;
+
+  // ── 7b. The second stage (True Peak on): what the gain above let through, taken down before it arrives ──
+  lim_s2_step(procL, procR, dlyL, dlyR);
+  procL = lim_o_pl; procR = lim_o_pr; dlyL = lim_o_dl; dlyR = lim_o_dr;
+  gr_min_blk = min(gr_min_blk, gr_env * lim_s2_gs);
+
+  // ── 8. Safety hard clip at ceiling (catches edge cases) ────────────────
+  procL = min(lim_ceil_s, max(-lim_ceil_s, procL));
+  procR = min(lim_ceil_s, max(-lim_ceil_s, procR));
+
+  // ── 9. Mix (parallel dry/wet, glided) ──────────────────────────────────
+  outL = dlyL + lim_mix_s * (procL - dlyL);
+  outR = dlyR + lim_mix_s * (procR - dlyR);
+
+  // ── 10. Output ─────────────────────────────────────────────────────────
+  // Delta = what the limiter removed. Switching it crossfades over 5 ms (lim_dw 0..1);
+  // at rest the output is exactly the normal path (0) or the delta (1).
+  lim_dw = slider9 ? min(lim_dw + lim_dw_step, 1) : max(lim_dw - lim_dw_step, 0);
+  lim_dw <= 0 ? (
+    spl0 = outL;
+    spl1 = outR;
+  ) : lim_dw >= 1 ? (
+    spl0 = dlyL - procL;
+    spl1 = dlyR - procR;
+  ) : (
+    spl0 = outL + (dlyL - procL - outL) * lim_dw;
+    spl1 = outR + (dlyR - procR - outR) * lim_dw;
+  );
+
+); // end !bypass
+
+// ── 11. Level metering ───────────────────────────────────────────────────
+meter_process_sample(spl0, spl1);
+
+); // end rk_ps_active
+
+
+// ── @SERIALIZE ───────────────────────────────────────────────────────────────
+
+@serialize
+
+// Play-state enable toggles (persist across sessions)
+file_var(0, rk_ps_en_play);
+file_var(0, rk_ps_en_rec);
+file_var(0, rk_ps_en_stop);
+file_var(0, rk_ps_inited);
+rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
+rkth_nat_serialize();    // and NATIVE (no slider of its own for it), LAST: anything new goes below
+
+
+// ── @GFX ─────────────────────────────────────────────────────────────────────
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above
+
+@gfx 680 560
+rkth_text_rows(0, 1, 527, 345);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
+// 0x200 (embedded click-through) is now armed conditionally inside the
+// embedded branch — only over dead zones — see below.
+
+rk_link_key = gfx_getchar();
+// EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow when live.
+// am/rd/gn (GR amber, clip red, safe green) stay semantic.
+rk_theme_apply();
+sk_kp = (rkth_active() && gmem[GS_THEME_KNOB_P] > 0) ? (gmem[GS_THEME_KNOB_P] | 0) : 1;
+rkth_active() ? (   // not a raw band test: NATIVE (for the whole set) leaves the plugin's own colours
+  bg_r=gmem[GS_THEME_BASE]; bg_g=gmem[GS_THEME_BASE+1]; bg_b=gmem[GS_THEME_BASE+2]; // BG
+  tx_r=gmem[GS_THEME_BASE+6]; tx_g=gmem[GS_THEME_BASE+7]; tx_b=gmem[GS_THEME_BASE+8]; // TEXT
+  _th_td_r=gmem[GS_THEME_BASE+9]; _th_td_g=gmem[GS_THEME_BASE+10]; _th_td_b=gmem[GS_THEME_BASE+11]; // TEXT_DIM
+  kn_r=gmem[GS_THEME_BASE+12]; kn_g=gmem[GS_THEME_BASE+13]; kn_b=gmem[GS_THEME_BASE+14]; // ACCENT
+  ac_r=gmem[GS_THEME_BASE+12]; ac_g=gmem[GS_THEME_BASE+13]; ac_b=gmem[GS_THEME_BASE+14]; // ACCENT
+) : (
+  bg_r=0.12; bg_g=0.13; bg_b=0.16; kn_r=0.62; kn_g=0.62; kn_b=0.65; ac_r=0.20; ac_g=0.65; ac_b=0.95;
+  tx_r=0.85; tx_g=0.85; tx_b=0.88;             // native title/label grey
+  _th_td_r=0.51; _th_td_g=0.51; _th_td_b=0.53; // native dim grey (tx * 0.6)
+);
+mx = mouse_x; my = mouse_y;
+LMB = mouse_cap & 1; RMB = mouse_cap & 2;
+CTRL = mouse_cap & 4; SHIFT = mouse_cap & 8;
+lmb_down = LMB && !prev_LMB;
+rmb_down = RMB && !prev_RMB;
+frame_wheel = mouse_wheel / 120;
+mouse_wheel = 0;
+ret = max(1, gfx_ext_retina);
+rk_link_menu_gate();
+
+// Update meter dB values
+mtr_update_db();
+
+// ── GR history update (display-rate) ────────────────────────────────────────
+gr_hist[gr_hist_pos] = gr_db_disp;
+gr_hist_pos = (gr_hist_pos + 1) % GR_HIST_LEN;
+
 
 // ═══════════════════════════════════════════════════════════════════════
 //  BACKGROUND
@@ -616,12 +739,12 @@ gfx_ext_flags & 1 ? (
   nv != slider1 ? ( slider1 = nv; slider_automate(slider1); mark_dirty(); );
   rk_role_col(4, 1, kn_r, kn_g, kn_b);  // CEILING — dynamics role
   rk_knob_draw(sk_kp,emb_cx, emb_cy, emb_kr, slider1, -20, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
-  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", emb_lf, 'b');
+  gfx_set(tx_r, tx_g, tx_b, 1); rkth_font(1,emb_lf,'b');
   gfx_measurestr("CEIL", tw, th);
   gfx_x = emb_cx - tw / 2; gfx_y = emb_cy + emb_kr * 1.35 + 2;
   gfx_drawstr("CEIL");
   sprintf(#sv_ceil, "%.1f dB", slider1);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", emb_vf);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,emb_vf,0);
   gfx_measurestr(#sv_ceil, tw, th);
   gfx_x = emb_cx - tw / 2; gfx_y = emb_cy + emb_kr * 1.35 + emb_lf + 3;
   gfx_drawstr(#sv_ceil);
@@ -638,7 +761,7 @@ gfx_ext_flags & 1 ? (
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // RELEASE — time role (dimmed)
   rk_knob_draw(sk_kp,emb_cx, emb_rel_cy, emb_sm_kr, slider2, 1, 1000, 0, m[0],
                 sk_kbr * 0.85, sk_kbg * 0.85, sk_kbb * 0.85, 5, bg_r, bg_g, bg_b);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", emb_vf, 'b');
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,emb_vf,'b');
   gfx_measurestr("REL", tw, th);
   gfx_x = emb_cx - tw / 2; gfx_y = emb_rel_cy + emb_sm_kr + 2;
   gfx_drawstr("REL");
@@ -648,7 +771,7 @@ gfx_ext_flags & 1 ? (
   emb_btn_h = max(22, gfx_h * 0.08);
   emb_btn_w = floor((gfx_w - emb_pad * 2 - 4) / 3);
   emb_btn_font = max(6, floor(min(emb_btn_w * 0.18, emb_btn_h * 0.36) * ret));
-  gfx_setfont(1, "Arial", emb_btn_font, 'b');
+  rkth_font(1,emb_btn_font,'b');
 
   i = 0;
   loop(3,
@@ -684,6 +807,13 @@ gfx_ext_flags & 1 ? (
 
   pad = max(6, gfx_w * 0.015);
   mtr_w = max(36, gfx_w * 0.065);
+  // The strip of mode buttons along the bottom was 32 px tall in any window, and its words follow its height: thin
+  // buttons with small words in a large window (the owner, 2026-12-16: "lift them all"). ltx_grow is how far the
+  // window is past this face's Floatter size (527 x 345, the rkth_text_rows line's numbers) and never under 1: at
+  // that size and below, nothing moves. Set here because the knobs' room above is measured from the strip's top.
+  ltx_grow = max(1, min(gfx_w / (527 * ret), gfx_h / (345 * ret)));
+  btn_h = floor(32 * ltx_grow);
+  btn_strip_y = gfx_h - 12 - btn_h;    // (= gfx_h - 44 at the usual size)
 
   // ═══════════════════════════════════════════════════════════════════
   //  ZONE 1: GR history bar (top strip)
@@ -699,6 +829,7 @@ gfx_ext_flags & 1 ? (
   // chip tracks the slider even when it is changed from REAPER's own param
   // list; the cluster never writes a host slider, it surfaces the pick.
   rkth_namebar(lim_name_bar);
+  rkth_scale = ltx_grow;   // THEME and its panel grow with the window (the owner, 2026-12-16); 1, as it was, at the Floatter size
   rkth_cluster_hdr(pad, gr_bar_h + 11, 0, 0);
   rkth_nb_pick >= 0 ? (
     lim_name_bar = rkth_nb_pick; slider_automate(lim_name_bar); rkth_nb_pick = -1;
@@ -727,8 +858,28 @@ gfx_ext_flags & 1 ? (
   sm_r  = floor(big_r * 0.58);
   sm_r  = max(sm_r, 10);
 
-  lbl_font = max(8, floor(min(col_w * 0.065, big_r * 0.30) * ret));
-  val_font = max(7, floor(lbl_font * 0.80));
+  // House rule 1.11 (2026-12-15): no text under the floor (9 labels / 10 values at 100 %, times the screen scale).
+  // The labels are bold, and bold reads badly under 10 (wiki 4.7), so both floors are 10 here.
+  ltx_min = floor(10 * ret + 0.5);
+  lbl_font = max(ltx_min, floor(min(col_w * 0.065, big_r * 0.30) * ret));
+  val_font = max(ltx_min, floor(lbl_font * 0.80));
+  // A knob gives way before its text does. In a wide window the big knob grew with the width until CEILING's value
+  // sat under the INPUT knob (pictures, 2026-12-15). Everything from the first row's centre down (knob, label,
+  // value, a gap, the second row's knob and its label) has to end above the name over the buttons.
+  ltx_brand_f = max(ltx_min, floor(gfx_w * 0.022 * ret));
+  // (the second row's knobs show their values since 2026-12-15, so the sum holds one more value line)
+  ltx_bot = btn_strip_y - ltx_brand_f - 8;                 // the name's top
+  ltx_below = ltx_bot - row1_cy;
+  big_r * 2.85 + lbl_font + val_font * 3 + pad + 14 > ltx_below ? (
+    big_r = max(18, (ltx_below - lbl_font - val_font * 3 - pad - 14) / 2.85);
+    med_r = max(14, floor(big_r * 0.78));
+    sm_r  = max(10, floor(big_r * 0.58));
+  );
+  // The spare height, all of which lay empty under the second row, goes in three equal parts: above the first
+  // row, between the rows and under the second (the owner, 2026-12-15, on the look of the free faces: "your picks").
+  // Nothing moves up, so the first row stays clear of the THEME chip.
+  ltx_free = max(0, ltx_below - (big_r * 1.38 + lbl_font + val_font + 6 + pad + sm_r * 2.53 + 3 + val_font * 2 + 2));
+  row1_cy += ltx_free / 3;
 
   // CEILING
   m = km + 0 * KS;
@@ -737,12 +888,12 @@ gfx_ext_flags & 1 ? (
   nv != slider1 ? ( slider1 = nv; slider_automate(slider1); mark_dirty(); );
   rk_role_col(4, 1, kn_r, kn_g, kn_b);  // CEILING — dynamics role
   rk_knob_draw(sk_kp,ceil_cx, row1_cy, big_r, slider1, -20, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
-  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(tx_r, tx_g, tx_b, 1); rkth_font(1,lbl_font,'b');
   gfx_measurestr("CEILING", tw, th);
   gfx_x = ceil_cx - tw / 2; gfx_y = row1_cy + big_r * 1.38 + 2;
   gfx_drawstr("CEILING");
   sprintf(#sv1, "%.1f dBTP", slider1);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#sv1, tw, th);
   gfx_x = ceil_cx - tw / 2; gfx_y = row1_cy + big_r * 1.38 + lbl_font + 4;
   gfx_drawstr(#sv1);
@@ -754,12 +905,12 @@ gfx_ext_flags & 1 ? (
   nv != slider2 ? ( slider2 = nv; slider_automate(slider2); mark_dirty(); );
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // RELEASE — time role
   rk_knob_draw(sk_kp,rel_cx, row1_cy, med_r, slider2, 1, 1000, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
-  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(tx_r, tx_g, tx_b, 1); rkth_font(1,lbl_font,'b');
   gfx_measurestr("RELEASE", tw, th);
   gfx_x = rel_cx - tw / 2; gfx_y = row1_cy + med_r * 1.38 + 2;
   gfx_drawstr("RELEASE");
   sprintf(#sv2, "%d ms", slider2);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#sv2, tw, th);
   gfx_x = rel_cx - tw / 2; gfx_y = row1_cy + med_r * 1.38 + lbl_font + 4;
   gfx_drawstr(#sv2);
@@ -771,21 +922,23 @@ gfx_ext_flags & 1 ? (
   nv != slider3 ? ( slider3 = nv; slider_automate(slider3); mark_dirty(); );
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // LOOKAHEAD — time role
   rk_knob_draw(sk_kp,la_cx, row1_cy, med_r, slider3, 0, 5, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
-  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
+  gfx_set(tx_r, tx_g, tx_b, 1); rkth_font(1,lbl_font,'b');
   gfx_measurestr("LOOK", tw, th);
   gfx_x = la_cx - tw / 2; gfx_y = row1_cy + med_r * 1.38 + 2;
   gfx_drawstr("LOOK");
   sprintf(#sv3, "%.1f ms", slider3);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font);
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,0);
   gfx_measurestr(#sv3, tw, th);
   gfx_x = la_cx - tw / 2; gfx_y = row1_cy + med_r * 1.38 + lbl_font + 4;
   gfx_drawstr(#sv3);
 
   // Row 2: INPUT GAIN (small), MIX (small)
-  row2_cy = row1_cy + big_r * 1.38 + lbl_font * 2 + sm_r + pad * 3;
-  row2_cy = min(row2_cy, knob_area_y + knob_area_h * 0.82);
-  ing_cx = knob_area_x + col_w * 0.5;
-  mix_cx = knob_area_x + col_w * 1.5;
+  // Under the first row's text, clear of it at every size (it was pinned to a fixed height and ran into the text).
+  // The pair sits centred under the three above it (between the columns), not under the first two with nothing
+  // under LOOK.
+  row2_cy = row1_cy + big_r * 1.38 + lbl_font + val_font + 6 + pad + ltx_free / 3 + sm_r * 1.38;
+  ing_cx = knob_area_x + col_w * 1.0;
+  mix_cx = knob_area_x + col_w * 2.0;
 
   // INPUT GAIN
   m = km + 3 * KS;
@@ -796,10 +949,15 @@ gfx_ext_flags & 1 ? (
   // 12/36 = value-anchored sym: 0 dB anchor on the -12..+24 range
   rk_knob_draw(sk_kp,ing_cx, row2_cy, sm_r, slider4, -12, 24, 12/36, m[0],
                 sk_kbr * 0.85, sk_kbg * 0.85, sk_kbb * 0.85, 5, bg_r, bg_g, bg_b);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font, 'b');
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,'b');
   gfx_measurestr("INPUT", tw, th);
-  gfx_x = ing_cx - tw / 2; gfx_y = row2_cy + sm_r + 2;
+  gfx_x = ing_cx - tw / 2; gfx_y = row2_cy + sm_r * 1.15 + 3;
   gfx_drawstr("INPUT");
+  // its value, as every other knob here (these two showed none); left out with no room above the name
+  ltx_v2y = row2_cy + sm_r * 1.15 + 3 + th + 1;
+  sprintf(#lv4, "%+.1f dB", slider4);
+  rkth_font(1,val_font,0); gfx_measurestr(#lv4, tw, th);
+  ltx_v2y + th <= ltx_bot + 2 ? ( gfx_x = ing_cx - tw / 2; gfx_y = ltx_v2y; gfx_drawstr(#lv4); );
 
   // MIX
   m = km + 4 * KS;
@@ -809,10 +967,13 @@ gfx_ext_flags & 1 ? (
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // MIX — time/mix role (dimmed)
   rk_knob_draw(sk_kp,mix_cx, row2_cy, sm_r, slider5, 0, 100, 0, m[0],
                 sk_kbr * 0.85, sk_kbg * 0.85, sk_kbb * 0.85, 5, bg_r, bg_g, bg_b);
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); gfx_setfont(1, "Arial", val_font, 'b');
+  gfx_set(_th_td_r, _th_td_g, _th_td_b, 1); rkth_font(1,val_font,'b');
   gfx_measurestr("MIX", tw, th);
-  gfx_x = mix_cx - tw / 2; gfx_y = row2_cy + sm_r + 2;
+  gfx_x = mix_cx - tw / 2; gfx_y = row2_cy + sm_r * 1.15 + 3;
   gfx_drawstr("MIX");
+  sprintf(#lv5, "%d %%", slider5);
+  rkth_font(1,val_font,0); gfx_measurestr(#lv5, tw, th);
+  ltx_v2y + th <= ltx_bot + 2 ? ( gfx_x = mix_cx - tw / 2; gfx_y = ltx_v2y; gfx_drawstr(#lv5); );
 
 
   // ═══════════════════════════════════════════════════════════════════
@@ -820,7 +981,7 @@ gfx_ext_flags & 1 ? (
   // ═══════════════════════════════════════════════════════════════════
   mtr_x = gfx_w - mtr_w - pad;
   mtr_y = gr_bar_h + pad;
-  mtr_h = gfx_h - gr_bar_h - pad * 2 - 50;
+  mtr_h = btn_strip_y - 6 - gr_bar_h - pad * 2;   // (= gfx_h - gr_bar_h - pad * 2 - 50 at the usual size)
 
   // Level meters (uses meter library)
   mtr_led_bar_draw(mtr_x, mtr_y, mtr_w, mtr_h,
@@ -835,10 +996,9 @@ gfx_ext_flags & 1 ? (
   // ═══════════════════════════════════════════════════════════════════
   //  ZONE 4: Mode buttons + toggles (bottom strip)
   // ═══════════════════════════════════════════════════════════════════
-  btn_strip_y = gfx_h - 44;
-  btn_h = 32;
-  btn_font = max(7, floor(min(gfx_w * 0.02, btn_h * 0.38) * ret));
-  gfx_setfont(1, "Arial", btn_font, 'b');
+  // btn_strip_y, btn_h: set with ltx_grow, at the top of this layout
+  btn_font = max(ltx_min, floor(min(gfx_w * 0.02, btn_h * 0.38) * ret));
+  rkth_font(1,btn_font,'b');
 
   // Mode buttons (3)
   mode_w = max(48, floor((knob_area_w * 0.48) / 3));
@@ -888,8 +1048,10 @@ gfx_ext_flags & 1 ? (
   //  ZONE 5: Branding + gear / link
   // ═══════════════════════════════════════════════════════════════════
   // "Limiter" branding (bottom-left)
-  gfx_set(_th_td_r, _th_td_g, _th_td_b, 0.6);
-  gfx_setfont(1, "Arial", max(9, floor(gfx_w * 0.022 * ret)), 'i');
+  // A solid name, in the labels' colour and weight (the owner, 2026-12-15: "needs a solid name for ppl to see so
+  // they know double click the name"). It was dim italic at 0.6.
+  gfx_set(tx_r, tx_g, tx_b, 1);
+  rkth_font(1,ltx_brand_f,'b');
   gfx_measurestr("EON: Limiter", tw, th);
   gfx_x = pad; gfx_y = btn_strip_y - th - 4;
   gfx_drawstr("EON: Limiter");
@@ -919,7 +1081,7 @@ slider10 == 1 ? (
   gfx_set(0, 0, 0, 0.35);
   gfx_rect(0, 0, gfx_w, gfx_h);
   gfx_set(am_r, am_g, am_b, 1);
-  gfx_setfont(1, "Arial", max(14, floor(min(gfx_w * 0.06, gfx_h * 0.10) * ret)), 'b');
+  rkth_font(1,max(14, floor(min(gfx_w * 0.06, gfx_h * 0.10) * ret)),'b');
   gfx_measurestr("BYPASS", tw, th);
   gfx_x = (gfx_w - tw) * 0.5; gfx_y = (gfx_h - th) * 0.5;
   gfx_drawstr("BYPASS");

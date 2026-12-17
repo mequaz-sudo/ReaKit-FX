@@ -45,6 +45,7 @@ import ../../ReaKit/rk_vu.jsfx-inc
 import ../../ReaKit/rk_playstate.jsfx-inc
 import ../../ReaKit/rk_gmem_link.jsfx-inc
 import ../../ReaKit/rk_theme.jsfx-inc
+import ../../ReaKit/rk_txt.jsfx-inc
 
 slider1:0<-60,0,0.1>-Threshold (dB)
 slider2:5<0,9,1{Blown 4,Blown 8,Blown 12,Blown 20,Blown All,4,8,12,20,All}>-Ratio
@@ -196,7 +197,9 @@ vu_face_pending ? (
   slider10 = rkth_vu_face_migrate(slider10); zm_theme = slider10; slider_automate(slider10);
   vu_face_pending = 0;
 );
-atomic_get(dsp_dirty) ? ( recalc_dsp(); atomic_set(dsp_dirty, 0); );
+// the flag is cleared BEFORE the recalculation: a knob move that lands while it runs sets the flag again and is
+// picked up on the next block. Cleared after, that move was lost (guides review 2026-09-30, item 13).
+atomic_get(dsp_dirty) ? ( atomic_set(dsp_dirty, 0); recalc_dsp(); );
 rk_link_pull() ? ( recalc_dsp(); );
 
 // Compute log and exp once per block (banned from @sample)
@@ -302,7 +305,10 @@ rkth_self_serialize();   // the theme this instance painted itself (no bridge), 
 // untouched. Scaled down because 1050 + REAPER's FX chrome opens TALLER THAN
 // A 1080p SCREEN. Any 58:105 multiple is safe here; 348x630 is the practical
 // floor before the 5% ratio/side columns get too narrow to read.
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above
+
 @gfx 464 840
+rkth_text_rows(0, 1, 545, 204);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme); the size is this face's Floatter row
 gfx_clear = 0x443D38;
 // EON theme: the band in Swing_Media_Transfer (a bridge's, or rk_theme's own painter); follow when live (and
 // this instance hasn't picked NATIVE — rkth_active()/slider12). bg / faceplate
@@ -347,6 +353,7 @@ mx = mouse_x; my = mouse_y;
 LMB = mouse_cap & 1; RMB = mouse_cap & 2;
 CTRL = mouse_cap & 4; SHIFT = mouse_cap & 8;
 lmb_down = LMB && !prev_LMB;
+rkth_fl_poll();   // rk_theme's FLOATTER bar (this face has its own THEME badge, so it asks here); before the VU picker's copy below
 // Face sheet open (rk_vu_picker, called last): widgets drawn before it must
 // not see this click. Stash the press edge; the picker call restores it.
 _vu_pk_lmb = lmb_down; !(gfx_ext_flags & 1) && gr_vu.pk_open ? lmb_down = 0;
@@ -489,7 +496,7 @@ gfx_ext_flags & 1 ? (
   emb_btn_font = max(6, floor(min(emb_btn_w * 0.35, emb_btn_h * 0.35) * ret));
   // The numbers are bold from 10 px only: a bold 8-9 px "5" draws as a "6"
   // (wiki 4.7). BY/SC/BL below have no digits and stay bold.
-  gfx_setfont(1, "Arial", emb_btn_font, emb_btn_font >= 10 ? 'b' : 0);
+  rkth_font(1,emb_btn_font,emb_btn_font >= 10 ? 'b' : 0);
 
   // Ratio buttons 1-5
   i = 0;
@@ -504,7 +511,7 @@ gfx_ext_flags & 1 ? (
     draw_ratio_btn(0, eby, emb_btn_w - 2, emb_btn_h, lbl, slider2 == ratval);
     i += 1;
   );
-  gfx_setfont(1, "Arial", emb_btn_font, 'b');
+  rkth_font(1,emb_btn_font,'b');
 
   // BY
   eby = emb_btn_y0 + 5 * (emb_btn_h + emb_btn_gap);
@@ -595,7 +602,7 @@ gfx_ext_flags & 1 ? (
   nv != slider4 ? ( slider4 = nv; slider_automate(8); atomic_set(dsp_dirty, 1); );
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // ATTACK — time role
   rk_knob_draw(sk_kp,atk_cx, row1_cy, emb_kr, slider4, 20, 2000, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 3, bg_r, bg_g, bg_b);
-  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", emb_lf, 'b');
+  gfx_set(tx_r, tx_g, tx_b, 1); rkth_font(1,emb_lf,'b');
   gfx_measurestr("A", tw, th); gfx_x = atk_cx - tw/2; gfx_y = row1_cy + emb_kr * 1.35 + 1; gfx_drawstr("A");
 
   // Row 1: RELEASE (reversed) — 3 dots
@@ -606,7 +613,7 @@ gfx_ext_flags & 1 ? (
   nv != slider5 ? ( slider5 = nv; slider_automate(16); atomic_set(dsp_dirty, 1); );
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // RELEASE — time role
   rk_knob_draw(sk_kp,rel_cx, row1_cy, emb_kr, 1020 - slider5, 20, 1000, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 3, bg_r, bg_g, bg_b);
-  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", emb_lf, 'b');
+  gfx_set(tx_r, tx_g, tx_b, 1); rkth_font(1,emb_lf,'b');
   gfx_measurestr("R", tw, th); gfx_x = rel_cx - tw/2; gfx_y = row1_cy + emb_kr * 1.35 + 1; gfx_drawstr("R");
 
   // Row 2: MIX (smaller, centered, labeled) — 3 dots
@@ -616,7 +623,7 @@ gfx_ext_flags & 1 ? (
   nv != slider6 ? ( slider6 = nv; slider_automate(32); atomic_set(dsp_dirty, 1); );
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // MIX — time/mix role (dimmed)
   rk_knob_draw(sk_kp,emb_cx, row2_cy, emb_mix_kr, slider6, 0, 100, 0, m[0], sk_kbr * 0.70, sk_kbg * 0.70, sk_kbb * 0.70, 3, bg_r, bg_g, bg_b);
-  gfx_set(td_r, td_g, td_b, 0.7); gfx_setfont(1, "Arial", emb_mix_lf, 'b');
+  gfx_set(td_r, td_g, td_b, 0.7); rkth_font(1,emb_mix_lf,'b');
   gfx_measurestr("MIX", tw, th); gfx_x = emb_cx - tw/2; gfx_y = row2_cy + emb_mix_kr * 1.35 + 1; gfx_drawstr("MIX");
 
   // Row 3: THRESHOLD — 3 dots
@@ -626,7 +633,7 @@ gfx_ext_flags & 1 ? (
   nv != slider1 ? ( slider1 = nv; slider_automate(1); atomic_set(dsp_dirty, 1); );
   rk_role_col(4, 1, kn_r, kn_g, kn_b);  // THRESHOLD — dynamics role
   rk_knob_draw(sk_kp,thr_cx, row3_cy, emb_big_kr, slider1, -60, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 3, bg_r, bg_g, bg_b);
-  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", emb_lf, 'b');
+  gfx_set(tx_r, tx_g, tx_b, 1); rkth_font(1,emb_lf,'b');
   gfx_measurestr("THR", tw, th); gfx_x = thr_cx - tw/2; gfx_y = row3_cy + emb_big_kr * 1.35 + 1; gfx_drawstr("THR");
 
   // Row 3: OUTPUT — 3 dots
@@ -636,7 +643,7 @@ gfx_ext_flags & 1 ? (
   nv != slider3 ? ( slider3 = nv; slider_automate(4); atomic_set(dsp_dirty, 1); );
   rk_role_col(1, 1, kn_r, kn_g, kn_b);  // OUTPUT — gain role (true bipolar)
   rk_knob_draw(sk_kp,out_cx, row3_cy, emb_big_kr, slider3, -40, 40, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 3, bg_r, bg_g, bg_b);
-  gfx_set(tx_r, tx_g, tx_b, 1); gfx_setfont(1, "Arial", emb_lf, 'b');
+  gfx_set(tx_r, tx_g, tx_b, 1); rkth_font(1,emb_lf,'b');
   gfx_measurestr("OUT", tw, th); gfx_x = out_cx - tw/2; gfx_y = row3_cy + emb_big_kr * 1.35 + 1; gfx_drawstr("OUT");
 
   // Knobs report hover-or-drag via mem[6] (embedded slots 0-4) — covers the
@@ -675,18 +682,31 @@ gfx_ext_flags & 1 ? (
   // Every zone now carries x/y/w/h. LANDSCAPE SETS y=0, h=gfx_h, which is
   // exactly what the draw code below used as literals before this block
   // existed — so the wide layout is unchanged, and only `vert` is new.
-  vert = gfx_h >= gfx_w * 1.2;
+  // ROWS (c75_hy, below) needs 420 tall; where it can be used it holds to 1.5, where it gives the same knobs as the
+  // upright layout (at 1.2 its knobs, meter and ATTACK / RELEASE are larger than the upright layout's)
+  c75_hyok = gfx_h >= 420 * ret;
+  vert = gfx_h >= gfx_w * (c75_hyok ? 1.5 : 1.2);
+  // House rule 1.11 (2026-12-15): no text under the floor. Bold words and values 10, plain words 9, at 100 %,
+  // times the screen scale (bold reads badly under 10, wiki 4.7). A text with no room is cut short or left out.
+  c75_fl = floor(10 * ret + 0.5);
+  c75_fp = floor(9 * ret + 0.5);
+  // The ratio buttons, the side buttons (BY, SC, BL) and the gear stopped at one fixed size, small in a large window
+  // (the owner, 2026-12-16: "lift them all"). c75_grow is how far the window is past this face's Floatter size
+  // (545 x 204, the rkth_text_rows line's numbers) and never under 1: at that size and below, nothing moves. It
+  // multiplies those limits; the buttons' words follow the buttons.
+  c75_grow = max(1, min(gfx_w / (545 * ret), gfx_h / (204 * ret)));
 
   // Options row height. Computed HERE (not down in the faceplate) because the
   // portrait header has to reserve it before any zone rect is placed.
-  th_hd = th75_open ? 54 : 0;
+  th_hd = th75_open ? floor(54 * c75_grow) : 0;   // with the THEME toggle, which grows (the owner, 2026-12-16)
 
+  c75_hy = 0;
   vert ? (
     // ── PORTRAIT: header band, then six stacked rows ──
     // Nothing paints above hdr_h, so the ▸EON badge and the cluster row can
     // still be drawn early (their INTERACTION must run before the knobs see
     // the click) without a later zone repainting over them.
-    hdr_h = th75_open ? 54 : 24;
+    hdr_h = floor((th75_open ? 54 : 24) * c75_grow);
     body_y = hdr_h;
     body_h = gfx_h - hdr_h;
 
@@ -698,8 +718,8 @@ gfx_ext_flags & 1 ? (
 
     // Buttons take a fixed slice off the bottom (they do not want to grow
     // with the window); the rest splits proportionally.
-    rb_row_h = max(22, min(floor(body_h * 0.060), 40));
-    sb_row_h = max(22, min(floor(body_h * 0.060), 40));
+    rb_row_h = max(22, min(floor(body_h * 0.060), 40 * c75_grow));
+    sb_row_h = max(22, min(floor(body_h * 0.060), 40 * c75_grow));
     stack_h  = body_h - rb_row_h - sb_row_h;
 
     vu_y    = body_y;                    vu_h    = floor(stack_h * 0.28);
@@ -712,10 +732,18 @@ gfx_ext_flags & 1 ? (
     // ── LANDSCAPE: the original 5 columns, full height ──
     hdr_h = 0; body_y = 0; body_h = gfx_h;
 
-    face_w = floor(gfx_w * 0.36);
-    blue_w = floor(gfx_w * 0.16);
-    ratio_w = floor(gfx_w * 0.05);
-    side_w = floor(gfx_w * 0.05);
+    // STACKED (the owner, 2026-12-16, a picture of a 1026 x 838 window: "why does the 1175 when grown, look like
+    // this with all the empty space?"): the columns are built for a short window (545 x 204), so in a squarish one
+    // every knob was held by its column's width and the height stayed empty. THRESHOLD and OUTPUT stand one over
+    // the other once that makes them larger than side by side (from about 0.45 of the width up), the blue column
+    // takes a little of the face's width, and the meter with "11 MIX 75" is centred in its column (below). The
+    // upright layout still starts at 1.2: there the two forms give about the same knob.
+    c75_fh = gfx_h - th_hd;
+    c75_stk = min(gfx_w * 0.32 * 0.30, (c75_fh - 20 * ret) / 7.0) > min(floor(gfx_w * 0.36) * 0.17, c75_fh * 0.26) * 1.04;
+    face_w = floor(gfx_w * (c75_stk ? 0.32 : 0.36));
+    blue_w = floor(gfx_w * (c75_stk ? 0.20 : 0.16));
+    ratio_w = max(floor(gfx_w * 0.05), floor(30 * ret));   // room for "12:1" at the text floor
+    side_w = max(floor(gfx_w * 0.05), floor(30 * ret));
     vu_w = gfx_w - face_w - blue_w - ratio_w - side_w;
 
     face_x = 0;
@@ -732,6 +760,28 @@ gfx_ext_flags & 1 ? (
     // Branding lives INSIDE the VU column when wide; its rect is derived from
     // the meter's real footprint further down, so it is left unset here.
     brand_y0 = 0; brand_h0 = 0;
+
+    // ROWS (the owner, 2026-12-16, a picture of a 949 x 895 window: "Why is there still so much empty space? ...
+    // Are the buttons not able to grow with it?"): in the blue panel every part was held by its column's width, so
+    // from about 0.72 tall per wide the meter and "11 MIX 75" floated in the middle of their column and the ratio
+    // buttons stayed narrow. There the blue panel takes its parts one over the other, as the upright layout does:
+    // the meter, ATTACK and RELEASE side by side, "11 MIX 75", the ratio buttons in a row along the bottom; the face
+    // keeps THRESHOLD over OUTPUT and takes the width its knobs can use (up to 0.40). At 0.72 both forms give about
+    // the same sizes, so the change while dragging moves the parts, not their size. Needs 420 tall (c75_hyok): under
+    // it ATTACK and RELEASE lose their values in a row.
+    c75_hy = c75_stk && c75_hyok && gfx_h >= gfx_w * 0.72;
+    c75_hy ? (
+      face_w = floor(min(gfx_w * 0.40, max(gfx_w * 0.32, (c75_fh - 20 * ret) / 2.1)));
+      blue_x = face_w; blue_w = side_x - face_w;
+      vu_x = blue_x;   vu_w = blue_w;
+      ratio_x = blue_x; ratio_w = blue_w;
+      ratio_h = max(22, min(floor(gfx_h * 0.10), 50 * c75_grow));
+      c75_rest = gfx_h - ratio_h;
+      vu_y = 0;                  vu_h = floor(c75_rest * 0.42);
+      blue_y = vu_h;             blue_h = floor(c75_rest * 0.32);
+      brand_y0 = blue_y + blue_h; brand_h0 = c75_rest - vu_h - blue_h;
+      ratio_y = brand_y0 + brand_h0;
+    );
   );
 
   // ═══════════════════════════════════════════════════════════════════
@@ -753,7 +803,8 @@ gfx_ext_flags & 1 ? (
     // chip tracks the slider even when it is changed from REAPER's own param
     // list; the cluster never writes a host slider, it surfaces the pick.
     rkth_namebar(c75_name_bar);
-    rkth_cluster(6, 34, 1, slider10);
+    rkth_scale = c75_grow;   // the panel grows with its toggle (1, as it was, at the Floatter size)
+    rkth_cluster(6, 6 + floor(28 * c75_grow), 1, slider10);
     rkth_nb_pick >= 0 ? (
       c75_name_bar = rkth_nb_pick; slider_automate(c75_name_bar); rkth_nb_pick = -1;
     );
@@ -767,7 +818,12 @@ gfx_ext_flags & 1 ? (
   // ▸EON toggle click — AFTER the cluster so an open panel's swallow wins.
   // Collapsing also closes any open panel/list (their interaction lives in
   // the cluster call, which a collapsed row skips).
-  lmb_down && mx >= 6 && mx < 40 && my >= 6 && my < 21 ? (
+  // (the badge read EON; every other face's reads THEME. Its box is the word's, measured here, before the click.)
+  // The toggle grows with the window (the owner, 2026-12-16: "make the name and THEME button grow too").
+  rkth_font(1,floor(c75_fl * c75_grow),'b');
+  gfx_measurestr("▸THEME", c75_bw, c75_bh);
+  c75_bw += 8 * ret * c75_grow; c75_bh += 4 * ret * c75_grow;
+  lmb_down && mx >= 6 && mx < 6 + c75_bw && my >= 6 && my < 6 + c75_bh ? (
     th75_open = th75_open ? 0 : 1; slider13 = th75_open; slider_automate(4096); lmb_down = 0;
     th75_open == 0 ? ( rkth_dd_open = 0; rkth_open = 0; );
   );
@@ -794,8 +850,10 @@ gfx_ext_flags & 1 ? (
     big_r = min(big_r, (face_h - big_foot - 6) / 3.32);
   );
   big_r = max(big_r, 20);
-  lbl_font = max(9, floor(min(face_w * 0.055, big_r * 0.30) * ret));
-  val_font = max(7, floor(min(face_w * 0.042, big_r * 0.22) * ret));
+  lbl_font = max(c75_fl, floor(min(face_w * 0.055, big_r * 0.30) * ret));
+  val_font = max(c75_fl, floor(min(face_w * 0.042, big_r * 0.22) * ret));
+  c75_slot = (out_cx - thr_cx) - 2 * ret;                    // what one big knob's label and value may fill
+  c75_tight = rk_txt_tight("THRESHOLD", lbl_font, c75_slot);
   // Placement must come AFTER the radius/fonts above — the portrait branch
   // measures the real content stack. Wide: float at 42% of a full-height
   // column, as always. Tall: the faceplate is a short wide band, so centre
@@ -807,40 +865,47 @@ gfx_ext_flags & 1 ? (
   ) : (
     big_cy = face_top + (face_bot - face_top) * 0.42;
   );
+  thr_cy = big_cy; out_cy = big_cy;
+  // STACKED (c75_stk, set with the columns): one knob over the other in the middle of the column, each block (its
+  // scale 1.40 r above and below, the label, the value) with equal room above, between and below
+  !vert && c75_stk ? (
+    thr_cx = face_x + face_w * 0.5; out_cx = thr_cx;
+    big_r = max(20, min(face_w * 0.30, (face_bot - face_top - 20 * ret) / 7.0));
+    lbl_font = max(c75_fl, floor(min(face_w * 0.08, big_r * 0.30) * ret));
+    val_font = max(c75_fl, floor(min(face_w * 0.06, big_r * 0.22) * ret));
+    c75_slot = face_w - 8 * ret;
+    c75_tight = rk_txt_tight("THRESHOLD", lbl_font, c75_slot);
+    big_stack = big_r * 2.80 + 6 + lbl_font + val_font;
+    c75_sg = max(0, (face_bot - face_top - big_stack * 2) / 3);
+    thr_cy = face_top + c75_sg + big_r * 1.40;
+    out_cy = thr_cy + big_stack + c75_sg;
+  );
 
   // THRESHOLD
   m = km + 0 * KS;
-  nv = ssl_knob_interact(m, thr_cx, big_cy, big_r, slider1, -60, 0, 0, 61);
+  nv = ssl_knob_interact(m, thr_cx, thr_cy, big_r, slider1, -60, 0, 0, 61);
   nv = floor(nv * 10 + 0.5) / 10; nv = clamp(nv, -60, 0);
   nv != slider1 ? ( slider1 = nv; slider_automate(1); atomic_set(dsp_dirty, 1); );
   rk_role_col(4, 1, kn_r, kn_g, kn_b);  // THRESHOLD — dynamics role
-  rk_knob_draw(sk_kp,thr_cx, big_cy, big_r, slider1, -60, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
-  gfx_set(ctx_r, ctx_g, ctx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
-  gfx_measurestr("THRESHOLD", tw, th);
-  gfx_x = thr_cx - tw/2; gfx_y = big_cy + big_r * 1.40 + 4;
-  gfx_drawstr("THRESHOLD");
+  rk_knob_draw(sk_kp,thr_cx, thr_cy, big_r, slider1, -60, 0, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(ctx_r, ctx_g, ctx_b, 1);
+  rk_txt_label(thr_cx, thr_cy + big_r * 1.40 + 4, c75_slot, "THRESHOLD", "THRESH", c75_tight, lbl_font, c75_fp, 0);
   sprintf(#sv1, "%.1f dB", slider1);
-  gfx_set(ctx_r * 0.6, ctx_g * 0.6, ctx_b * 0.6, 1); gfx_setfont(1, "Arial", val_font);
-  gfx_measurestr(#sv1, tw, th);
-  gfx_x = thr_cx - tw/2; gfx_y = big_cy + big_r * 1.40 + lbl_font + 6;
-  gfx_drawstr(#sv1);
+  gfx_set(ctx_r * 0.6, ctx_g * 0.6, ctx_b * 0.6, 1); rkth_font(1,val_font,0);
+  rk_txt_value(#sv1, thr_cx, thr_cy + big_r * 1.40 + lbl_font + 6, c75_slot - 4 * ret);
 
   // OUTPUT
   m = km + 1 * KS;
-  nv = ssl_knob_interact(m, out_cx, big_cy, big_r, slider3, -40, 40, 0, 41);
+  nv = ssl_knob_interact(m, out_cx, out_cy, big_r, slider3, -40, 40, 0, 41);
   nv = floor(nv * 10 + 0.5) / 10; nv = clamp(nv, -40, 40);
   nv != slider3 ? ( slider3 = nv; slider_automate(4); atomic_set(dsp_dirty, 1); );
   rk_role_col(1, 1, kn_r, kn_g, kn_b);  // OUTPUT — gain role (true bipolar)
-  rk_knob_draw(sk_kp,out_cx, big_cy, big_r, slider3, -40, 40, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
-  gfx_set(ctx_r, ctx_g, ctx_b, 1); gfx_setfont(1, "Arial", lbl_font, 'b');
-  gfx_measurestr("OUTPUT", tw, th);
-  gfx_x = out_cx - tw/2; gfx_y = big_cy + big_r * 1.40 + 4;
-  gfx_drawstr("OUTPUT");
+  rk_knob_draw(sk_kp,out_cx, out_cy, big_r, slider3, -40, 40, 1, m[0], sk_kbr, sk_kbg, sk_kbb, 5, bg_r, bg_g, bg_b);
+  gfx_set(ctx_r, ctx_g, ctx_b, 1);
+  rk_txt_label(out_cx, out_cy + big_r * 1.40 + 4, c75_slot, "OUTPUT", "OUT", c75_tight, lbl_font, c75_fp, 0);
   sprintf(#sv3, "%+.1f dB", slider3);
-  gfx_set(ctx_r * 0.6, ctx_g * 0.6, ctx_b * 0.6, 1); gfx_setfont(1, "Arial", val_font);
-  gfx_measurestr(#sv3, tw, th);
-  gfx_x = out_cx - tw/2; gfx_y = big_cy + big_r * 1.40 + lbl_font + 6;
-  gfx_drawstr(#sv3);
+  gfx_set(ctx_r * 0.6, ctx_g * 0.6, ctx_b * 0.6, 1); rkth_font(1,val_font,0);
+  rk_txt_value(#sv3, out_cx, out_cy + big_r * 1.40 + lbl_font + 6, c75_slot - 4 * ret);
 
   // The faceplate's footer line is left blank (owner 2026-12-10: no name on the face; the licence
   // header at the top of this file is the notice). The layout above still keeps the footer's room.
@@ -857,40 +922,56 @@ gfx_ext_flags & 1 ? (
   // comment used to claim rkth_cluster drew the row, which sent a search for
   // "why is the cluster invisible" into the wrong file — the flag had been
   // stuck at 0 in all 12 direct callers since 62bbf10.
-  rkth_setcol(1, 0.16, 0.18, 0.22, 1); gfx_rect(6, 6, 34, 15);
-  rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(6, 6, 34, 15, 0);
-  gfx_setfont(1, "Arial", 9, 'b');
+  rkth_setcol(1, 0.16, 0.18, 0.22, 1); gfx_rect(6, 6, c75_bw, c75_bh);
+  rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(6, 6, c75_bw, c75_bh, 0);
+  rkth_font(1,floor(c75_fl * c75_grow),'b');
   rkth_setcol(2, 0.85, 0.87, 0.90, 1);
-  gfx_x = 10; gfx_y = 9; gfx_drawstr(th75_open ? "▾EON" : "▸EON");
+  gfx_x = 6 + 4 * ret * c75_grow; gfx_y = 6 + 2 * ret * c75_grow; gfx_drawstr(th75_open ? "▾THEME" : "▸THEME");
 
 
   // ═══════════════════════════════════════════════════════════════════
   //  ZONE 2: BLUE PANEL — ATTACK + RELEASE
   // ═══════════════════════════════════════════════════════════════════
-  bp_pad = max(3, blue_h * 0.02);
+  bp_pad = !vert && c75_stk ? max(3, blue_w * 0.03) : max(3, blue_h * 0.02);   // STACKED: from the width (a tall column ate it)
   gfx_set(bl_r * 0.85, bl_g * 0.85, bl_b * 0.85, 1);
   gfx_rect(blue_x, blue_y, blue_w, blue_h);
 
   // Wide: one column, ATTACK over RELEASE. Tall: one row, side by side —
   // stacking them in a short wide band is what flung them ~370px apart.
-  vert ? (
+  vert || c75_hy ? (
     atk_cx = blue_x + blue_w * 0.28;
     rel_cx = blue_x + blue_w * 0.72;
     sm_r = min(blue_w * 0.16, blue_h * 0.30);
     atk_cy = blue_y + blue_h * 0.42;
     rel_cy = atk_cy;
-    sm_lbl = max(8, floor(min(blue_w * 0.030, sm_r * 0.36) * ret));
-    sm_val = max(7, floor(min(blue_w * 0.024, sm_r * 0.28) * ret));
+    sm_lbl = max(c75_fl, floor(min(blue_w * 0.030, sm_r * 0.36) * ret));
+    sm_val = max(c75_fl, floor(min(blue_w * 0.024, sm_r * 0.28) * ret));
+    // ROWS: the row is the blue panel's width, not the window's, so its words take more of it (they read small
+    // beside the knobs); the value line is still dropped below if the row has no room for it
+    c75_hy ? (
+      sm_lbl = max(c75_fl, floor(min(blue_w * 0.045, sm_r * 0.30) * ret));
+      sm_val = max(c75_fl, floor(min(blue_w * 0.035, sm_r * 0.24) * ret));
+    );
+    c75_sslot = blue_w * 0.44 - 2 * ret;
   ) : (
     atk_cx = blue_x + blue_w * 0.5;
     rel_cx = atk_cx;
     sm_r = min((blue_w - bp_pad * 4) * 0.35, blue_h * 0.16);
-    atk_cy = blue_y + blue_h * 0.28;
-    rel_cy = blue_y + blue_h * 0.72;
-    sm_lbl = max(8, floor(min(blue_w * 0.09, sm_r * 0.36) * ret));
-    sm_val = max(7, floor(min(blue_w * 0.07, sm_r * 0.28) * ret));
+    atk_cy = blue_y + blue_h * 0.26;     // (0.28 / 0.72 until 2026-12-15: 4 px up at 204 tall, so RELEASE's value
+    rel_cy = blue_y + blue_h * 0.70;     // at the text floor clears the bottom edge without the knob shrinking)
+    sm_lbl = max(c75_fl, floor(min(blue_w * 0.09, sm_r * 0.36) * ret));
+    sm_val = max(c75_fl, floor(min(blue_w * 0.07, sm_r * 0.28) * ret));
+    c75_sslot = blue_w - 2 * ret;
+    // A knob gives way before its text (in a wide window ATTACK's value sat on the RELEASE knob, pictures of
+    // 2026-12-15): ATTACK's label and value end above RELEASE's scale, RELEASE's end inside the column.
+    c75_st = 4 + sm_lbl + 6 + sm_val + 3;
+    sm_r = min(sm_r, min((blue_h * 0.44 - c75_st) / 2.25, blue_h * 0.30 - c75_st));
   );
   sm_r = max(sm_r, 14);
+  c75_stight = rk_txt_tight("RELEASE", sm_lbl, c75_sslot);
+  // the value line only where it has room under its label: above the next knob (wide) and inside the zone
+  c75_sv = rel_cy + sm_r + 4 + sm_lbl + 6 + sm_val + 1 <= blue_y + blue_h
+        && (vert || c75_hy || atk_cy + sm_r + 4 + sm_lbl + 6 + sm_val + 1 <= rel_cy - sm_r * 1.2);
 
   // ATTACK
   m = km + 2 * KS;
@@ -899,11 +980,11 @@ gfx_ext_flags & 1 ? (
   nv != slider4 ? ( slider4 = nv; slider_automate(8); atomic_set(dsp_dirty, 1); );
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // ATTACK — time role
   rk_knob_draw(sk_kp,atk_cx, atk_cy, sm_r, slider4, 20, 2000, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 11, bg_r, bg_g, bg_b);
-  gfx_set(wt_r, wt_g, wt_b, 1); gfx_setfont(1, "Arial", sm_lbl, 'b');
-  gfx_measurestr("ATTACK", tw, th); gfx_x = atk_cx - tw/2; gfx_y = atk_cy + sm_r + 4; gfx_drawstr("ATTACK");
+  gfx_set(wt_r, wt_g, wt_b, 1);
+  rk_txt_label(atk_cx, atk_cy + sm_r + 4, c75_sslot, "ATTACK", "ATK", c75_stight, sm_lbl, c75_fp, 0);
   slider4 < 1000 ? sprintf(#sv4, "%d µs", slider4) : sprintf(#sv4, "%.1f ms", slider4 / 1000);
-  gfx_set(0.85, 0.85, 0.88, 0.7); gfx_setfont(1, "Arial", sm_val);
-  gfx_measurestr(#sv4, tw, th); gfx_x = atk_cx - tw/2; gfx_y = atk_cy + sm_r + sm_lbl + 6; gfx_drawstr(#sv4);
+  gfx_set(0.85, 0.85, 0.88, 0.85); rkth_font(1,sm_val,0);
+  c75_sv ? rk_txt_value(#sv4, atk_cx, atk_cy + sm_r + sm_lbl + 6, c75_sslot - 4 * ret);
 
   // RELEASE (reversed: CW = faster/shorter)
   m = km + 3 * KS;
@@ -913,11 +994,11 @@ gfx_ext_flags & 1 ? (
   nv != slider5 ? ( slider5 = nv; slider_automate(16); atomic_set(dsp_dirty, 1); );
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // RELEASE — time role
   rk_knob_draw(sk_kp,rel_cx, rel_cy, sm_r, 1020 - slider5, 20, 1000, 0, m[0], sk_kbr, sk_kbg, sk_kbb, 11, bg_r, bg_g, bg_b);
-  gfx_set(wt_r, wt_g, wt_b, 1); gfx_setfont(1, "Arial", sm_lbl, 'b');
-  gfx_measurestr("RELEASE", tw, th); gfx_x = rel_cx - tw/2; gfx_y = rel_cy + sm_r + 4; gfx_drawstr("RELEASE");
+  gfx_set(wt_r, wt_g, wt_b, 1);
+  rk_txt_label(rel_cx, rel_cy + sm_r + 4, c75_sslot, "RELEASE", "REL", c75_stight, sm_lbl, c75_fp, 0);
   sprintf(#sv5, "%d ms", slider5);
-  gfx_set(0.85, 0.85, 0.88, 0.7); gfx_setfont(1, "Arial", sm_val);
-  gfx_measurestr(#sv5, tw, th); gfx_x = rel_cx - tw/2; gfx_y = rel_cy + sm_r + sm_lbl + 6; gfx_drawstr(#sv5);
+  gfx_set(0.85, 0.85, 0.88, 0.85); rkth_font(1,sm_val,0);
+  c75_sv ? rk_txt_value(#sv5, rel_cx, rel_cy + sm_r + sm_lbl + 6, c75_sslot - 4 * ret);
 
 
   // ═══════════════════════════════════════════════════════════════════
@@ -927,10 +1008,10 @@ gfx_ext_flags & 1 ? (
   gfx_set(bl_r * 0.85, bl_g * 0.85, bl_b * 0.85, 1);
   gfx_rect(ratio_x, ratio_y, ratio_w, ratio_h);
   // rb_dx/rb_dy is the per-button step: across when tall, down when wide.
-  vert ? (
+  vert || c75_hy ? (
     rb_gap = max(2, ratio_w * 0.008);
     rb_bh = ratio_h - 4;
-    rb_bw = min((ratio_w - rb_gap * (rb_count + 1)) / rb_count, 110);
+    rb_bw = min((ratio_w - rb_gap * (rb_count + 1)) / rb_count, 110 * c75_grow);
     rb_total = rb_count * rb_bw + (rb_count - 1) * rb_gap;
     rb_start_x = ratio_x + (ratio_w - rb_total) * 0.5;
     rb_start_y = ratio_y + 2;
@@ -938,14 +1019,14 @@ gfx_ext_flags & 1 ? (
   ) : (
     rb_gap = max(2, ratio_h * 0.01);
     rb_bw = ratio_w - 4;
-    rb_bh = min((ratio_h - rb_gap * (rb_count + 1)) / rb_count, 50);
+    rb_bh = min((ratio_h - rb_gap * (rb_count + 1)) / rb_count, 50 * c75_grow);
     rb_total = rb_count * rb_bh + (rb_count - 1) * rb_gap;
     rb_start_x = ratio_x + 2;
     rb_start_y = ratio_y + (ratio_h - rb_total) * 0.5;
     rb_dx = 0; rb_dy = rb_bh + rb_gap;
   );
-  rb_font = max(7, floor(min(rb_bw * 0.28, rb_bh * 0.32) * ret));
-  gfx_setfont(1, "Arial", rb_font, 'b');
+  rb_font = max(c75_fp, floor(min(rb_bw * 0.28, rb_bh * 0.32) * ret));
+  rkth_font(1,rb_font,'b');
 
   i = 0;
   loop(rb_count,
@@ -960,7 +1041,7 @@ gfx_ext_flags & 1 ? (
     lbl = (i == 0 ? "4:1" : (i == 1 ? "8:1" : (i == 2 ? "12:1" : (i == 3 ? "20:1" : "ALL"))));
     // The ratios are bold from 10 px only: a bold 8-9 px "5" draws as a "6"
     // (wiki 4.7). "ALL" has no digit and keeps its bold.
-    gfx_setfont(1, "Arial", rb_font, (rb_font >= 10 || i >= 4) ? 'b' : 0);
+    rkth_font(1,rb_font,rb_font >= c75_fl ? 'b' : 0);
     draw_ratio_btn(bx, by, rb_bw, rb_bh, lbl, active);
     i += 1;
   );
@@ -972,17 +1053,23 @@ gfx_ext_flags & 1 ? (
   gfx_set(bl_r * 0.85, bl_g * 0.85, bl_b * 0.85, 1);
   gfx_rect(vu_x, vu_y, vu_w, vu_h);
   // Tall: branding is its own row, so it needs the same blue backing.
-  vert ? gfx_rect(vu_x, brand_y0, vu_w, brand_h0);
+  vert || c75_hy ? gfx_rect(vu_x, brand_y0, vu_w, brand_h0);
 
   // Wide: the meter takes the top 62% of the column and branding fills the
   // rest of it. Tall: the meter owns its whole row, branding owns the next.
-  vu_zone_h = vert ? vu_h : vu_h * 0.62;
+  vu_zone_h = vert || c75_hy ? vu_h : vu_h * 0.62;
   vu_pad = max(8, vu_w * 0.03);
   vu_avail_w = vu_w - vu_pad * 2;
-  vu_r = min(vu_avail_w / 2.54, (vu_zone_h - (vert ? vu_pad * 2 : 0)) / 1.70);
+  vu_r = min(vu_avail_w / 2.54, (vu_zone_h - (vert || c75_hy ? vu_pad * 2 : 0)) / 1.70);
   vu_r = max(35, floor(vu_r));
   vu_cx = vu_x + vu_w * 0.5;
-  vu_cy = vu_y + vu_r * 1.34 + (vert ? (vu_h - vu_r * 1.58) * 0.5 : vu_pad);
+  vu_cy = vu_y + vu_r * 1.34 + (vert || c75_hy ? (vu_h - vu_r * 1.58) * 0.5 : vu_pad);
+  // STACKED: the meter and the "11 MIX 75" row under it are centred as one group in the column (the meter sat at
+  // the top and the row in the middle of what was left, the rest empty); the row gets at most 0.55 of the width
+  !vert && c75_stk && !c75_hy ? (
+    c75_bh = max(0, min(vu_h - vu_r * 1.58 - 8 - vu_pad * 2, vu_w * 0.55));
+    vu_cy = vu_y + max(vu_pad, (vu_h - vu_r * 1.58 - 8 - c75_bh) * 0.5) + vu_r * 1.34;
+  );
 
   vu_face_w = vu_r * 2.54;
   vu_face_h = vu_r * 1.58;
@@ -994,14 +1081,15 @@ gfx_ext_flags & 1 ? (
   // "1175" branding + MIX knob — FILL the whole area under the VU, centered
   // both ways. Height drives the size; a spill guard shrinks the numerals
   // only if the row would overrun the zone width.
-  vert ? (
+  vert || c75_hy ? (
     brand_y = brand_y0; brand_h = brand_h0;
   ) : (
     brand_y = vu_face_t + vu_face_h + 8; brand_h = vu_y + vu_h - brand_y;
+    c75_stk ? brand_h = min(brand_h, c75_bh);
   );
   brand_font = max(18, floor(min(vu_w * 0.30, brand_h * 0.62) * ret));
   gfx_set(wt_r, wt_g, wt_b, 1);
-  gfx_setfont(1, "Arial", brand_font, 'b');
+  rkth_font(1,brand_font,'b');
   gfx_measurestr("11", tw_11, th_11);
   gfx_measurestr("75", tw_75, th_75);
   mix_r = max(10, min(brand_h * 0.30, vu_w * 0.110));
@@ -1009,20 +1097,26 @@ gfx_ext_flags & 1 ? (
   // draws below has to fit in HALF the row or it spills into the ratio
   // buttons. Below the centre sits r + 2px gaps + two lines that are each
   // 0.55r, i.e. 2.1r + 2 — proportional, so this cannot be a fixed constant.
-  vert ? mix_r = max(10, min(mix_r, (brand_h * 0.5 - 2) / 2.1));
+  vert || c75_hy ? mix_r = max(10, min(mix_r, (brand_h * 0.5 - 2) / 2.1));
   knob_gap = max(4, mix_r * 0.3);
   total_bw = tw_11 + knob_gap + mix_r * 2 + knob_gap + tw_75;
   total_bw > vu_w - 12 ? (
     brand_font = max(18, floor(brand_font * (vu_w - 12 - knob_gap * 2 - mix_r * 2) / max(1, tw_11 + tw_75)));
-    gfx_setfont(1, "Arial", brand_font, 'b');
+    rkth_font(1,brand_font,'b');
     gfx_measurestr("11", tw_11, th_11);
     gfx_measurestr("75", tw_75, th_75);
     total_bw = tw_11 + knob_gap + mix_r * 2 + knob_gap + tw_75;
   );
   brand_sx = vu_x + (vu_w - total_bw) * 0.5;
   brand_ty = brand_y + (brand_h - th_11) * 0.5;
+  // room under the MIX knob for its word and its value at the text floor: the row moves up (never out of its
+  // zone) before a line goes; a line with no room is left out, the value first
+  c75_mf = max(c75_fp, floor(mix_r * 0.55 * ret));
+  th_11 * 0.5 + mix_r + 3 + (c75_mf + 3) * 2 > brand_h ? c75_mf = c75_fp;   // short of room: the floor size
+  brand_ty = max(brand_y, min(brand_ty, brand_y + brand_h - (th_11 * 0.5 + mix_r + 3 + (c75_mf + 3) * 2)));
+  c75_mbot = brand_y + brand_h;
 
-  gfx_set(wt_r, wt_g, wt_b, 1); gfx_setfont(1, "Arial", brand_font, 'b');
+  gfx_set(wt_r, wt_g, wt_b, 1); rkth_font(1,brand_font,'b');
   gfx_x = brand_sx; gfx_y = brand_ty; gfx_drawstr("11");
 
   mix_cx = brand_sx + tw_11 + knob_gap + mix_r;
@@ -1034,21 +1128,21 @@ gfx_ext_flags & 1 ? (
   rk_role_col(5, 1, kn_r, kn_g, kn_b);  // MIX — time/mix role (dimmed)
   rk_knob_draw(sk_kp,mix_cx, mix_cy, mix_r, slider6, 0, 100, 0, m[0], sk_kbr * 0.75, sk_kbg * 0.75, sk_kbb * 0.75, 9, bg_r, bg_g, bg_b);
 
-  gfx_set(wt_r, wt_g, wt_b, 1); gfx_setfont(1, "Arial", brand_font, 'b');
+  gfx_set(wt_r, wt_g, wt_b, 1); rkth_font(1,brand_font,'b');
   gfx_x = mix_cx + mix_r + knob_gap; gfx_y = brand_ty; gfx_drawstr("75");
   // double-click the name: the ReaKit FX dock (rk_theme). The name is "11" and "75" either side of the MIX knob: ONE
   // call a frame (the helper keeps one press edge), its box the half the pointer is on; the knob between is not in it.
   mouse_x < mix_cx ? rkth_dock_name(brand_sx, brand_ty, tw_11, th_11)
                    : rkth_dock_name(mix_cx + mix_r + knob_gap, brand_ty, tw_75, th_75);
 
-  gfx_set(0.75, 0.75, 0.78, 0.5);
-  gfx_setfont(1, "Arial", max(6, floor(mix_r * 0.55 * ret)));
+  gfx_set(0.80, 0.80, 0.83, 0.85);
+  rkth_font(1,c75_mf,0);
   gfx_measurestr("MIX", tw, th);
-  gfx_x = mix_cx - tw/2; gfx_y = mix_cy + mix_r + 1; gfx_drawstr("MIX");
+  mix_cy + mix_r + 1 + th <= c75_mbot + 2 ? ( gfx_x = mix_cx - tw/2; gfx_y = mix_cy + mix_r + 1; gfx_drawstr("MIX"); );
   // Value readout — every other standalone knob shows one
   sprintf(#sv6, "%d %%", slider6);
   gfx_measurestr(#sv6, tw, th);
-  gfx_x = mix_cx - tw/2; gfx_y = mix_cy + mix_r + 1 + th + 1; gfx_drawstr(#sv6);
+  mix_cy + mix_r + 1 + th + 1 + th <= c75_mbot + 2 ? ( gfx_x = mix_cx - tw/2; gfx_y = mix_cy + mix_r + 1 + th + 1; gfx_drawstr(#sv6); );
 
 
   // ═══════════════════════════════════════════════════════════════════
@@ -1078,7 +1172,7 @@ gfx_ext_flags & 1 ? (
     menu_ax = max(2, rk_gear_x - 185 * ret);
     menu_ay = rk_gear_y + rk_gear_r + 4;
   ) : (
-    rk_gear_r = max(5, min((side_w - 4) * 0.22, 11));
+    rk_gear_r = max(5, min((side_w - 4) * 0.22, 11 * c75_grow));
     rk_gear_x = side_x + 2 + (side_w - 4) / 2;
     rk_gear_y = side_y + rk_gear_r + max(4, side_h * 0.015);
     rk_badge_sz = max(9, (side_w - 4) * 0.45);
@@ -1099,21 +1193,21 @@ gfx_ext_flags & 1 ? (
   // row when tall. Font set AFTER the gear/badge draw (those switch fonts).
   vert ? (
     sb_h = side_h - 4;
-    sb_w = min((side_w - sb_gap * (sb_count + 1)) / sb_count, 110);
+    sb_w = min((side_w - sb_gap * (sb_count + 1)) / sb_count, 110 * c75_grow);
     sb_total = sb_count * sb_w + (sb_count - 1) * sb_gap;
     sb_start_x = side_x + (side_w - sb_total) * 0.5;
     sb_start_y = side_y + 2;
     sb_dx = sb_w + sb_gap; sb_dy = 0;
   ) : (
     sb_w = side_w - 4;
-    sb_h = min((side_h - sb_head - sb_gap * (sb_count + 1)) / sb_count, 50);
+    sb_h = min((side_h - sb_head - sb_gap * (sb_count + 1)) / sb_count, 50 * c75_grow);
     sb_total = sb_count * sb_h + (sb_count - 1) * sb_gap;
     sb_start_x = side_x + 2;
     sb_start_y = side_y + sb_head + (side_h - sb_head - sb_total) * 0.5;
     sb_dx = 0; sb_dy = sb_h + sb_gap;
   );
-  sb_font = max(7, floor(min(sb_w * 0.30, sb_h * 0.28) * ret));
-  gfx_setfont(1, "Arial", sb_font, 'b');
+  sb_font = max(c75_fp, floor(min(sb_w * 0.30, sb_h * 0.28) * ret));
+  rkth_font(1,sb_font,sb_font >= c75_fl ? 'b' : 0);
 
   // BY
   sb_bx = sb_start_x; sb_by = sb_start_y;
@@ -1141,7 +1235,7 @@ slider9 == 1 ? (
   gfx_set(0, 0, 0, 0.35);
   gfx_rect(0, 0, gfx_w, gfx_h);
   gfx_set(0.90, 0.55, 0.12, 1);
-  gfx_setfont(1, "Arial", max(14, floor(min(gfx_w * 0.06, gfx_h * 0.12) * ret)), 'b');
+  rkth_font(1,max(14, floor(min(gfx_w * 0.06, gfx_h * 0.12) * ret)),'b');
   gfx_measurestr("BYPASS", tw, th);
   gfx_x = (gfx_w - tw) * 0.5; gfx_y = (gfx_h - th) * 0.5;
   gfx_drawstr("BYPASS");

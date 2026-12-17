@@ -421,8 +421,10 @@ function rkth_namefont(cur) ( rkth_nf_ok = 1; rkth_nf_cur = min(max(cur | 0, 0),
 // Live while LOCKED: display choices, not part of the frozen look.
 // Slots 0..13 (5..9 since 2026-10-03, for GainKit's METER page: the user, "a whole new tab in the theme
 // menu", then "add the peak light setting"; 10..13 since 2026-10-08, for GainKit's FILTERS and TRIMS rows,
-// the window's on LOOK and the strip's on STRIP); a host that names only 0..4 is unchanged.
-RKTH_X_N = 14;
+// the window's on LOOK and the strip's on STRIP; 14..15 since 2026-12-16, for GainKit's TEXT and TYPEFACE
+// rows, the owner: "gainkit should get the font if the other free ones did"); a host that names only 0..4 is
+// unchanged.
+RKTH_X_N = 16;
 function rkth_xrow(slot, cap, cur, n, l0, l1, l2) (
   n = min(max(n | 0, 2), 3); cur = min(max(cur | 0, 0), n - 1);
   slot == 0 ? ( rkth_x0_ok = 1; rkth_x0_cap = cap; rkth_x0_cur = cur; rkth_x0_n = n; rkth_x0_l0 = l0; rkth_x0_l1 = l1; rkth_x0_l2 = l2; ) :
@@ -438,24 +440,30 @@ function rkth_xrow(slot, cap, cur, n, l0, l1, l2) (
   slot == 10 ? ( rkth_x10_ok = 1; rkth_x10_cap = cap; rkth_x10_cur = cur; rkth_x10_n = n; rkth_x10_l0 = l0; rkth_x10_l1 = l1; rkth_x10_l2 = l2; ) :
   slot == 11 ? ( rkth_x11_ok = 1; rkth_x11_cap = cap; rkth_x11_cur = cur; rkth_x11_n = n; rkth_x11_l0 = l0; rkth_x11_l1 = l1; rkth_x11_l2 = l2; ) :
   slot == 12 ? ( rkth_x12_ok = 1; rkth_x12_cap = cap; rkth_x12_cur = cur; rkth_x12_n = n; rkth_x12_l0 = l0; rkth_x12_l1 = l1; rkth_x12_l2 = l2; ) :
-  slot == 13 ? ( rkth_x13_ok = 1; rkth_x13_cap = cap; rkth_x13_cur = cur; rkth_x13_n = n; rkth_x13_l0 = l0; rkth_x13_l1 = l1; rkth_x13_l2 = l2; );
+  slot == 13 ? ( rkth_x13_ok = 1; rkth_x13_cap = cap; rkth_x13_cur = cur; rkth_x13_n = n; rkth_x13_l0 = l0; rkth_x13_l1 = l1; rkth_x13_l2 = l2; ) :
+  slot == 14 ? ( rkth_x14_ok = 1; rkth_x14_cap = cap; rkth_x14_cur = cur; rkth_x14_n = n; rkth_x14_l0 = l0; rkth_x14_l1 = l1; rkth_x14_l2 = l2; ) :
+  slot == 15 ? ( rkth_x15_ok = 1; rkth_x15_cap = cap; rkth_x15_cur = cur; rkth_x15_n = n; rkth_x15_l0 = l0; rkth_x15_l1 = l1; rkth_x15_l2 = l2; );
 );
 function rkth_x_ok(s)  ( s == 0 ? rkth_x0_ok  : s == 1 ? rkth_x1_ok  : s == 2 ? rkth_x2_ok : s == 3 ? rkth_x3_ok : s == 4 ? rkth_x4_ok :
                          s == 5 ? rkth_x5_ok  : s == 6 ? rkth_x6_ok  : s == 7 ? rkth_x7_ok : s == 8 ? rkth_x8_ok : s == 9 ? rkth_x9_ok :
-                         s == 10 ? rkth_x10_ok : s == 11 ? rkth_x11_ok : s == 12 ? rkth_x12_ok : s == 13 ? rkth_x13_ok : 0; );
+                         s == 10 ? rkth_x10_ok : s == 11 ? rkth_x11_ok : s == 12 ? rkth_x12_ok : s == 13 ? rkth_x13_ok :
+                         s == 14 ? rkth_x14_ok : s == 15 ? rkth_x15_ok : 0; );
 function rkth_x_cap(s) ( s == 0 ? rkth_x0_cap : s == 1 ? rkth_x1_cap : s == 2 ? rkth_x2_cap : s == 3 ? rkth_x3_cap : s == 4 ? rkth_x4_cap :
                          s == 5 ? rkth_x5_cap : s == 6 ? rkth_x6_cap : s == 7 ? rkth_x7_cap : s == 8 ? rkth_x8_cap : s == 9 ? rkth_x9_cap :
-                         s == 10 ? rkth_x10_cap : s == 11 ? rkth_x11_cap : s == 12 ? rkth_x12_cap : rkth_x13_cap; );
+                         s == 10 ? rkth_x10_cap : s == 11 ? rkth_x11_cap : s == 12 ? rkth_x12_cap : s == 13 ? rkth_x13_cap :
+                         s == 14 ? rkth_x14_cap : rkth_x15_cap; );
 function rkth_x_cur(s) ( s == 0 ? rkth_x0_cur : s == 1 ? rkth_x1_cur : s == 2 ? rkth_x2_cur : s == 3 ? rkth_x3_cur : s == 4 ? rkth_x4_cur :
                          s == 5 ? rkth_x5_cur : s == 6 ? rkth_x6_cur : s == 7 ? rkth_x7_cur : s == 8 ? rkth_x8_cur : s == 9 ? rkth_x9_cur :
-                         s == 10 ? rkth_x10_cur : s == 11 ? rkth_x11_cur : s == 12 ? rkth_x12_cur : rkth_x13_cur; );
+                         s == 10 ? rkth_x10_cur : s == 11 ? rkth_x11_cur : s == 12 ? rkth_x12_cur : s == 13 ? rkth_x13_cur :
+                         s == 14 ? rkth_x14_cur : rkth_x15_cur; );
 function rkth_x_n(s)   ( s == 0 ? rkth_x0_n   : s == 1 ? rkth_x1_n   : s == 2 ? rkth_x2_n   : s == 3 ? rkth_x3_n   : s == 4 ? rkth_x4_n :
                          s == 5 ? rkth_x5_n   : s == 6 ? rkth_x6_n   : s == 7 ? rkth_x7_n   : s == 8 ? rkth_x8_n   : s == 9 ? rkth_x9_n :
-                         s == 10 ? rkth_x10_n : s == 11 ? rkth_x11_n : s == 12 ? rkth_x12_n : rkth_x13_n; );
+                         s == 10 ? rkth_x10_n : s == 11 ? rkth_x11_n : s == 12 ? rkth_x12_n : s == 13 ? rkth_x13_n :
+                         s == 14 ? rkth_x14_n : rkth_x15_n; );
 function rkth_x_row(s) ( s == 0 ? rkth_clp_x0row : s == 1 ? rkth_clp_x1row : s == 2 ? rkth_clp_x2row : s == 3 ? rkth_clp_x3row : s == 4 ? rkth_clp_x4row :
                          s == 5 ? rkth_clp_x5row : s == 6 ? rkth_clp_x6row : s == 7 ? rkth_clp_x7row : s == 8 ? rkth_clp_x8row :
                          s == 9 ? rkth_clp_x9row : s == 10 ? rkth_clp_x10row : s == 11 ? rkth_clp_x11row : s == 12 ? rkth_clp_x12row :
-                         s == 13 ? rkth_clp_x13row : -1; );
+                         s == 13 ? rkth_clp_x13row : s == 14 ? rkth_clp_x14row : s == 15 ? rkth_clp_x15row : -1; );
 function rkth_x_lab(s, i) (
   s == 0 ? ( i == 1 ? rkth_x0_l1 : i == 2 ? rkth_x0_l2 : rkth_x0_l0 ) :
   s == 1 ? ( i == 1 ? rkth_x1_l1 : i == 2 ? rkth_x1_l2 : rkth_x1_l0 ) :
@@ -470,7 +478,9 @@ function rkth_x_lab(s, i) (
   s == 10 ? ( i == 1 ? rkth_x10_l1 : i == 2 ? rkth_x10_l2 : rkth_x10_l0 ) :
   s == 11 ? ( i == 1 ? rkth_x11_l1 : i == 2 ? rkth_x11_l2 : rkth_x11_l0 ) :
   s == 12 ? ( i == 1 ? rkth_x12_l1 : i == 2 ? rkth_x12_l2 : rkth_x12_l0 ) :
-            ( i == 1 ? rkth_x13_l1 : i == 2 ? rkth_x13_l2 : rkth_x13_l0 );
+  s == 13 ? ( i == 1 ? rkth_x13_l1 : i == 2 ? rkth_x13_l2 : rkth_x13_l0 ) :
+  s == 14 ? ( i == 1 ? rkth_x14_l1 : i == 2 ? rkth_x14_l2 : rkth_x14_l0 ) :
+            ( i == 1 ? rkth_x15_l1 : i == 2 ? rkth_x15_l2 : rkth_x15_l0 );
 );
 function rkth_x_put(s, v) (
   s == 0 ? ( rkth_x0_cur = v; rkth_x0_pick = v; ) :
@@ -486,17 +496,20 @@ function rkth_x_put(s, v) (
   s == 10 ? ( rkth_x10_cur = v; rkth_x10_pick = v; ) :
   s == 11 ? ( rkth_x11_cur = v; rkth_x11_pick = v; ) :
   s == 12 ? ( rkth_x12_cur = v; rkth_x12_pick = v; ) :
-  s == 13 ? ( rkth_x13_cur = v; rkth_x13_pick = v; );
+  s == 13 ? ( rkth_x13_cur = v; rkth_x13_pick = v; ) :
+  s == 14 ? ( rkth_x14_cur = v; rkth_x14_pick = v; ) :
+  s == 15 ? ( rkth_x15_cur = v; rkth_x15_pick = v; );
 );
 // The pick of one slot, once: -1 when the row was not clicked since the last call.
 function rkth_xpick(slot) local(p) (
   p = slot == 0 ? rkth_x0_pick : slot == 1 ? rkth_x1_pick : slot == 2 ? rkth_x2_pick : slot == 3 ? rkth_x3_pick : slot == 4 ? rkth_x4_pick :
       slot == 5 ? rkth_x5_pick : slot == 6 ? rkth_x6_pick : slot == 7 ? rkth_x7_pick : slot == 8 ? rkth_x8_pick : slot == 9 ? rkth_x9_pick :
-      slot == 10 ? rkth_x10_pick : slot == 11 ? rkth_x11_pick : slot == 12 ? rkth_x12_pick : slot == 13 ? rkth_x13_pick : -1;
+      slot == 10 ? rkth_x10_pick : slot == 11 ? rkth_x11_pick : slot == 12 ? rkth_x12_pick : slot == 13 ? rkth_x13_pick :
+      slot == 14 ? rkth_x14_pick : slot == 15 ? rkth_x15_pick : -1;
   slot == 0 ? rkth_x0_pick = -1 : slot == 1 ? rkth_x1_pick = -1 : slot == 2 ? rkth_x2_pick = -1 : slot == 3 ? rkth_x3_pick = -1 : slot == 4 ? rkth_x4_pick = -1 :
   slot == 5 ? rkth_x5_pick = -1 : slot == 6 ? rkth_x6_pick = -1 : slot == 7 ? rkth_x7_pick = -1 : slot == 8 ? rkth_x8_pick = -1 :
   slot == 9 ? rkth_x9_pick = -1 : slot == 10 ? rkth_x10_pick = -1 : slot == 11 ? rkth_x11_pick = -1 : slot == 12 ? rkth_x12_pick = -1 :
-  slot == 13 ? rkth_x13_pick = -1;
+  slot == 13 ? rkth_x13_pick = -1 : slot == 14 ? rkth_x14_pick = -1 : slot == 15 ? rkth_x15_pick = -1;
   p;
 );
 
@@ -526,7 +539,8 @@ function rkth_xpage(slot, page) (
   slot == 3 ? rkth_x3_pg = page : slot == 4 ? rkth_x4_pg = page : slot == 5 ? rkth_x5_pg = page :
   slot == 6 ? rkth_x6_pg = page : slot == 7 ? rkth_x7_pg = page : slot == 8 ? rkth_x8_pg = page :
   slot == 9 ? rkth_x9_pg = page : slot == 10 ? rkth_x10_pg = page : slot == 11 ? rkth_x11_pg = page :
-  slot == 12 ? rkth_x12_pg = page : slot == 13 ? rkth_x13_pg = page;
+  slot == 12 ? rkth_x12_pg = page : slot == 13 ? rkth_x13_pg = page :
+  slot == 14 ? rkth_x14_pg = page : slot == 15 ? rkth_x15_pg = page;
 );
 function rkth_xhint(slot, l1, l2) (
   slot == 0 ? ( rkth_x0_h1 = l1; rkth_x0_h2 = l2; rkth_x0_hok = 1; ) :
@@ -542,22 +556,65 @@ function rkth_xhint(slot, l1, l2) (
   slot == 10 ? ( rkth_x10_h1 = l1; rkth_x10_h2 = l2; rkth_x10_hok = 1; ) :
   slot == 11 ? ( rkth_x11_h1 = l1; rkth_x11_h2 = l2; rkth_x11_hok = 1; ) :
   slot == 12 ? ( rkth_x12_h1 = l1; rkth_x12_h2 = l2; rkth_x12_hok = 1; ) :
-  slot == 13 ? ( rkth_x13_h1 = l1; rkth_x13_h2 = l2; rkth_x13_hok = 1; );
+  slot == 13 ? ( rkth_x13_h1 = l1; rkth_x13_h2 = l2; rkth_x13_hok = 1; ) :
+  slot == 14 ? ( rkth_x14_h1 = l1; rkth_x14_h2 = l2; rkth_x14_hok = 1; ) :
+  slot == 15 ? ( rkth_x15_h1 = l1; rkth_x15_h2 = l2; rkth_x15_hok = 1; );
 );
 function rkth_x_pg(s)  ( s == 0 ? rkth_x0_pg  : s == 1 ? rkth_x1_pg  : s == 2 ? rkth_x2_pg  : s == 3 ? rkth_x3_pg  : s == 4 ? rkth_x4_pg  :
                          s == 5 ? rkth_x5_pg  : s == 6 ? rkth_x6_pg  : s == 7 ? rkth_x7_pg  : s == 8 ? rkth_x8_pg  :
                          s == 9 ? rkth_x9_pg  : s == 10 ? rkth_x10_pg : s == 11 ? rkth_x11_pg : s == 12 ? rkth_x12_pg :
-                         s == 13 ? rkth_x13_pg : 0; );
+                         s == 13 ? rkth_x13_pg : s == 14 ? rkth_x14_pg : s == 15 ? rkth_x15_pg : 0; );
 function rkth_x_hok(s) ( s == 0 ? rkth_x0_hok : s == 1 ? rkth_x1_hok : s == 2 ? rkth_x2_hok : s == 3 ? rkth_x3_hok : s == 4 ? rkth_x4_hok :
                          s == 5 ? rkth_x5_hok : s == 6 ? rkth_x6_hok : s == 7 ? rkth_x7_hok : s == 8 ? rkth_x8_hok :
                          s == 9 ? rkth_x9_hok : s == 10 ? rkth_x10_hok : s == 11 ? rkth_x11_hok : s == 12 ? rkth_x12_hok :
-                         s == 13 ? rkth_x13_hok : 0; );
+                         s == 13 ? rkth_x13_hok : s == 14 ? rkth_x14_hok : s == 15 ? rkth_x15_hok : 0; );
 function rkth_x_h1(s)  ( s == 0 ? rkth_x0_h1  : s == 1 ? rkth_x1_h1  : s == 2 ? rkth_x2_h1  : s == 3 ? rkth_x3_h1  : s == 4 ? rkth_x4_h1 :
                          s == 5 ? rkth_x5_h1  : s == 6 ? rkth_x6_h1  : s == 7 ? rkth_x7_h1  : s == 8 ? rkth_x8_h1  : s == 9 ? rkth_x9_h1 :
-                         s == 10 ? rkth_x10_h1 : s == 11 ? rkth_x11_h1 : s == 12 ? rkth_x12_h1 : rkth_x13_h1; );
+                         s == 10 ? rkth_x10_h1 : s == 11 ? rkth_x11_h1 : s == 12 ? rkth_x12_h1 : s == 13 ? rkth_x13_h1 :
+                         s == 14 ? rkth_x14_h1 : rkth_x15_h1; );
 function rkth_x_h2(s)  ( s == 0 ? rkth_x0_h2  : s == 1 ? rkth_x1_h2  : s == 2 ? rkth_x2_h2  : s == 3 ? rkth_x3_h2  : s == 4 ? rkth_x4_h2 :
                          s == 5 ? rkth_x5_h2  : s == 6 ? rkth_x6_h2  : s == 7 ? rkth_x7_h2  : s == 8 ? rkth_x8_h2  : s == 9 ? rkth_x9_h2 :
-                         s == 10 ? rkth_x10_h2 : s == 11 ? rkth_x11_h2 : s == 12 ? rkth_x12_h2 : rkth_x13_h2; );
+                         s == 10 ? rkth_x10_h2 : s == 11 ? rkth_x11_h2 : s == 12 ? rkth_x12_h2 : s == 13 ? rkth_x13_h2 :
+                         s == 14 ? rkth_x14_h2 : rkth_x15_h2; );
+// ── TEXT SIZE and TYPEFACE (per instance, opt-in; 2026-12-15) ──────────────
+// The owner: "swing also allows text sizes to be changed in its menu should we add that and font". Two of the
+// host's EXTRA rows, held here so every host has the same two: TEXT (NORMAL / LARGE / LARGER: 1, 1.15, 1.3 x, the
+// numbers of Quezy's own TEXT row) and TYPEFACE (ARIAL / SEGOE / TAHOMA -- three, an EXTRA row's limit; both
+// others are no wider than Arial, so a word that fits still fits; a system without one gets REAPER's
+// substitute). A host opts in with three lines:
+//   @gfx, first thing:        rkth_text_rows(0, 1, 512, 430);   // the two slots it gives them, and the size the
+//                                                               // face is made for; BEFORE any text is set
+//   every font it sets:       rkth_font(1, size, 'b');     // in place of gfx_setfont(1, "Arial", size, 'b')
+//   @serialize, LAST of all:  rkth_text_serialize();       // older states end before it
+// The SIZE is for a floating window only: an embedded strip keeps its sizes (they are cut to the strip), the
+// typeface goes everywhere. And it is for a window with room: at the size the face is made for (dw x dh, its
+// Floatter row) and anything larger the pick is whole; under 0.9 of that it fades, and from 0.7 down the text is
+// as NORMAL. A small window's words already stand at their smallest size, so larger ones ran into each other
+// (pictures at 0.6, 2026-12-15); a pick that does nothing there is better than a face that overlaps. With both rows at their first state rkth_font is gfx_setfont with "Arial" and the
+// size it was given, untouched: a host that opts in and a user who never picks see no pixel move.
+// What it does NOT reach: text the shared libraries draw themselves (this panel, a meter's numbers, a graph's
+// axis, the link badge). ⛔ rkth_txt_sz / rkth_txt_face are saved: no line of @init may set them.
+rkth_txt_k = 1;
+function rkth_font(i, sz, fl) (
+  gfx_setfont(i, rkth_txt_face == 1 ? "Segoe UI" : rkth_txt_face == 2 ? "Tahoma" : "Arial",
+    rkth_txt_k > 0 && rkth_txt_k != 1 ? floor(sz * rkth_txt_k + 0.5) : sz, fl);
+);
+function rkth_text_rows(sa, sb, dw, dh) local(p, f) (
+  (p = rkth_xpick(sa)) >= 0 ? rkth_txt_sz = p;
+  (p = rkth_xpick(sb)) >= 0 ? rkth_txt_face = p;
+  rkth_txt_sz = min(max(rkth_txt_sz | 0, 0), 2); rkth_txt_face = min(max(rkth_txt_face | 0, 0), 2);
+  f = min(gfx_w / max(dw, 1), gfx_h / max(dh, 1)) / max(1, gfx_ext_retina);
+  f = min(max((f - 0.7) / 0.2, 0), 1);
+  rkth_txt_k = (gfx_ext_flags & 1) ? 1 : 1 + ((rkth_txt_sz == 1 ? 1.15 : rkth_txt_sz == 2 ? 1.3 : 1) - 1) * f;
+  rkth_xrow(sa, "TEXT", rkth_txt_sz, 3, "NORMAL", "LARGE", "LARGER");
+  rkth_xrow(sb, "TYPEFACE", rkth_txt_face, 3, "ARIAL", "SEGOE", "TAHOMA");
+  rkth_xhint(sa, "The size of the words in", "this window (not a strip)");
+  rkth_xhint(sb, "The typeface of the words", "on this plugin");
+);
+function rkth_text_serialize() (
+  file_avail(0) != 0 ? ( file_var(0, rkth_txt_sz); file_var(0, rkth_txt_face); );
+);
+
 // How many rows each page holds (LOOK rkth_pg_nl, STRIP rkth_pg_ns, METER rkth_pg_nm) and how many tabs
 // (rkth_pg_nt: 3 while METER has a row); 1 = the host asked for pages and LOOK and STRIP both have rows.
 function rkth_pg_count(has_vu) local(xi, pg) (
@@ -613,8 +670,12 @@ function rkth_em_shown() (
   rkth_em_pend > 0 && gmem[RKTH_EM_BASE + 2] < rkth_em_pgen && time_precise() - rkth_em_pt < 3
     ? rkth_em_pend : gmem[RKTH_EM_BASE + 1] | 0;
 );
+// A host whose shared memory is its OWN (Grand Tour, 2026-11-12) reaches Plus only through its own helper script,
+// which carries this band across: it sets rkth_em_relay every frame, 1 = its helper is running, 2 = it is not (the
+// chip then says NEEDS HELPER; NEEDS PLUS would send the user to the wrong script). 0 (every other host): as before.
 function rkth_em_label() local(_s) (
   _s = rkth_em_shown();
+  rkth_em_relay == 2 ? "NEEDS HELPER" :
   !rkth_em_alive() ? "NEEDS PLUS" : _s == 1 ? "MCP" : _s == 2 ? "TCP" : _s == 3 ? "OFF" : "...";
 );
 // Ask Plus: where this instance sits, then the counter LAST.
@@ -745,6 +806,19 @@ function rkth_cur() local(_t) (
 // not opted out. Gate plugin-side palette overrides on this, not on
 // gmem[GS_THEME_ID] alone.
 function rkth_active() ( (rkth_locked && rkth_lk_ok) || (gmem[GS_THEME_ID] > 0 && !rkth_local_off); );
+// A coloured WORD on the face: its hue, unless a look is in force and the hue would not stand out from that
+// look's background, then the look's own text colour. The section names of the 3-Band, Saturation and Stereo Width
+// are written in a look's second accent, which is a dark grey in Dark and a light grey in Light: on those two
+// backgrounds the names were all but gone (pictures of every free face in the three looks, 2026-12-15).
+// 0.30 apart in brightness is the least that reads; the native look is left as the plugin drew it.
+function rkth_ink(r, g, b, a) local(_l, _bl) (
+  gfx_set(r, g, b, a);
+  rkth_active() ? (
+    _l  = 0.299 * r + 0.587 * g + 0.114 * b;
+    _bl = 0.299 * rkth_band(0) + 0.587 * rkth_band(1) + 0.114 * rkth_band(2);
+    abs(_l - _bl) < 0.30 ? rkth_setcol(2, r, g, b, a);
+  );
+);
 
 // Resolve a knob's colour into sk_kbr/sk_kbg/sk_kbb for rk_knob_draw. Under a
 // live theme an ON knob takes the theme's per-ROLE hue (role band at
@@ -1377,8 +1451,9 @@ local(thw, knw, vuw, syw, thx, thy, knx, kny, vux, vuy, syx, syy, _tw, _th, kid,
       _xi += 1;
     );
     _xw > 0 ? _xw += 14*rkth_scale;
-    // EMBED: its chip holds "NEEDS PLUS" while Plus is not running
-    rkth_em_ok ? ( gfx_measurestr("NEEDS PLUS", _tw, _th); _xw = max(_xw, _tw + 14*rkth_scale); );
+    // EMBED: its chip holds "NEEDS PLUS" while Plus is not running ("NEEDS HELPER" for a relaying host, the width
+    // kept whether its helper runs or not)
+    rkth_em_ok ? ( gfx_measurestr(rkth_em_relay ? "NEEDS HELPER" : "NEEDS PLUS", _tw, _th); _xw = max(_xw, _tw + 14*rkth_scale); );
     // ── DROPPED PANEL geometry (user 2026-08-12: "make it drop down not
     // across"). The chips used to FLOW horizontally along the header, which put
     // them on a collision course with each host's right-hand chrome and forced
@@ -1442,6 +1517,8 @@ local(thw, knw, vuw, syw, thx, thy, knx, kny, vux, vuy, syx, syy, _tw, _th, kid,
     rkth_clp_x11row = rkth_x11_ok ? _xr : -1; rkth_x11_ok ? _xr += 1;
     rkth_clp_x12row = rkth_x12_ok ? _xr : -1; rkth_x12_ok ? _xr += 1;
     rkth_clp_x13row = rkth_x13_ok ? _xr : -1; rkth_x13_ok ? _xr += 1;
+    rkth_clp_x14row = rkth_x14_ok ? _xr : -1; rkth_x14_ok ? _xr += 1;
+    rkth_clp_x15row = rkth_x15_ok ? _xr : -1; rkth_x15_ok ? _xr += 1;
     // EMBED last before LOCK: like LOCK it reaches past this panel (to REAPER, and to the six)
     rkth_clp_emrow = rkth_em_ok ? _xr : -1; rkth_em_ok ? _xr += 1;
     rkth_clp_lockrow = rkth_lk_ok ? _xr : -1;
@@ -1470,6 +1547,8 @@ local(thw, knw, vuw, syw, thx, thy, knx, kny, vux, vuy, syx, syy, _tw, _th, kid,
         rkth_clp_x11row = rkth_x11_ok && rkth_x11_pg == 0 ? _xr : -1; rkth_clp_x11row >= 0 ? _xr += 1;
         rkth_clp_x12row = rkth_x12_ok && rkth_x12_pg == 0 ? _xr : -1; rkth_clp_x12row >= 0 ? _xr += 1;
         rkth_clp_x13row = rkth_x13_ok && rkth_x13_pg == 0 ? _xr : -1; rkth_clp_x13row >= 0 ? _xr += 1;
+        rkth_clp_x14row = rkth_x14_ok && rkth_x14_pg == 0 ? _xr : -1; rkth_clp_x14row >= 0 ? _xr += 1;
+        rkth_clp_x15row = rkth_x15_ok && rkth_x15_pg == 0 ? _xr : -1; rkth_clp_x15row >= 0 ? _xr += 1;
         rkth_clp_lockrow = rkth_lk_ok ? _xr : -1;
         rkth_clp_emrow = -1; rkth_clp_nbrow = -1; rkth_clp_svrow = -1;
         rkth_clp_nurow = -1; rkth_clp_nsrow = -1; rkth_clp_nfrow = -1;
@@ -1493,6 +1572,8 @@ local(thw, knw, vuw, syw, thx, thy, knx, kny, vux, vuy, syx, syy, _tw, _th, kid,
         rkth_clp_x11row = rkth_x11_ok && rkth_x11_pg == 1 ? _xr : -1; rkth_clp_x11row >= 0 ? _xr += 1;
         rkth_clp_x12row = rkth_x12_ok && rkth_x12_pg == 1 ? _xr : -1; rkth_clp_x12row >= 0 ? _xr += 1;
         rkth_clp_x13row = rkth_x13_ok && rkth_x13_pg == 1 ? _xr : -1; rkth_clp_x13row >= 0 ? _xr += 1;
+        rkth_clp_x14row = rkth_x14_ok && rkth_x14_pg == 1 ? _xr : -1; rkth_clp_x14row >= 0 ? _xr += 1;
+        rkth_clp_x15row = rkth_x15_ok && rkth_x15_pg == 1 ? _xr : -1; rkth_clp_x15row >= 0 ? _xr += 1;
         rkth_clp_nsrow = rkth_ns_ok ? _xr : -1; rkth_ns_ok ? _xr += 1;
         rkth_clp_nfrow = rkth_nf_ok ? _xr : -1; rkth_nf_ok ? _xr += 1;
         rkth_clp_lockrow = -1;
@@ -1513,6 +1594,8 @@ local(thw, knw, vuw, syw, thx, thy, knx, kny, vux, vuy, syx, syy, _tw, _th, kid,
         rkth_clp_x11row = rkth_x11_ok && rkth_x11_pg == 2 ? _xr : -1; rkth_clp_x11row >= 0 ? _xr += 1;
         rkth_clp_x12row = rkth_x12_ok && rkth_x12_pg == 2 ? _xr : -1; rkth_clp_x12row >= 0 ? _xr += 1;
         rkth_clp_x13row = rkth_x13_ok && rkth_x13_pg == 2 ? _xr : -1; rkth_clp_x13row >= 0 ? _xr += 1;
+        rkth_clp_x14row = rkth_x14_ok && rkth_x14_pg == 2 ? _xr : -1; rkth_clp_x14row >= 0 ? _xr += 1;
+        rkth_clp_x15row = rkth_x15_ok && rkth_x15_pg == 2 ? _xr : -1; rkth_clp_x15row >= 0 ? _xr += 1;
         rkth_clp_emrow = -1; rkth_clp_nbrow = -1; rkth_clp_svrow = -1;
         rkth_clp_nurow = -1; rkth_clp_nsrow = -1; rkth_clp_nfrow = -1;
         rkth_clp_lockrow = -1;
@@ -1773,9 +1856,91 @@ local(thw, knw, vuw, syw, thx, thy, knx, kny, vux, vuy, syx, syy, _tw, _th, kid,
 // rkth_cluster unless the host gates the row itself (1175 does).
 // NOTE: defined AFTER rkth_cluster — EEL2 resolves calls at definition time,
 // so a forward reference here would silently kill the whole file.
+// ── FLOATTER BAR (2026-12-15) ──
+// The owner: "can our helper indicate to our plugins whether Floater has started or not? ... a button that gets
+// information from the helper script that says, hey, Floater's not there, and starts Floater". Without EON Floatter
+// a window opens at REAPER's own size (the 3-Band: tall, small knobs), and a plugin can neither see a script nor
+// start one. GainKit Plus can do both, so it says, in +5 of the EMBED band: 0 = nothing known (no Plus, or one that
+// does not say), 1 = Floatter runs, 2 = it runs but is switched off in its own panel (the person's choice), 3 = it
+// is not running and Plus can start it, 4 = Plus cannot find it, 5 = this bar was closed for good. Only 3 shows the
+// bar: a line along the window's bottom edge, "EON FLOATTER IS OFF", START, and an x that closes it for good, in
+// every plugin. START asks Plus with mode 7, the x with mode 8. A window only, never while the THEME panel is open.
+// A host whose shared memory is not the free set's reads 0 there and shows nothing.
+// rkth_fl_poll() runs EARLY (rkth_cluster_hdr calls it; a host with its own THEME badge calls it itself, right
+// after its mouse edges): the click is taken there, before the host's own controls. rkth_cluster_overlay() paints
+// the bar, last, and only in a frame that polled, so a host that never polls has no bar it cannot click.
+function rkth_fl_state() ( !(gfx_ext_flags & 1) && rkth_em_alive() ? (gmem[RKTH_EM_BASE + 5] | 0) : 0; );
+function rkth_fl_send(mode) local(_g) (
+  gmem[RKTH_EM_BASE + 8] = mode; gmem[RKTH_EM_BASE + 9] = 0; gmem[RKTH_EM_BASE + 10] = 0; gmem[RKTH_EM_BASE + 11] = 0;
+  _g = (gmem[RKTH_EM_BASE + 12] | 0) + 1;
+  gmem[RKTH_EM_BASE + 12] = _g;
+);
+// What to show (rkth_fl_mode: 0 nothing, 1 the offer, 2 "starting", 3 "on", for a few seconds after a START) and
+// where: rkth_fl_x / y / w / h the bar, rkth_fl_sx / sw the START box, rkth_fl_xx / xw the x. Text at 10, bold
+// (house rule 1.11); too narrow for the sentence: the two boxes alone; too narrow for those: nothing.
+// rkth_fl_lift: a host with a bar of its own along the window's bottom (the 4-Band EQ's RESET bar) sets it, every
+// frame before rkth_cluster_hdr, to that bar's height in px; this bar then stands above it. 0 everywhere else.
+function rkth_fl_box() local(_s, _now, _r, _tw, _th, _pad, _gap) (
+  _s = rkth_fl_state(); _now = time_precise();
+  rkth_fl_mode = rkth_cl_open || _now - rkth_fl_shut < 3 ? 0 :
+                 _s == 3 ? (_now - rkth_fl_ask < 4 ? 2 : 1) :
+                 _s == 1 && _now - rkth_fl_ask < 8 ? 3 : 0;
+  rkth_fl_mode ? (
+    _r = max(1, gfx_ext_retina);
+    gfx_setfont(1, "Arial", floor(10 * _r + 0.5), 'b');
+    _pad = floor(8 * _r); _gap = floor(10 * _r);
+    gfx_measurestr(rkth_fl_mode == 1 ? "EON FLOATTER IS OFF" : rkth_fl_mode == 2 ? "STARTING EON FLOATTER" : "EON FLOATTER IS ON", _tw, _th);
+    rkth_fl_tw = _tw; rkth_fl_h = _th + floor(8 * _r);
+    rkth_fl_sw = 0; rkth_fl_xw = 0;
+    rkth_fl_mode == 1 ? (
+      gfx_measurestr("START", _tw, _th); rkth_fl_sw = _tw + 2 * _pad;
+      rkth_fl_xw = rkth_fl_h;
+      rkth_fl_w = _pad + rkth_fl_tw + _gap + rkth_fl_sw + rkth_fl_xw;
+      rkth_fl_w > gfx_w - 2 * _pad ? ( rkth_fl_tw = 0; rkth_fl_w = rkth_fl_sw + rkth_fl_xw; );
+    ) : rkth_fl_w = rkth_fl_tw + 2 * _pad;
+    rkth_fl_w > gfx_w - 2 * _pad ? rkth_fl_mode = 0 : (
+      rkth_fl_x = floor((gfx_w - rkth_fl_w) * 0.5); rkth_fl_y = gfx_h - rkth_fl_h - floor(6 * _r) - rkth_fl_lift;
+      rkth_fl_xx = rkth_fl_x + rkth_fl_w - rkth_fl_xw; rkth_fl_sx = rkth_fl_xx - rkth_fl_sw;
+    );
+  );
+  rkth_fl_mode;
+);
+function rkth_fl_poll() (
+  rkth_fl_polled = 1;
+  rkth_fl_box() && lmb_down && mx >= rkth_fl_x && mx < rkth_fl_x + rkth_fl_w && my >= rkth_fl_y && my < rkth_fl_y + rkth_fl_h ? (
+    rkth_fl_mode == 1 ? (
+      mx >= rkth_fl_xx ? ( rkth_fl_send(8); rkth_fl_shut = time_precise(); ) :
+      mx >= rkth_fl_sx ? ( rkth_fl_send(7); rkth_fl_ask = time_precise(); );
+    );
+    lmb_down = 0; rkth_consumed = 1;   // the bar's own: nothing under it hears the click
+  );
+);
+function rkth_fl_draw() local(_r, _ty, _hov) (
+  rkth_fl_polled && rkth_fl_box() ? (
+    _r = max(1, gfx_ext_retina);
+    gfx_set(0.11, 0.12, 0.15, 0.96); gfx_rect(rkth_fl_x, rkth_fl_y, rkth_fl_w, rkth_fl_h);
+    gfx_set(0.34, 0.37, 0.44, 1); gfx_rect(rkth_fl_x, rkth_fl_y, rkth_fl_w, rkth_fl_h, 0);
+    _ty = rkth_fl_y + floor((rkth_fl_h - gfx_texth) * 0.5);
+    rkth_fl_tw > 0 ? (
+      gfx_set(0.90, 0.92, 0.95, 1); gfx_x = rkth_fl_x + floor(8 * _r); gfx_y = _ty;
+      gfx_drawstr(rkth_fl_mode == 1 ? "EON FLOATTER IS OFF" : rkth_fl_mode == 2 ? "STARTING EON FLOATTER" : "EON FLOATTER IS ON");
+    );
+    rkth_fl_mode == 1 ? (
+      _hov = my >= rkth_fl_y && my < rkth_fl_y + rkth_fl_h;
+      gfx_set(0.95, 0.65, 0.15, _hov && mx >= rkth_fl_sx && mx < rkth_fl_xx ? 1 : 0.88);
+      gfx_rect(rkth_fl_sx, rkth_fl_y + 1, rkth_fl_sw, rkth_fl_h - 2);
+      gfx_set(0.10, 0.10, 0.12, 1); gfx_x = rkth_fl_sx + floor(8 * _r); gfx_y = _ty; gfx_drawstr("START");
+      gfx_set(0.80, 0.82, 0.86, _hov && mx >= rkth_fl_xx && mx < rkth_fl_xx + rkth_fl_xw ? 1 : 0.70);
+      gfx_x = rkth_fl_xx + floor((rkth_fl_xw - gfx_texth * 0.5) * 0.5); gfx_y = _ty; gfx_drawstr("x");
+    );
+  );
+  rkth_fl_polled = 0;
+);
+
 function rkth_cluster_hdr(x, y, has_vu, cur_vu)
 local(_tw, _th, bw, bh, hov) (
   !(gfx_ext_flags & 1) ? (
+    rkth_fl_poll();   // the FLOATTER bar's click, before anything the host or this header hears
     gfx_setfont(1, "Arial", (RKTH_F_CHIP*rkth_scale)|0, 'b');
     strcpy(#rkth_tg, rkth_cl_open ? "▾THEME" : "▸THEME");
     gfx_measurestr(#rkth_tg, _tw, _th);
@@ -1830,6 +1995,7 @@ function rkth_vu_follow(cur_vu) local(_g, _p) (
 // from this instance's shared open state (bit-test, house rule).
 function rkth_cluster_overlay() local(_k, _idx, _ry, _f7, _f9, _cy, _xi) (
   !(gfx_ext_flags & 1) ? (
+    rkth_fl_draw();   // the FLOATTER bar, under the dropped panel and its lists
     // ── The DROPPED appearance panel. Its geometry was computed by
     // rkth_cluster earlier this frame; it is painted here because it hangs over
     // host content that is drawn after the header. Painted BEFORE the two
@@ -1847,7 +2013,7 @@ function rkth_cluster_overlay() local(_k, _idx, _ry, _f7, _f9, _cy, _xi) (
           _ry = (rkth_clp_w - 2 * (rkth_clp_capx - rkth_clp_x)) / rkth_pg_nt;   // a tab's width
           _k = rkth_clp_capx + _xi * _ry;
           gfx_setfont(1, "Arial", _f9, 'b');
-          gfx_measurestr(_xi == 2 ? "METER" : _xi ? "STRIP" : "LOOK", rkth_pg_lw, rkth_pg_lh);
+          gfx_measurestr(_xi == 2 ? "METER" : _xi ? "STRIP" : rkth_pg_float ? "FLOAT" : "LOOK", rkth_pg_lw, rkth_pg_lh);
           rkth_pg == _xi ? (
             rkth_setcol(1, 0.16, 0.18, 0.22, 1); gfx_rect(_k, rkth_pg_tab_y, _ry - 2*rkth_scale, rkth_clp_ch);
             rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(_k, rkth_pg_tab_y, _ry - 2*rkth_scale, rkth_clp_ch, 0);
@@ -1858,7 +2024,7 @@ function rkth_cluster_overlay() local(_k, _idx, _ry, _f7, _f9, _cy, _xi) (
           ) : rkth_setcol(3, 0.62, 0.65, 0.70, 1);
           gfx_x = _k + (_ry - 2*rkth_scale - rkth_pg_lw) * 0.5;
           gfx_y = rkth_pg_tab_y + (rkth_clp_ch - _f9) * 0.5 - rkth_scale;
-          gfx_drawstr(_xi == 2 ? "METER" : _xi ? "STRIP" : "LOOK");
+          gfx_drawstr(_xi == 2 ? "METER" : _xi ? "STRIP" : rkth_pg_float ? "FLOAT" : "LOOK");
           _xi += 1;
         );
       );
@@ -2128,24 +2294,31 @@ rkth_nf_wsc  = 0;       // the FONT chip's width is measured again at the first 
 rkth_x0_pick = -1; rkth_x1_pick = -1; rkth_x2_pick = -1; rkth_x3_pick = -1; rkth_x4_pick = -1;    // EXTRA rows: the same contract, by slot
 rkth_x5_pick = -1; rkth_x6_pick = -1; rkth_x7_pick = -1; rkth_x8_pick = -1; rkth_x9_pick = -1;
 rkth_x10_pick = -1; rkth_x11_pick = -1; rkth_x12_pick = -1; rkth_x13_pick = -1;   // ⛔-1, never 0: a 0 reads as a pick and resets the host's slider at its first frame
+rkth_x14_pick = -1; rkth_x15_pick = -1;
 rkth_x0_ok = 0; rkth_x1_ok = 0; rkth_x2_ok = 0; rkth_x3_ok = 0; rkth_x4_ok = 0;                        // re-established every frame by rkth_xrow()
 rkth_x5_ok = 0; rkth_x6_ok = 0; rkth_x7_ok = 0; rkth_x8_ok = 0; rkth_x9_ok = 0;
 rkth_x10_ok = 0; rkth_x11_ok = 0; rkth_x12_ok = 0; rkth_x13_ok = 0;
+rkth_x14_ok = 0; rkth_x15_ok = 0;
 rkth_clp_x0row = -1; rkth_clp_x1row = -1; rkth_clp_x2row = -1; rkth_clp_x3row = -1; rkth_clp_x4row = -1; // no such rows until the layout counts them
 rkth_clp_x5row = -1; rkth_clp_x6row = -1; rkth_clp_x7row = -1; rkth_clp_x8row = -1; rkth_clp_x9row = -1;
 rkth_clp_x10row = -1; rkth_clp_x11row = -1; rkth_clp_x12row = -1; rkth_clp_x13row = -1;
-rkth_pg = 0; rkth_pg_req = 0; rkth_pg_ok = 0; rkth_pg_on = 0; rkth_pg_look = 1; rkth_hid = -1;   // PAGES: LOOK open
+rkth_clp_x14row = -1; rkth_clp_x15row = -1;
+rkth_pg = 0; rkth_pg_req = 0; rkth_pg_ok = 0; rkth_pg_on = 0; rkth_pg_look = 1; rkth_hid = -1;   // PAGES: the first (FLOAT since 2026-12-16, the owner: "rename it from look to float") open
+rkth_pg_float = 0;   // the first tab reads LOOK; a host sets 1 every frame for FLOAT (GainKit Pro, 2026-12-16)
 rkth_pg_th = 0; rkth_pg_hh = 0; rkth_pg_ex = 0; rkth_pg_tab_y = 0; rkth_pg_hint_y = 0;
 rkth_pg_nl = 0; rkth_pg_ns = 0; rkth_pg_nm = 0; rkth_pg_nt = 2;                            // two tabs until METER has a row
 rkth_x0_pg = 0; rkth_x1_pg = 0; rkth_x2_pg = 0; rkth_x3_pg = 0; rkth_x4_pg = 0;           // EXTRA rows: on LOOK
 rkth_x5_pg = 0; rkth_x6_pg = 0; rkth_x7_pg = 0; rkth_x8_pg = 0; rkth_x9_pg = 0;
 rkth_x10_pg = 0; rkth_x11_pg = 0; rkth_x12_pg = 0; rkth_x13_pg = 0;
+rkth_x14_pg = 0; rkth_x15_pg = 0;
 rkth_x0_hok = 0; rkth_x1_hok = 0; rkth_x2_hok = 0; rkth_x3_hok = 0; rkth_x4_hok = 0;      // ...with no hint
 rkth_x5_hok = 0; rkth_x6_hok = 0; rkth_x7_hok = 0; rkth_x8_hok = 0; rkth_x9_hok = 0;
 rkth_x10_hok = 0; rkth_x11_hok = 0; rkth_x12_hok = 0; rkth_x13_hok = 0;
+rkth_x14_hok = 0; rkth_x15_hok = 0;
 rkth_em_ok = 0;         // EMBED: re-established every frame by rkth_embedrow()
 rkth_clp_emrow = -1;    // no EMBED row until the layout counts one
 rkth_em_pend = 0;       // nothing asked of Plus yet
+rkth_fl_polled = 0; rkth_fl_mode = 0; rkth_fl_ask = -100; rkth_fl_shut = -100; rkth_fl_lift = 0;   // the FLOATTER bar: not polled, nothing asked
 rkth_vu_gen_seen = gmem[GS_THEME_VU_GEN];
 rkth_cl_open = 0;      // collapsible header starts closed (rkth_cluster_hdr)
 rkth_cl_paint = 0;     // per-frame "panel was requested"; set by rkth_cluster,

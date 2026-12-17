@@ -216,7 +216,7 @@ function gk_legend(cx, cy, r) local(i, a, r2, fs, tw, th, d) (
     );
     fs = floor(r * 0.24);
     fs >= 7 * max(1, gfx_ext_retina) ? (
-      gfx_setfont(1, "Arial", fs, 0);
+      rkth_font(1, fs, 0);
       i = 0;
       loop(5,
         d = i * 12 - 24;
@@ -263,12 +263,12 @@ function gk_mono_btn(mem, x, y, w, h, fs) local(hov, on, ht, tw, th, f, tw2, th2
              slider12 == 2 ? strcpy(#gk_fk, "M/S") : strcpy(#gk_fk, "S/M");
   // one size for every label, the largest at which STEREO fits the key (a value shown: and the value)
   f = fs;
-  gfx_setfont(1, "Arial", f, 'b');
+  rkth_font(1, f, 'b');
   gfx_measurestr("STEREO", tw, th);
   gk_kv_on ? ( gfx_measurestr(#gk_fk, tw2, th2); tw = max(tw, tw2); );
   while (f > 6 * max(1, gfx_ext_retina) && tw > w - 4 * max(1, gfx_ext_retina)) (
     f -= 1;
-    gfx_setfont(1, "Arial", f, 'b');
+    rkth_font(1, f, 'b');
     gfx_measurestr("STEREO", tw, th);
     gk_kv_on ? ( gfx_measurestr(#gk_fk, tw2, th2); tw = max(tw, tw2); );
   );
@@ -308,7 +308,7 @@ function gk_legacy_reset(i) (
 );
 // Row width at font fs into gk_bd_tot (pill = pad, label, x, pad).
 function gk_badge_measure(fs, bh) local(i, n, tw, th) (
-  gfx_setfont(1, "Arial", fs, gk_wt(fs));
+  rkth_font(1, fs, gk_wt(fs));
   gfx_measurestr("×", gk_bd_xw, th);
   gk_bd_pad = bh * 0.45; gk_bd_gap = bh * 0.40;
   gk_bd_tot = 0; n = 0; i = 0;
@@ -335,7 +335,7 @@ function gk_badges(x, y, avail, bh, fs, c) local(i, tw, th, pw, x0, hov, lt) (
   gk_legacy_any() ? (
     gk_badge_measure(fs, bh);
     gk_bd_tot > avail ? ( fs = max(6, floor(fs * avail / gk_bd_tot)); gk_badge_measure(fs, bh); );
-    gfx_setfont(1, "Arial", fs, gk_wt(fs));   // own it here too: the font is global state (wiki 4.3)
+    rkth_font(1, fs, gk_wt(fs));   // own it here too: the font is global state (wiki 4.3)
     x0 = c ? x - gk_bd_tot * 0.5 : x;
     lt = gk_bg_lum > 0.55;
     i = 0;
@@ -380,7 +380,7 @@ function gk_vu_corner() local(sc, fs, tw, th, x, y, lx, ly, lw, lh, ok, pk) (
   (ct_vu_peak ? pk > 0.001 : vu_mono_db > -20.5) ? (
     sc = max(1, gfx_ext_retina);
     fs = floor(max(7 * sc, rkvu_r * 0.22));
-    gfx_setfont(1, "Arial", fs, gk_wt(fs));
+    rkth_font(1, fs, gk_wt(fs));
     gfx_measurestr(ct_vu_peak ? "-60.0" : "-20.0", tw, th);
     x = rkvu_fx + rkvu_r * 0.10;
     y = rkvu_fy + rkvu_fh - th - rkvu_r * 0.06;
@@ -746,9 +746,9 @@ function gk_gain_strip(y0, y1) local(sc, bh, f, tw, th) (
   f = floor(min(bh * 0.8, 14 * sc));
   f >= 7 * sc ? (
     gk_gain_str(1);
-    gfx_setfont(1, "Arial", f, gk_wt(f)); gfx_measurestr(#gk_gv, tw, th);
+    rkth_font(1, f, gk_wt(f)); gfx_measurestr(#gk_gv, tw, th);
     while (tw > gk_w - 6 * sc && f > 7 * sc) (
-      f -= 1; gfx_setfont(1, "Arial", f, gk_wt(f)); gfx_measurestr(#gk_gv, tw, th);
+      f -= 1; rkth_font(1, f, gk_wt(f)); gfx_measurestr(#gk_gv, tw, th);
     );
     gk_row_ink();
     gfx_x = (gk_w - tw) * 0.5; gfx_y = y0 + (bh - th) * 0.5;
@@ -800,17 +800,17 @@ function gk_trim(m, cx, cy, rp, side, wide) local(v, nv, tw, th, f) (
   rk_knob_draw(sk_kp, cx, cy, rp, nv, -12, 12, 1, m[0], 0.62, 0.64, 0.68, 0, _th_bg_r, _th_bg_g, _th_bg_b);
   sprintf(#gk_trv, "%+.1f dB", nv);
   f = floor(10 * gk_s);
-  gfx_setfont(1, "Arial", f, gk_wt(f)); gk_ink(3, 1, 0.50, 0.53, 0.58);
+  rkth_font(1, f, gk_wt(f)); gk_ink(3, 1, 0.50, 0.53, 0.58);
   wide ? (
     gfx_x = cx + rp + 5 * gk_s; gfx_y = cy - f; gfx_drawstr(side ? "R TRIM" : "L TRIM");
     f = floor(11 * gk_s);
-    gfx_setfont(1, "Arial", f, gk_wt(f)); gk_ink(2, 1, 0.85, 0.88, 0.90);
+    rkth_font(1, f, gk_wt(f)); gk_ink(2, 1, 0.85, 0.88, 0.90);
     gfx_x = cx + rp + 5 * gk_s; gfx_y = cy + gk_s; gfx_drawstr(#gk_trv);
   ) : (
     gfx_measurestr(side ? "R TRIM" : "L TRIM", tw, th);
     gfx_x = cx - tw * 0.5; gfx_y = cy + rp + 4 * gk_s; gfx_drawstr(side ? "R TRIM" : "L TRIM");
     f = floor(12 * gk_s);
-    gfx_setfont(1, "Arial", f, gk_wt(f)); gk_ink(2, 1, 0.85, 0.88, 0.90);
+    rkth_font(1, f, gk_wt(f)); gk_ink(2, 1, 0.85, 0.88, 0.90);
     gfx_measurestr(#gk_trv, tw, th);
     gfx_x = cx - tw * 0.5; gfx_y = cy + rp + 16 * gk_s; gfx_drawstr(#gk_trv);
   );
@@ -831,7 +831,7 @@ function gk_strim(m, cx, cy, rp, side) local(v, nv, f, tw, th) (
   rk_knob_draw(sk_kp, cx, cy, rp, nv, -12, 12, 1, m[0], 0.62, 0.64, 0.68, 0, _th_bg_r, _th_bg_g, _th_bg_b);
   f = floor(rp * 0.9);
   f >= 6 * max(1, gfx_ext_retina) ? (
-    gfx_setfont(1, "Arial", f, 'b'); gk_ink(3, 1, 0.50, 0.53, 0.58);
+    rkth_font(1, f, 'b'); gk_ink(3, 1, 0.50, 0.53, 0.58);
     gfx_measurestr(side ? "R" : "L", tw, th);
     gfx_x = cx - tw * 0.5; gfx_y = cy + rp + 1; gfx_drawstr(side ? "R" : "L");
   );
@@ -1008,7 +1008,7 @@ function gk_draw_curve(x, y, w, h, s) local(i, f, gx_, gy_, tw, th, db, c, t, y0
     db -= 12;
   );
   fs = max(7 * max(1, gfx_ext_retina), floor(9 * s));
-  gfx_setfont(1, "Arial", fs);
+  rkth_font(1, fs, 0);
   gfx_measurestr("100", tw, th);
   h >= th * 4 ? (
     gfx_set(1, 1, 1, 0.40);
@@ -1152,15 +1152,15 @@ function gk_drawer_body(x, y, w, h, s, ev) local(rt, pad, fs, fv, hh, ry, by, ph
   x1 = x + w - pad;
   gk_hz_fmt(slider1, slider1 > 21, #gk_hpv);
   gk_hz_fmt(slider2, slider2 < 19999, #gk_lpv);
-  gfx_setfont(1, "Arial", fs, 'b');
+  rkth_font(1, fs, 'b');
   gfx_measurestr("LOW CUT", tw, th);
   gfx_set(GK_HP_R, GK_HP_G, GK_HP_B, 1);
   gfx_x = x + pad; gfx_y = ry + (fv - fs) * 0.5; gfx_drawstr("LOW CUT");
-  gfx_setfont(1, "Arial", fv, gk_wt(fv)); gk_ink(2, 1, 0.85, 0.88, 0.90);
+  rkth_font(1, fv, gk_wt(fv)); gk_ink(2, 1, 0.85, 0.88, 0.90);
   gfx_x = x + pad + tw + 6 * s; gfx_y = ry; gfx_drawstr(#gk_hpv);
   gfx_measurestr(#gk_lpv, tw2, th2);
   gfx_x = x1 - tw2; gfx_y = ry; gfx_drawstr(#gk_lpv);
-  gfx_setfont(1, "Arial", fs, 'b');
+  rkth_font(1, fs, 'b');
   gfx_measurestr("HIGH CUT", tw, th);
   gfx_set(GK_LP_R, GK_LP_G, GK_LP_B, 1);
   gfx_x = x1 - tw2 - 6 * s - tw; gfx_y = ry + (fv - fs) * 0.5; gfx_drawstr("HIGH CUT");
@@ -1174,7 +1174,7 @@ function gk_bottom_bar(y, w, h, s, ev) local(rt, pad, fs, rw, tw, th, cy) (
   gfx_set(0, 0, 0, 0.35); gfx_rect(0, y, w, rt);
   pad = max(6 * rt, floor(10 * s));
   fs = max(8 * rt, floor(10 * s));
-  gfx_setfont(1, "Arial", fs, gk_wt(fs));
+  rkth_font(1, fs, gk_wt(fs));
   gfx_measurestr("18.8 kHz", rw, th);              // the widest reading
   cy = y + h * 0.5;
   gk_hz_fmt(slider1, slider1 > 21, #gk_hpv);
@@ -1240,7 +1240,7 @@ function gk_plate(x, y, w, h) local(rt, pad, fs, hh, th, hw, t, rh, ry, by, ph, 
   hh = max(4 * rt, floor(w * 0.045));
   th = max(2 * rt, floor(w * 0.03));
   hw = max(2 * rt, floor(w * 0.03));
-  gfx_setfont(1, "Arial", fs, gk_wt(fs));
+  rkth_font(1, fs, gk_wt(fs));
   gfx_measurestr("12.0k", tw, th2);
   t = gk_lvok ? max(8 * rt, th2 + rt) : 0;                            // the arrow
   rh = max(th2, t);                                                   // the readings' row
@@ -1253,7 +1253,7 @@ function gk_plate(x, y, w, h) local(rt, pad, fs, hh, th, hw, t, rh, ry, by, ph, 
   act |= gk_fbar(x + pad, x + w - pad, by, th, hh, hw, RKCV_FMIN, RKCV_FMAX, 1);
   gk_hz_fmt(slider1, slider1 > 21, #gk_hpv);
   gk_hz_fmt(slider2, slider2 < 19999, #gk_lpv);
-  gfx_setfont(1, "Arial", fs, gk_wt(fs));
+  rkth_font(1, fs, gk_wt(fs));
   slider1 > 21 ? gfx_set(GK_HP_R, GK_HP_G, GK_HP_B, 1) : gk_ink(3, 1, 0.50, 0.53, 0.58);
   gfx_x = x + pad; gfx_y = ry + (rh - th2) * 0.5; gfx_drawstr(#gk_hpv);
   x1 = x + w - pad - (t > 0 ? t + 3 * rt : 0);
@@ -1538,6 +1538,8 @@ rkho_x ? (
 vu_ct.rk_vu_sample2(spl0, spl1);   // the louder side (the user, 2026-10-01): (L+R)/2 read a hard-panned source 6 dB low
 
 @gfx 450 540
+rkth_text_rows(14, 15, 350, 546);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme slots 14, 15, on the first
+                                    // page); the size is GainKit's Floatter row, and an embedded strip keeps its own
 gfx_clear = 0x443D38;
 // GainKit maps the theme band itself and never calls rk_theme_apply, so the built-in themes'
 // painter and the strip's double-click window are taken here: without them a GainKit-only
@@ -1886,7 +1888,7 @@ is_embedded ? (
   // Its value where the slot has room (text under 6 px is dropped)
   gk_tfp = floor(gk_tf * gk_s);
   gk_tfp >= 6 * ret ? (
-    gfx_setfont(1, "Arial", gk_tfp, gk_wt(gk_tfp));
+    rkth_font(1, gk_tfp, gk_wt(gk_tfp));
     gk_ink(2, 1, 0.85, 0.88, 0.90);
     gk_gain_str(gk_tdb);
     gfx_measurestr(#gk_gv, tw, th);
@@ -2047,7 +2049,7 @@ is_embedded ? (
                 : ( gfx_set(0.15, 0.16, 0.19, 1); gfx_rect(0, hdr_h - 1, WIN_W, 1); );
   gk_hx = 8 * ret;
   gk_icon_ok ? ( gk_plus_icon(gk_hx, (hdr_h - 16 * ret) * 0.5, 16 * ret); gk_hx += 16 * ret + 6 * ret; );
-  gfx_setfont(1, "Arial", floor(12 * ret), 'b');
+  rkth_font(1, floor(12 * ret), 'b');
   gk_ink(2, 1, 0.85, 0.88, 0.90);
   gfx_measurestr("GAINKIT", tw, th);
   gfx_x = gk_hx; gfx_y = (hdr_h - th) * 0.5; gfx_drawstr("GAINKIT");
@@ -2272,7 +2274,7 @@ is_embedded ? (
   gk_ink(3, 1, 0.50, 0.53, 0.58);
   gk_legend(gk_kcx, gk_kcy, gk_krp);
   rk_knob_draw(sk_kp, gk_kcx, gk_kcy, gk_krp, slider7, -24, 24, 1, m[0], knb_o_r, knb_o_g, knb_o_b, 0, _th_bg_r, _th_bg_g, _th_bg_b);
-  gfx_setfont(1, "Arial", floor(gk_tf * ret), gk_wt(floor(gk_tf * ret)));
+  rkth_font(1, floor(gk_tf * ret), gk_wt(floor(gk_tf * ret)));
   gk_ink(2, 1, 0.85, 0.88, 0.90);
   gk_gain_str(1);
   gfx_measurestr(#gk_gv, tw, th);
@@ -2307,10 +2309,10 @@ is_embedded ? (
     gfx_rect(gk_cpx, gk_cpy, gk_cpw, gk_cph);
     gk_ink(7, 0.9, 0.45, 0.45, 0.48); gfx_rect(gk_cpx, gk_cpy, gk_cpw, gk_cph, 0);
     gk_cf = floor(gk_mf * ret);
-    gfx_setfont(1, "Arial", gk_cf, 'b');
+    rkth_font(1, gk_cf, 'b');
     gfx_measurestr("FILTERS", tw, th);
     while (gk_cf > 6 * max(1, gfx_ext_retina) && tw > gk_cpw - 4 * max(1, gfx_ext_retina)) (
-      gk_cf -= 1; gfx_setfont(1, "Arial", gk_cf, 'b'); gfx_measurestr("FILTERS", tw, th);
+      gk_cf -= 1; rkth_font(1, gk_cf, 'b'); gfx_measurestr("FILTERS", tw, th);
     );
     gk_pop ? gfx_set(0.02, 0.10, 0.12, 1) : gk_ink(2, 1, 0.80, 0.83, 0.86);
     gfx_x = gk_cpx + (gk_cpw - tw) * 0.5; gfx_y = gk_cpy + (gk_cph - th) * 0.5; gfx_drawstr("FILTERS");
@@ -2373,3 +2375,4 @@ ser_ver < 1 ? zm_theme = rkth_vu_face_migrate(zm_theme);
 // written before it has none, so the name is cleared; a GainKit from before
 // reads the 2 and stops there, the name unread.
 ser_ver >= 2 ? file_string(0, #gk_name) : strcpy(#gk_name, "");
+rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above (2026-12-16)
