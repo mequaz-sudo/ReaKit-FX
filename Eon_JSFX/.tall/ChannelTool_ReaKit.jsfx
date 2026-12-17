@@ -55,6 +55,7 @@ slider34:ct_drawer=0<0,1,1>-Filter drawer (internal; 1 = open, shut by default a
 slider35:ct_trims_hide=0<0,1,1{Shown,Hidden}>-Trims (internal; the THEME panel's TRIMS row: 1 = the two-meter window shows no L / R TRIM knobs, a trim set away from 0 then shows as a badge; persists via FX chunk)
 slider36:ct_strip_filt=0<0,1,1{Off,On}>-Strip filters (internal; the FILTERS row on the STRIP page of the THEME panel: 1 = the strip shows the HP / LP bar in a row along its bottom; off by default; persists via FX chunk)
 slider37:ct_strip_trims=0<0,1,1{Off,On}>-Strip trims (internal; the TRIMS row on the STRIP page of the THEME panel: 1 = the METER view of a two-meter strip shows small L / R trims beside the gain knob where they fit; off by default; persists via FX chunk)
+slider41:ct_win_knob=0<0,1,1{Shown,Hidden}>-Window gain knob (internal; the GAIN KNOB row on the LOOK page: 1 = the floating window shows the meter alone, no GAIN knob and no trims, a gain or trim set away from 0 then shows as a badge; the strip is unchanged; persists via FX chunk; 2026-12-17; 41 as in GainKit Pro, whose 38..40 the free one does not have)
 
 in_pin:left input
 in_pin:right input
@@ -282,9 +283,9 @@ function gk_mono_btn(mem, x, y, w, h, fs) local(hov, on, ht, tw, th, f, tw2, th2
 // Legacy settings: the parameters the face no longer shows, set away from
 // their defaults (an old project, automation, REAPER's own parameter list).
 // The tests are the DSP's own enable tests, so a badge shows exactly when
-// the setting is changing the sound. i: 0 HP, 1 LP, 2 L trim, 3 R trim, 4 M/S.
+// the setting is changing the sound. i: 0 HP, 1 LP, 2 L trim, 3 R trim, 4 M/S, 5 the gain (the window's GAIN KNOB hidden only).
 function gk_legacy_any() (
-  slider1 > 21 || slider2 < 19999 || slider3 != 0 || slider4 != 0 || slider12 >= 2;
+  slider1 > 21 || slider2 < 19999 || slider3 != 0 || slider4 != 0 || slider12 >= 2 || (gk_bd_gain && slider7 != 0);
 );
 function gk_legacy_label(i) (
   i == 0 ? ( slider1 > 21 && !gk_bd_nofilt ? (
@@ -295,7 +296,8 @@ function gk_legacy_label(i) (
   ) : 0; ) :
   i == 2 ? ( slider3 != 0 && !gk_bd_notrim ? ( sprintf(#gk_bl, "L TRIM %+.1f", slider3); 1; ) : 0; ) :
   i == 3 ? ( slider4 != 0 && !gk_bd_notrim ? ( sprintf(#gk_bl, "R TRIM %+.1f", slider4); 1; ) : 0; ) :
-           ( slider12 >= 2 ? ( strcpy(#gk_bl, slider12 == 2 ? "M/S" : "S/M"); 1; ) : 0; );
+  i == 4 ? ( slider12 >= 2 ? ( strcpy(#gk_bl, slider12 == 2 ? "M/S" : "S/M"); 1; ) : 0; ) :
+           ( gk_bd_gain && slider7 != 0 ? ( sprintf(#gk_bl, "GAIN %+.1f", slider7); 1; ) : 0; );   // GAIN KNOB hidden (slider41)
 );
 // A click on a badge puts that parameter back to its default.
 function gk_legacy_reset(i) (
@@ -303,7 +305,8 @@ function gk_legacy_reset(i) (
   i == 1 ? ( slider2 = 20000; slider_automate(slider2); ) :
   i == 2 ? ( slider3 = 0;     slider_automate(slider3); ) :
   i == 3 ? ( slider4 = 0;     slider_automate(slider4); ) :
-           ( slider12 = 0;    slider_automate(slider12); );
+  i == 4 ? ( slider12 = 0;    slider_automate(slider12); ) :
+           ( slider7 = 0;     slider_automate(slider7); );
   atomic_set(dsp_dirty, 1);
 );
 // Row width at font fs into gk_bd_tot (pill = pad, label, x, pad).
@@ -312,7 +315,7 @@ function gk_badge_measure(fs, bh) local(i, n, tw, th) (
   gfx_measurestr("×", gk_bd_xw, th);
   gk_bd_pad = bh * 0.45; gk_bd_gap = bh * 0.40;
   gk_bd_tot = 0; n = 0; i = 0;
-  loop(5,
+  loop(6,
     gk_legacy_label(i) ? (
       gfx_measurestr(#gk_bl, tw, th);
       gk_bd_tot += tw + gk_bd_xw + gk_bd_pad * 2.8; n += 1;
@@ -339,7 +342,7 @@ function gk_badges(x, y, avail, bh, fs, c) local(i, tw, th, pw, x0, hov, lt) (
     x0 = c ? x - gk_bd_tot * 0.5 : x;
     lt = gk_bg_lum > 0.55;
     i = 0;
-    loop(5,
+    loop(6,
       gk_legacy_label(i) ? (
         gfx_measurestr(#gk_bl, tw, th);
         pw = tw + gk_bd_xw + gk_bd_pad * 2.8;
@@ -1538,8 +1541,8 @@ rkho_x ? (
 vu_ct.rk_vu_sample2(spl0, spl1);   // the louder side (the user, 2026-10-01): (L+R)/2 read a hard-panned source 6 dB low
 
 @gfx 450 900
-rkth_text_rows(14, 15, 350, 546);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme slots 14, 15, on the first
-                                    // page); the size is GainKit's Floatter row, and an embedded strip keeps its own
+rkth_text_rows(15, 16, 350, 546);   // the THEME panel's TEXT and TYPEFACE rows (rk_theme slots 15, 16, on the first
+                                    // page, after GAIN KNOB on 14); the size is GainKit's Floatter row, and an embedded strip keeps its own
 gfx_clear = 0x443D38;
 // GainKit maps the theme band itself and never calls rk_theme_apply, so the built-in themes'
 // painter and the strip's double-click window are taken here: without them a GainKit-only
@@ -2034,6 +2037,10 @@ is_embedded ? (
   // 2026-10-01: "does the whole thing have to shrink when i select 2").
   gk_lay = WIN_W > gk_fh * 1.3 ? 4 : 3;
   gk_lay == 4 ? ( gk_dw = 460; gk_dh = 240; ) : ( gk_dw = 300; gk_dh = 450; );
+  // GAIN KNOB hidden (slider41, 2026-12-17): the meter alone, MONO and the badge row under it, one 300 x 270 design in
+  // any window's shape (TALL's meter, its knob block gone), so a wide window does not keep WIDE's empty knob column
+  gk_mo = ct_win_knob == 1;
+  gk_mo ? ( gk_lay = 3; gk_dw = 300; gk_dh = 270; );
   gk_fbdh = ct_filt_view == 2 ? GK_BAR_DH : 0;      // (not gk_bdh: that is the badge row's height, below)
   ret = ret * max(0.5, min(3, min(WIN_W / (gk_dw * ret), gk_fh / ((gk_dh + gk_fbdh) * ret))));
   gk_s = ret;
@@ -2123,6 +2130,9 @@ is_embedded ? (
   rkth_xpage(12, 1); rkth_xhint(12, "A low / high cut bar along", "the strip; arrow = long view");   // the arrow: GainKit Plus
   rkth_xrow(13, "TRIMS", ct_strip_trims, 2, "OFF", "ON", "");          // the strip's L / R trims (slider37)
   rkth_xpage(13, 1); rkth_xhint(13, "L / R trims by the knob", "(TWO meters, METER view)");
+  // GAIN KNOB (2026-12-17, the owner: "Yes, add it"): the window's meter alone, the gain then a badge (slider41)
+  rkth_xrow(14, "GAIN KNOB", ct_win_knob, 2, "SHOWN", "HIDDEN", "");
+  rkth_xhint(14, "Hide the window's knobs:", "the meter alone");
   rkth_embedrow();                    // EMBED row: MCP / TCP / OFF for this one and new copies (GainKit Plus moves it)
   rkth_cluster_hdr(gk_hx, (hdr_h - ((RKTH_H_CHIP * rkth_scale) | 0)) * 0.5, 1, zm_theme);
   rkth_nb_pick >= 0 ? (
@@ -2157,6 +2167,7 @@ is_embedded ? (
   (gk_xp = rkth_xpick(11)) >= 0 ? ( ct_trims_hide = gk_xp; slider_automate(ct_trims_hide); );
   (gk_xp = rkth_xpick(12)) >= 0 ? ( ct_strip_filt = gk_xp; slider_automate(ct_strip_filt); );
   (gk_xp = rkth_xpick(13)) >= 0 ? ( ct_strip_trims = gk_xp; slider_automate(ct_strip_trims); );
+  (gk_xp = rkth_xpick(14)) >= 0 ? ( ct_win_knob = gk_xp; slider_automate(ct_win_knob); );
   ct_native != rkth_local_off ? ( ct_native = rkth_local_off; slider_automate(ct_native); );   // the panel's own pick, at once
   rkth_vu_pick >= 0 ? ( zm_theme = rkth_vu_pick; rkth_vu_pick = -1; );
   rk_gear_r = max(5 * ret, hdr_h * 0.20);
@@ -2185,6 +2196,8 @@ is_embedded ? (
   );
   // TWO: the name on top of the meter's rect, the two meters under it
   ct_vu_pair ? ( gk_lay == 3 ? ( gk_vy = 52; gk_vh = 158; ) : ( gk_vy = 54; gk_vh = 116; ); );
+  // the meter alone: MONO and the badges move up under the meter (it ends at 210 in both ONE and TWO)
+  gk_mo ? ( gk_my0 = 220; gk_bdy = 252; );
 
   // ── The FILTERS chip (DRAWER in the dock, or a window too small for the open drawer), beside the MONO key: a click
   // pops the drawer's content over the face; a click on the chip or anywhere outside it closes it, and a click inside
@@ -2237,8 +2250,9 @@ is_embedded ? (
     vu_ct.rk_vu_draw_side(gk_px0, ct_vu_py, gk_pw, ct_vu_ph, 0, -1, "L", 0);
     vu_ct.rk_vu_draw_side(gk_px1 - gk_pw, ct_vu_py, gk_pw, ct_vu_ph, 0, -1, "R", 1);
     gk_name_face();
-    // the TRIMS row (slider35) hides them: the plain two-meter window (a trim set away from 0 is then a badge)
-    !ct_trims_hide ? (
+    // the TRIMS row (slider35) hides them: the plain two-meter window (a trim set away from 0 is then a badge);
+    // GAIN KNOB hidden hides them too
+    !ct_trims_hide && !gk_mo ? (
       gk_lay == 3 ? (
         // TALL: beside the GAIN knob, or under each meter's middle once a wider window spreads them
         gk_trim(km + 0 * KS, min(gk_x(40), gk_px0 + gk_pw * 0.5), gk_y(292), 20 * ret, 0, 0);
@@ -2266,27 +2280,30 @@ is_embedded ? (
   );
   ct_vu_drawn = 1;                         // for the picker at end of frame
 
-  // The GAIN knob, its printed scale, its value
-  gk_kcx = gk_x(gk_kx); gk_kcy = gk_y(gk_ky); gk_krp = gk_kr * ret;
-  m = km + 4 * KS;
-  nv = ssl_knob_interact(m, gk_kcx, gk_kcy, gk_krp, slider7, -24, 24, 0, 0);
-  nv != slider7 ? ( slider7 = nv; slider_automate(slider7); atomic_set(dsp_dirty, 1); );
-  gk_ink(3, 1, 0.50, 0.53, 0.58);
-  gk_legend(gk_kcx, gk_kcy, gk_krp);
-  rk_knob_draw(sk_kp, gk_kcx, gk_kcy, gk_krp, slider7, -24, 24, 1, m[0], knb_o_r, knb_o_g, knb_o_b, 0, _th_bg_r, _th_bg_g, _th_bg_b);
-  rkth_font(1, floor(gk_tf * ret), gk_wt(floor(gk_tf * ret)));
-  gk_ink(2, 1, 0.85, 0.88, 0.90);
-  gk_gain_str(1);
-  gfx_measurestr(#gk_gv, tw, th);
-  gfx_x = gk_x(gk_tx) - tw * 0.5; gfx_y = gk_y(gk_ty) - th * 0.5;
-  gfx_drawstr(#gk_gv);
+  // The GAIN knob, its printed scale, its value (none with GAIN KNOB hidden: the gain is then a badge)
+  !gk_mo ? (
+    gk_kcx = gk_x(gk_kx); gk_kcy = gk_y(gk_ky); gk_krp = gk_kr * ret;
+    m = km + 4 * KS;
+    nv = ssl_knob_interact(m, gk_kcx, gk_kcy, gk_krp, slider7, -24, 24, 0, 0);
+    nv != slider7 ? ( slider7 = nv; slider_automate(slider7); atomic_set(dsp_dirty, 1); );
+    gk_ink(3, 1, 0.50, 0.53, 0.58);
+    gk_legend(gk_kcx, gk_kcy, gk_krp);
+    rk_knob_draw(sk_kp, gk_kcx, gk_kcy, gk_krp, slider7, -24, 24, 1, m[0], knb_o_r, knb_o_g, knb_o_b, 0, _th_bg_r, _th_bg_g, _th_bg_b);
+    rkth_font(1, floor(gk_tf * ret), gk_wt(floor(gk_tf * ret)));
+    gk_ink(2, 1, 0.85, 0.88, 0.90);
+    gk_gain_str(1);
+    gfx_measurestr(#gk_gv, tw, th);
+    gfx_x = gk_x(gk_tx) - tw * 0.5; gfx_y = gk_y(gk_ty) - th * 0.5;
+    gfx_drawstr(#gk_gv);
+  );
 
   gk_kv_on = 0;   // the window's key always names the format (a strip's shows a value being set)
   gk_mono_btn(bm + 5 * BS, gk_x(gk_mx0), gk_y(gk_my0), gk_mw * ret, gk_mh * ret, floor(gk_mf * ret));
-  gk_bd_notrim = ct_vu_pair && !ct_trims_hide;   // TWO shows the trims as knobs: no badge for them (the strip's amber dot stays)
+  gk_bd_notrim = ct_vu_pair && !ct_trims_hide && !gk_mo;   // TWO shows the trims as knobs: no badge for them (the strip's amber dot stays)
   gk_bd_nofilt = ct_filt_view != 0;               // FILTERS shows the HP and LP: no badge for them either
+  gk_bd_gain = gk_mo;                             // no GAIN knob: the gain set away from 0 is a badge (a click puts it back)
   gk_badges(gk_x(gk_bdx), gk_y(gk_bdy), gk_bdw * ret, gk_bdh * ret, floor(gk_bdf * ret), gk_bdc);
-  gk_bd_notrim = gk_bd_nofilt = 0;
+  gk_bd_notrim = gk_bd_nofilt = gk_bd_gain = 0;
 
   // ── The filters (the FILTERS row): the bar along the bottom (BAR); the drawer under the face and its strip
   // (DRAWER); the chip, and the drawer's content popped over the face (DRAWER in the dock, or too small) ──

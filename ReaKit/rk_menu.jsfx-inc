@@ -14,6 +14,8 @@
 //   imported before the host's drawing code, so it cannot call it): rkm_icon_def(i, j, y) gives icon i's point j of
 //   RKM_ICP (left to right, y 0 top .. 1 bottom), rkm_icon_extra(i, e) a mark (1 a ring at the centre, 2 a dashed line
 //   at 0.78 h, 0.22 upside down, 3 a dashed line at mid-height). A panel with an icon row moves its labels right.
+//   A colour chip (2026-12-17, GainKit Pro's knob colours; never pass it to gfx_showmenu either): '%' and six hex
+//   digits, RRGGBB, puts a small rounded patch of that colour in the icon column (a row has a chip or an icon).
 //
 // HOST CONTRACT (the rk_srf frame head's globals): mx, my, lmb_down, rmb_down, LMB, RMB, frame_wheel.
 //   @init:  freemem = rkm_setup(freemem);
@@ -65,7 +67,8 @@ function rkm_setup(base) local(j) (
   rkm_icx = rkm_icy + RKM_ICN * RKM_ICP;
   j = 0; loop(RKM_ICN * RKM_ICP, rkm_icy[j] = 0.5; j += 1; );
   j = 0; loop(RKM_ICN, rkm_icx[j] = 0; j += 1; );
-  rkm_icx + RKM_ICN;
+  rkm_chip = rkm_icx + RKM_ICN;        // a row's chip colour ('%' RRGGBB), -1 = none
+  rkm_chip + RKM_ROWS;
 );
 function rkm_icon_def(i, j, y) ( i >= 0 && i < RKM_ICN && j >= 0 && j < RKM_ICP ? rkm_icy[(i | 0) * RKM_ICP + (j | 0)] = y; );
 function rkm_icon_extra(i, e) ( i >= 0 && i < RKM_ICN ? rkm_icx[i | 0] = e; );
@@ -112,13 +115,15 @@ function rkm_pop(cur) local(h, out) (
 // '>' makes a head whose rows follow; '<' on a row ends its submenu after it, an empty '<' row only ends it (it inserts
 // nothing and takes no number), '<' on a head ends the enclosing submenu when the head's own one ends, and '<' at the
 // root ends the menu.
-function rkm_parse() local(len, i, st, c, n, cur, k, f, pre, done, cnt, ch, stop, ic) (
+// one hex digit's value (0..15; anything else 0)
+function rkm_hex(c) ( c >= 48 && c <= 57 ? c - 48 : c >= 65 && c <= 70 ? c - 55 : c >= 97 && c <= 102 ? c - 87 : 0; );
+function rkm_parse() local(len, i, st, c, n, cur, k, f, pre, done, cnt, ch, stop, ic, cc, q) (
   len = strlen(#rkm_s); i = 0; st = 0; n = 0; cur = -1; cnt = 0; stop = 0;
   while (!stop && i <= len) (
     c = i < len ? str_getchar(#rkm_s, i) : 124;
     c == 124 ? (
       n < RKM_ROWS ? (
-        f = 0; pre = 0; done = 0; k = st; ic = -1;
+        f = 0; pre = 0; done = 0; k = st; ic = -1; cc = -1;
         while (!done && k < i) (
           ch = str_getchar(#rkm_s, k);
           ch == 33 ? ( f |= 1; k += 1; ) :       // '!' ticked
@@ -126,6 +131,9 @@ function rkm_parse() local(len, i, st, c, n, cur, k, f, pre, done, cnt, ch, stop
           ch == 62 ? ( pre |= 1; k += 1; ) :     // '>' opens a submenu
           ch == 60 ? ( pre |= 2; k += 1; ) :     // '<' last row of a submenu
           ch == 94 ? ( ic = k + 1 < i ? str_getchar(#rkm_s, k + 1) - 97 : -1; k = min(i, k + 2); ) :   // '^' + letter: icon
+          ch == 37 && k + 6 < i ? (              // '%' + RRGGBB: a colour chip
+            cc = 0; q = 1; loop(6, cc = cc * 16 + rkm_hex(str_getchar(#rkm_s, k + q)); q += 1; ); k += 7;
+          ) :
           done = 1;
         );
         (pre & 2) && !(pre & 1) && i - k < 1 ? (
@@ -133,6 +141,7 @@ function rkm_parse() local(len, i, st, c, n, cur, k, f, pre, done, cnt, ch, stop
         ) : (
           rkm_ofs[n] = k; rkm_len[n] = i - k; rkm_par[n] = cur; rkm_flag[n] = f; rkm_id[n] = 0; rkm_pw[n] = 0;
           rkm_xpop[n] = 0; rkm_icon[n] = i - k < 1 && !(pre & 1) ? -1 : ic;
+          rkm_chip[n] = i - k < 1 && !(pre & 1) ? -1 : cc;
           pre & 1 ? ( rkm_kind[n] = 2; rkm_xpop[n] = (pre & 2) > 0; cur = n; ) :
           i - k < 1 ? rkm_kind[n] = 1 :
           ( rkm_kind[n] = 0; cnt += 1; rkm_id[n] = cnt; );
@@ -149,7 +158,7 @@ function rkm_parse() local(len, i, st, c, n, cur, k, f, pre, done, cnt, ch, stop
 );
 
 // whether a panel (its head, -1 the root) has a row with an icon: its labels then start after an icon column
-function rkm_has_icons(head) local(j, r) ( r = 0; j = 0; loop(rkm_n, rkm_par[j] == head && rkm_icon[j] >= 0 ? r = 1; j += 1; ); r; );
+function rkm_has_icons(head) local(j, r) ( r = 0; j = 0; loop(rkm_n, rkm_par[j] == head && (rkm_icon[j] >= 0 || rkm_chip[j] >= 0) ? r = 1; j += 1; ); r; );
 // a panel's natural width: the widest label + room for the tick gutter, the icon column and a head's chevron, at
 // least 184
 function rkm_width(head) local(j, w, tw, th) (
@@ -301,6 +310,11 @@ function rkm_draw(d, hovrow) local(s, x, y, w, h, j, head, rh, ry, open, tw, th,
           rkm_col(rkm_flag[j] & 2 ? rkm_cdim : rkm_ctext, 1);
           gfx_x = lx; gfx_y = floor(ry + (rh - th) * 0.5); gfx_drawstr(#rkm_t);
           rkm_icon[j] >= 0 ? rkm_glyph(rkm_icon[j], x + 24 * s, ry + 7 * s, 20 * s, 10 * s, 1.5 * s);   // in the label's colour
+          rkm_chip[j] >= 0 ? (                           // the colour chip: outlined, centred in the icon column
+            cx = floor(x + 26 * s); cy = floor(ry + (rh - 14 * s) * 0.5);
+            rkm_col(rkm_cline, 1); rkm_frr(cx, cy, 16 * s, 14 * s, 3 * s);
+            rkm_col(rkm_chip[j], 1); rkm_frr(cx + b, cy + b, 16 * s - 2 * b, 14 * s - 2 * b, 3 * s - b);
+          );
           rkm_flag[j] & 1 ? (                            // the tick: two smoothed strokes in the gutter
             rkm_col(rkm_cacc, 1); cx = x + 13 * s; cy = ry + rh * 0.5;
             t = 0;
