@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>EON Chords: how it works in REAPER</title>
+<style>
+  :root{--T:#4fa3d8;--S:#4fc08a;--D:#ff8c32;--B:#8e7bd6;--X:#e0606b;--acc:#ff8c32;--dim:#91919a}
+  *{box-sizing:border-box}
+  body{margin:0;background:#1d1e22;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:#dcdde0;padding:26px;width:1260px}
+  h2{font-size:15px;margin:0 0 4px;font-weight:600}
+  h2 .n{display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--acc);color:#2b1a0c;text-align:center;line-height:22px;font-size:12px;margin-right:8px}
+  .sub{font-size:12px;color:#8a8c93;margin:0 0 12px 30px}
+  .panel{background:#26282d;border:1px solid #33353b;border-radius:6px;padding:16px;margin-bottom:22px}
+  /* --- live flow --- */
+  .flow{display:flex;align-items:center;gap:14px}
+  .box{background:#2f3238;border:1px solid #44474e;border-radius:5px;padding:10px}
+  .box .t{font-size:9px;letter-spacing:.1em;color:var(--dim);margin-bottom:6px}
+  .arrow{font-size:26px;color:#6a6e77}
+  .roll{background:#1f2024;border:1px solid #3a3c42;position:relative;border-radius:3px}
+  .roll .gl{position:absolute;top:0;bottom:0;width:1px;background:#33353b}
+  .roll .nt{position:absolute;height:5px;border-radius:1px}
+  .plug{width:250px;background:#383b42;border:1px solid #23252a;border-radius:4px;overflow:hidden}
+  .plug .h{background:#2c2e34;font-size:10px;letter-spacing:.06em;padding:6px 8px;display:flex;justify-content:space-between}
+  .plug .face{margin:8px;background:linear-gradient(#f1ead7,#e4dbc3);border-radius:5px;color:#2b2822;padding:6px 10px;display:flex;align-items:baseline;gap:10px}
+  .plug .face b{font-size:26px}
+  .plug .face span{font-size:10px;color:#5b564b}
+  .plug .k{display:flex;justify-content:space-around;padding:2px 6px 10px}
+  .mk{text-align:center;font-size:8px;letter-spacing:.06em;color:#c9cbd0}
+  .mk i{display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 3px;box-shadow:inset 0 -2px 4px #0006,0 0 0 3px #6b6f77}
+  .inst{width:130px;text-align:center}
+  .inst .ic{font-size:30px}
+  .note{font-size:11px;color:#8a8c93;margin-top:12px;line-height:1.5}
+  .note b{color:#d6d8dc}
+  /* --- arrange view --- */
+  .arr{background:#2b2d32;border:1px solid #1b1c20;border-radius:3px;overflow:visible}
+  .ruler,.reg,.ctrack,.trk{display:grid;grid-template-columns:200px 1fr}
+  .tcp{background:#32353b;border-right:1px solid #1d1e22;font-size:11px;padding:6px 8px;display:flex;align-items:center;gap:6px}
+  .tcp .fx{margin-left:auto;font-size:8px;background:#3e7d52;color:#fff;padding:2px 4px;border-radius:2px}
+  .lane{position:relative}
+  .ruler .lane{height:20px;background:#25272b;font-size:9px;color:#8a8c93}
+  .ruler .lane span{position:absolute;top:4px}
+  .reg .lane{height:18px}
+  .rg{position:absolute;top:2px;height:14px;font-size:9px;padding:1px 5px;border-radius:2px;color:#1b1b1b;font-weight:600}
+  .ctrack .tcp{background:#3a2f26;color:#ffb57a;font-weight:600;letter-spacing:.04em}
+  .ctrack .lane{height:40px;background:#2a2620}
+  .cb{position:absolute;top:5px;height:30px;border-radius:3px;color:#15171a;font-size:12px;font-weight:700;padding:2px 6px;border:1px solid #0004}
+  .cb small{display:block;font-size:8px;font-weight:400;opacity:.75;font-family:Georgia,serif}
+  .cb.sel{outline:2px solid #fff;outline-offset:1px}
+  .trk .lane{height:74px;border-top:1px solid #1d1e22}
+  .item{position:absolute;top:4px;bottom:4px;border-radius:3px;overflow:hidden}
+  .midi{background:#2f4a3a;border:1px solid #4d7a5e}
+  .audio{background:#3a3550;border:1px solid #6a5fa0}
+  .item .nm{position:absolute;left:4px;top:1px;font-size:9px;color:#dde;z-index:2}
+  .play{position:absolute;top:0;bottom:0;width:2px;background:#fff;z-index:5;box-shadow:0 0 6px #fff8}
+  .det{position:absolute;right:6px;top:4px;font-size:9px;background:#1e1f24ee;border:1px solid #6a5fa0;padding:3px 6px;border-radius:3px;z-index:3}
+  .det b{color:var(--acc)}
+  /* popup */
+  .pop{position:absolute;z-index:9;background:#383b42;border:1px solid #23252a;border-radius:5px;box-shadow:0 8px 20px #000a;padding:8px;width:330px}
+  .pop .t{font-size:9px;letter-spacing:.1em;color:var(--dim);margin:2px 2px 6px}
+  .pop .g{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px}
+  .pop .cb{position:static;height:32px}
+  .tools{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .btn{font-size:9px;letter-spacing:.06em;padding:5px 8px;border:1px solid #5a5e66;background:#41444b;border-radius:2px}
+  .tag{display:inline-block;font-size:9px;letter-spacing:.08em;padding:2px 6px;border-radius:2px;background:#ff8c3222;color:#ffb57a;border:1px solid #ff8c3266;margin-right:6px}
+  .callouts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:14px}
+  .co{font-size:11px;color:#8a8c93;line-height:1.5;border-top:2px solid #44474e;padding-top:6px}
+  .co b{color:#d6d8dc;display:block;margin-bottom:2px}
+</style></head>
+<body>
+
+<div class="panel">
+  <h2><span class="n">1</span>Live: the plugin changes the notes as they play</h2>
+  <p class="sub">The item keeps one note per chord. EON Chords turns each into the full chord on its way to the instrument. Nothing in the item changes.</p>
+  <div class="flow">
+    <div class="box"><div class="t">WHAT'S IN THE ITEM — ONE NOTE PER CHORD</div><div class="roll" id="r1" style="width:300px;height:110px"></div></div>
+    <div class="arrow">→</div>
+    <div class="plug"><div class="h"><span>EON CHORDS</span><span style="color:#91919a">C MAJOR</span></div>
+      <div class="face"><b>Am7</b><span>vi7 · inv 2 · strum 18 ms</span></div>
+      <div class="k"><div class="mk"><i style="background:#c8ced6"></i>VOICES</div><div class="mk"><i style="background:#8e7bd6"></i>INVERT</div><div class="mk"><i style="background:#4fc08a"></i>STRUM</div><div class="mk"><i style="background:#ff8c32"></i>VEL</div></div></div>
+    <div class="arrow">→</div>
+    <div class="box"><div class="t">WHAT THE INSTRUMENT HEARS</div><div class="roll" id="r2" style="width:300px;height:110px"></div></div>
+    <div class="arrow">→</div>
+    <div class="inst box"><div class="ic">🎹</div><div class="t" style="margin:4px 0 0">YOUR PIANO / SYNTH</div></div>
+  </div>
+  <p class="note"><b>Turn a knob and the whole part changes at once:</b> key, inversion, voicing, strum. Good for writing and trying ideas. Press WRITE when you want real notes.</p>
+</div>
+
+<div class="panel" style="padding-bottom:20px">
+  <h2><span class="n">2</span>Written: real MIDI in the items, with a chord track on the timeline</h2>
+  <p class="sub">The chord track lines up with your bars. Change a chord there and the notes in the item change. Detect reads an audio or MIDI item and fills the chord track.</p>
+  <div class="arr" id="arr" style="position:relative">
+    <div class="ruler"><div class="tcp" style="font-size:9px;color:#8a8c93">REAPER · arrange view</div><div class="lane" id="ruler"></div></div>
+    <div class="reg"><div class="tcp" style="font-size:9px;color:#8a8c93">regions</div><div class="lane">
+      <div class="rg" style="left:0;width:49.6%;background:#7fb0d8">VERSE</div><div class="rg" style="left:50%;width:49.6%;background:#e5a46a">CHORUS</div></div></div>
+    <div class="ctrack"><div class="tcp">♪ CHORD TRACK <span style="margin-left:auto;font-size:9px;color:#c9a98a;font-weight:400">C major</span></div><div class="lane" id="ct"></div></div>
+    <div class="trk"><div class="tcp">Keys <span class="fx">EON CHORDS</span></div><div class="lane" id="keys"></div></div>
+    <div class="trk"><div class="tcp">Guitar (audio)</div><div class="lane" id="gtr"></div></div>
+    <div class="play" style="left:calc(200px + (100% - 200px) * 0.3)"></div>
+    <div class="pop" style="left:calc(200px + (100% - 200px)*0.125 + 10px);top:68px">
+      <div class="t">CHORD 2 · F → CHANGE TO</div>
+      <div class="g">
+        <div class="cb" style="background:var(--S)">Fmaj7<small>IVmaj7 · richer</small></div>
+        <div class="cb" style="background:var(--S)">Dm7<small>ii7 · softer</small></div>
+        <div class="cb" style="background:var(--B)">Fm<small>iv · borrowed, sad</small></div>
+        <div class="cb" style="background:var(--D)">G<small>V · push forward</small></div>
+      </div>
+      <div class="tools"><span class="btn">RE-VOICE</span><span class="btn">VOICE-LEAD</span><span class="btn">HUMANIZE</span><span class="btn">RE-KEY</span></div>
+    </div>
+  </div>
+  <div class="callouts">
+    <div class="co"><b>Chord track</b>Chord names on the timeline, coloured by their job, following the playhead. It is a strip in the EON Chords window, docked above your tracks, that follows REAPER's zoom and scroll.</div>
+    <div class="co"><b>Keys: real notes</b>WRITE put these full chords into the item. They're ordinary MIDI: open the item in REAPER's piano roll to move single notes.</div>
+    <div class="co"><b>Guitar: detected</b>Select an audio or MIDI item, press DETECT: the key and chords appear in the chord track, lined up with the item.</div>
+    <div class="co"><b>Change a chord</b>Click one in the chord track for options with plain-words reasons. Pick one and the Keys item is rewritten to match.</div>
+  </div>
+</div>
+
+<script>
+  const PITCH_LO=52, PITCH_HI=76;
+  function drawRoll(el,notes,bars){const w=el.clientWidth,h=el.clientHeight;
+    for(let b=0;b<=bars;b++){const g=document.createElement('div');g.className='gl';g.style.left=(b/bars*w)+'px';el.appendChild(g);}
+    notes.forEach(([st,len,p,col])=>{const n=document.createElement('div');n.className='nt';n.style.left=(st/bars*w+1)+'px';
+      n.style.width=(len/bars*w-2)+'px';n.style.top=((PITCH_HI-p)/(PITCH_HI-PITCH_LO)*(h-6))+'px';n.style.background=col;el.appendChild(n);});}
+  const prog=[['Am7',57,[52,55,57,60],'T'],['F',53,[53,57,60,65],'S'],['C',48,[55,60,64,67],'T'],['G',55,[55,59,62,67],'D']];
+  const C={T:'#4fa3d8',S:'#4fc08a',D:'#ff8c32',B:'#8e7bd6'};
+  drawRoll(document.getElementById('r1'),prog.map((c,i)=>[i,.95,c[1]+12,'#9fd3b0']),4);
+  drawRoll(document.getElementById('r2'),prog.flatMap((c,i)=>c[2].map((p,j)=>[i+j*.03,.95-j*.03,p,C[c[3]]])),4);
+  // ruler
+  const R=document.getElementById('ruler');for(let b=0;b<8;b++){const s=document.createElement('span');s.textContent=b+1;s.style.left=`calc(${b/8*100}% + 4px)`;R.appendChild(s);}
+  // chord track
+  const ct=[['Am7','vi7','T'],['F','IV','S'],['C','I','T'],['G','V','D'],['C','I','T'],['G','V','D'],['Am','vi','T'],['F','IV','S']];
+  const CT=document.getElementById('ct');ct.forEach((c,i)=>{const d=document.createElement('div');d.className='cb'+(i==1?' sel':'');
+    d.style.left=`calc(${i/8*100}% + 2px)`;d.style.width=`calc(${100/8}% - 4px)`;d.style.background=C[c[2]];d.innerHTML=c[0]+'<small>'+c[1]+'</small>';CT.appendChild(d);});
+  // keys item with real chords
+  const K=document.getElementById('keys');const it=document.createElement('div');it.className='item midi';it.style.left='0';it.style.right='0';
+  it.innerHTML='<span class="nm">Keys — written by EON Chords</span>';K.appendChild(it);
+  const voic={Am7:[52,55,57,60],Am:[52,57,60,64],F:[53,57,60,65],C:[55,60,64,67],G:[55,59,62,67]};
+  requestAnimationFrame(()=>{const w=it.clientWidth,h=it.clientHeight;
+    ct.forEach((c,i)=>voic[c[0]].forEach(p=>{const n=document.createElement('div');n.style.cssText=`position:absolute;height:4px;border-radius:1px;background:#9fe0b6;left:${i/8*w+2}px;width:${w/8-5}px;top:${(70-p)/22*(h-18)+12}px`;it.appendChild(n);}));});
+  // guitar audio item with waveform + detection
+  const G=document.getElementById('gtr');const ai=document.createElement('div');ai.className='item audio';ai.style.left='0';ai.style.right='0';
+  ai.innerHTML='<span class="nm">Guitar_take3.wav</span><div class="det">DETECTED · <b>C major</b> · Am7 F C G | C G Am F</div>';G.appendChild(ai);
+  requestAnimationFrame(()=>{const w=ai.clientWidth,h=ai.clientHeight;const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.style.cssText='position:absolute;left:0;top:0';
+    const x=cv.getContext('2d');x.fillStyle='#a99be0';for(let i=0;i<w;i+=2){const bar=(i%(w/8))/(w/8);const a=(0.25+0.6*Math.exp(-bar*3))*(0.6+0.4*Math.abs(Math.sin(i*0.37)*Math.cos(i*0.11)));const hh=a*(h-16)/2;x.fillRect(i,h/2+4-hh,1.5,hh*2);}
+    ai.insertBefore(cv,ai.firstChild);});
+</script>
+</body></html>

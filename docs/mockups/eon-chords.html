@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>EON Chords mockup</title>
+<style>
+  :root{--bg:#383b42;--panel:#2f3238;--line:#4a4d55;--text:#dcdde0;--dim:#91919a;--acc:#ff8c32;
+        --cream:#ece4cf;--ink:#2b2822;--gain:#c8ced6;--freq:#4fa3d8;--shape:#8e7bd6;--dyn:#e0606b;--time:#4fc08a;}
+  *{box-sizing:border-box}
+  body{margin:0;background:#1d1e22;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:var(--text);
+       padding:28px;display:flex;gap:34px;align-items:flex-start}
+  .cap{font-size:12px;color:#8a8c93;margin:0 0 8px 2px;letter-spacing:.02em}
+  .win{width:620px;background:var(--bg);border:1px solid #23252a;border-radius:3px;box-shadow:0 10px 30px #0008}
+  .hdr{height:34px;display:flex;align-items:center;gap:10px;padding:0 10px;background:#2c2e34;border-bottom:1px solid #23252a}
+  .hdr b{font-size:12px;letter-spacing:.04em}
+  .chip{font-size:10px;border:1px solid #555962;padding:3px 7px;border-radius:2px;background:#33363c}
+  .hdr .sp{flex:1}
+  .dot{width:11px;height:11px;border-radius:50%;border:1px solid #5a5e66}
+  .dot.on{background:radial-gradient(circle,#5fd 0 35%,#244 40%)}
+  .body{padding:16px 18px 18px}
+  /* chord face */
+  .face{background:linear-gradient(#f1ead7,#e4dbc3);border-radius:7px;color:var(--ink);height:132px;position:relative;
+        box-shadow:inset 0 0 0 1px #fff8,inset 0 -6px 14px #0002,0 2px 0 #0004;display:flex;align-items:center;padding:0 22px}
+  .face .big{font-size:54px;font-weight:700;letter-spacing:-.01em;min-width:170px}
+  .face .big sup{font-size:26px;font-weight:600;position:relative;top:-6px}
+  .face .info{flex:1;padding-left:16px;border-left:1px solid #0002}
+  .face .deg{font-size:15px;font-weight:600}
+  .face .notes{font-size:13px;color:#5b564b;margin-top:4px;letter-spacing:.06em}
+  .kb{display:flex;margin-top:12px;height:30px;position:relative}
+  .kb i{width:13px;height:30px;background:#fbf8f0;border:1px solid #b9b09b;margin-right:-1px;border-radius:0 0 2px 2px}
+  .kb i.on{background:var(--acc);border-color:#c86a1f}
+  .kb s{position:absolute;top:0;width:9px;height:18px;background:#2b2822;border-radius:0 0 2px 2px}
+  .kb s.on{background:#c8641c}
+  .key{position:absolute;right:18px;top:14px;text-align:right;font-size:10px;color:#6b6556;letter-spacing:.08em}
+  .key b{display:block;font-size:14px;color:var(--ink);letter-spacing:.02em}
+  /* rows */
+  .row{display:flex;align-items:center;gap:8px;margin-top:14px}
+  .lbl{font-size:10px;color:var(--dim);letter-spacing:.08em;width:52px}
+  .sel{font-size:12px;background:#2a2c31;border:1px solid #50535b;padding:5px 9px;border-radius:2px;min-width:66px}
+  .sel:after{content:" ▾";color:var(--dim);font-size:10px}
+  .seg{display:flex;border:1px solid #50535b;border-radius:2px;overflow:hidden}
+  .seg span{font-size:10px;padding:6px 9px;background:#2a2c31;letter-spacing:.05em;color:var(--dim)}
+  .seg span.on{background:#4a4d55;color:#fff}
+  /* pads */
+  .pads{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+  .pad{background:linear-gradient(#45484f,#393c42);border:1px solid #24262b;border-radius:4px;height:62px;
+       display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 1px 0 #ffffff14}
+  .pad .r{font-size:11px;color:var(--dim);font-family:Georgia,serif}
+  .pad .n{font-size:16px;font-weight:600;margin-top:2px}
+  .pad .k{font-size:9px;color:#777a82;margin-top:3px;letter-spacing:.05em}
+  .pad.on{background:linear-gradient(#ff9a48,#e77b26);border-color:#a8551a;color:#2b1a0c}
+  .pad.on .r,.pad.on .k{color:#5a2e0c}
+  /* knobs */
+  .knobs{display:flex;justify-content:space-between;margin-top:20px;padding:0 4px}
+  .kn{display:flex;flex-direction:column;align-items:center;width:78px}
+  .ring{width:62px;height:62px;border-radius:50%;position:relative;
+        background:radial-gradient(circle at 50% 40%,#c9ccd1,#7b7f87 62%,#55585f 70%);box-shadow:0 3px 6px #0007}
+  .cap2{position:absolute;inset:9px;border-radius:50%;box-shadow:inset 0 -3px 6px #0005,inset 0 2px 3px #fff5}
+  .ptr{position:absolute;left:50%;top:9px;width:4px;height:17px;margin-left:-2px;background:#fff;border-radius:1px;transform-origin:2px 22px}
+  .kn .t{font-size:10px;letter-spacing:.08em;margin-top:7px}
+  .kn .v{font-size:11px;color:var(--dim);margin-top:2px}
+  .foot{display:flex;gap:8px;margin-top:20px;align-items:center}
+  .btn{font-size:11px;letter-spacing:.06em;padding:8px 14px;border:1px solid #5a5e66;background:#41444b;border-radius:2px}
+  .btn.main{background:var(--acc);color:#2b1a0c;border-color:#b8601f;font-weight:700}
+  .foot .sp{flex:1}
+  .hint{font-size:10px;color:#7d8088}
+  /* strip */
+  .stripwrap{display:flex;gap:2px}
+  .strip{width:92px;background:#b9bcc1;border:1px solid #2a2b30;padding:0 0 8px;color:#222}
+  .strip .nm{font-size:11px;font-weight:700;text-align:center;padding:4px 0;color:#111}
+  .strip .chd{margin:4px 6px;background:linear-gradient(#f1ead7,#e1d7bd);border-radius:4px;height:58px;text-align:center;
+              box-shadow:inset 0 0 0 1px #fff8,0 1px 0 #0005;padding-top:7px}
+  .strip .chd b{font-size:24px;display:block;line-height:1}
+  .strip .chd span{font-size:9px;color:#6b6556;letter-spacing:.06em}
+  .strip .ks{font-size:9px;text-align:center;letter-spacing:.06em;margin-top:5px;color:#333}
+  .mini{display:flex;justify-content:space-around;margin-top:8px}
+  .mini .ring{width:32px;height:32px}
+  .mini .cap2{inset:5px}
+  .mini .ptr{top:5px;height:9px;width:3px;margin-left:-1.5px;transform-origin:1.5px 11px}
+  .mini .t{font-size:8px;text-align:center;margin-top:3px;letter-spacing:.05em}
+  .mini .v{font-size:8px;text-align:center;color:#555}
+  .wbtn{margin:8px 8px 0;font-size:8px;text-align:center;border:1px solid #777;background:#d4d6da;padding:3px 0;letter-spacing:.05em}
+  .strip.dim .chd b{color:#9a9384}
+  .notes-under{font-size:12px;color:#8a8c93;max-width:620px;line-height:1.5;margin-top:10px}
+</style></head>
+<body>
+<div>
+  <p class="cap">Floating window — EON theme</p>
+  <div class="win">
+    <div class="hdr"><b>CHORDS</b><span class="chip">▸ THEME</span><span class="sp"></span>
+      <span class="chip">MIDI THRU</span><span class="dot"></span><span class="dot on"></span></div>
+    <div class="body">
+      <div class="face">
+        <div class="big">Am<sup>7</sup></div>
+        <div class="info">
+          <div class="deg">vi7 &nbsp;·&nbsp; 2nd inversion</div>
+          <div class="notes">E3 &nbsp; G3 &nbsp; A3 &nbsp; C4</div>
+          <div class="kb" id="kb"></div>
+        </div>
+        <div class="key">KEY<b>C MAJOR</b></div>
+      </div>
+
+      <div class="row">
+        <span class="lbl">KEY</span><span class="sel">C</span><span class="sel">Major</span>
+        <span style="width:14px"></span>
+        <span class="lbl" style="width:auto">PLAY</span>
+        <div class="seg"><span class="on">ONE KEY = CHORD</span><span>WHITE KEYS</span><span>THRU</span></div>
+      </div>
+
+      <div class="pads">
+        <div class="pad"><span class="r">I</span><span class="n">C</span><span class="k">C</span></div>
+        <div class="pad"><span class="r">ii</span><span class="n">Dm</span><span class="k">D</span></div>
+        <div class="pad"><span class="r">iii</span><span class="n">Em</span><span class="k">E</span></div>
+        <div class="pad"><span class="r">IV</span><span class="n">F</span><span class="k">F</span></div>
+        <div class="pad"><span class="r">V</span><span class="n">G</span><span class="k">G</span></div>
+        <div class="pad on"><span class="r">vi</span><span class="n">Am7</span><span class="k">A</span></div>
+        <div class="pad"><span class="r">vii°</span><span class="n">Bdim</span><span class="k">B</span></div>
+      </div>
+
+      <div class="knobs" id="knobs"></div>
+
+      <div class="foot">
+        <span class="btn main">WRITE CHORDS</span><span class="btn">PROGRESSIONS ▾</span>
+        <span class="sp"></span><span class="hint">records what you play · writes a MIDI item at the cursor</span>
+      </div>
+    </div>
+  </div>
+  <p class="notes-under">Play a key: the chord for that scale degree sounds through the instrument after it. Pads click to audition.
+  The face shows the chord name, its degree, inversion and the exact notes sent.</p>
+</div>
+
+<div>
+  <p class="cap">In the mixer strip</p>
+  <div class="stripwrap">
+    <div class="strip"><div class="nm">Keys L&amp;R</div>
+      <div class="chd"><b>Am<small>7</small></b><span>vi7 · INV 2</span></div>
+      <div class="ks">C MAJOR</div>
+      <div class="mini" id="m1"></div><div class="wbtn">WRITE</div></div>
+    <div class="strip dim"><div class="nm">Pad</div>
+      <div class="chd"><b>F</b><span>IV · ROOT</span></div>
+      <div class="ks">C MAJOR</div>
+      <div class="mini" id="m2"></div><div class="wbtn">WRITE</div></div>
+  </div>
+  <p class="notes-under" style="max-width:190px">Shows the chord as it plays, plus the key. Strum and inversion on the strip; the rest in the window.</p>
+</div>
+
+<script>
+  // keyboard E3..C5 (two octaves from C3), highlight E3 G3 A3 C4
+  const kb=document.getElementById('kb'); const white=['C','D','E','F','G','A','B'];
+  const on=new Set(['E3','G3','A3','C4']); let x=0;
+  for(const oct of [3,4]) white.forEach((n,i)=>{const k=document.createElement('i'); if(on.has(n+oct))k.className='on'; kb.appendChild(k);
+    if(!['E','B'].includes(n)){const s=document.createElement('s'); s.style.left=(x*12+8)+'px'; kb.appendChild(s);} x++;});
+  function knob(el,col,ang,t,v,mini){const d=document.createElement('div');d.className='kn';
+    d.innerHTML=`<div class="ring"><div class="cap2" style="background:radial-gradient(circle at 45% 35%,${col}ee,${col} 55%,${col}aa)"></div><div class="ptr" style="transform:rotate(${ang}deg)"></div></div><div class="t">${t}</div><div class="v">${v}</div>`;el.appendChild(d);}
+  const K=document.getElementById('knobs');
+  [['#c8ced6',-30,'VOICES','4'],['#8e7bd6',45,'INVERT','2nd'],['#4fa3d8',0,'SPREAD','close'],
+   ['#c8ced6',0,'OCTAVE','0'],['#4fc08a',-70,'STRUM','18 ms'],['#ff8c32',60,'VELOCITY','96']]
+   .forEach(a=>knob(K,...a));
+  knob(document.getElementById('m1'),'#4fc08a',-70,'STRUM','18ms');knob(document.getElementById('m1'),'#8e7bd6',45,'INV','2');
+  knob(document.getElementById('m2'),'#4fc08a',-110,'STRUM','0ms');knob(document.getElementById('m2'),'#8e7bd6',-135,'INV','0');
+</script>
+</body></html>

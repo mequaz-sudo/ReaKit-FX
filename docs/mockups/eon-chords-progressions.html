@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>EON Chords: Progressions page mockup</title>
+<style>
+  :root{--bg:#383b42;--panel:#2f3238;--deep:#2a2c31;--line:#4a4d55;--text:#dcdde0;--dim:#91919a;--acc:#ff8c32;
+        --T:#4fa3d8;--S:#4fc08a;--D:#ff8c32;--B:#8e7bd6;--X:#e0606b;}
+  *{box-sizing:border-box}
+  body{margin:0;background:#1d1e22;font-family:"Segoe UI",Arial,Helvetica,sans-serif;color:var(--text);padding:28px}
+  .cap{font-size:12px;color:#8a8c93;margin:0 0 8px 2px}
+  .win{width:1180px;background:var(--bg);border:1px solid #23252a;border-radius:3px;box-shadow:0 10px 30px #0008}
+  .hdr{height:36px;display:flex;align-items:center;gap:10px;padding:0 10px;background:#2c2e34;border-bottom:1px solid #23252a}
+  .hdr b{font-size:12px;letter-spacing:.04em;margin-right:6px}
+  .tab{font-size:11px;letter-spacing:.06em;padding:10px 14px;color:var(--dim);border-bottom:2px solid transparent}
+  .tab.on{color:#fff;border-color:var(--acc)}
+  .chip{font-size:10px;border:1px solid #555962;padding:3px 7px;border-radius:2px;background:#33363c;color:var(--text)}
+  .sp{flex:1}
+  /* filter bar */
+  .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #2a2c31;flex-wrap:wrap}
+  .lbl{font-size:10px;color:var(--dim);letter-spacing:.08em}
+  .sel{font-size:12px;background:var(--deep);border:1px solid #50535b;padding:5px 9px;border-radius:2px}
+  .sel:after{content:" ▾";color:var(--dim);font-size:10px}
+  .pill{font-size:10px;letter-spacing:.04em;padding:5px 9px;border-radius:12px;background:var(--deep);border:1px solid #4d5058;color:var(--dim)}
+  .pill.on{background:#4d5058;color:#fff;border-color:#6a6e77}
+  .search{font-size:11px;background:var(--deep);border:1px solid #50535b;padding:5px 9px;width:170px;color:#777a82;border-radius:2px}
+  .slider{width:110px;height:4px;background:#24262b;border-radius:2px;position:relative}
+  .slider i{position:absolute;left:0;top:0;bottom:0;width:58%;background:var(--acc);border-radius:2px}
+  .slider s{position:absolute;left:58%;top:-5px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:#e9e9ec;box-shadow:0 1px 3px #000a}
+  .btn{font-size:10px;letter-spacing:.06em;padding:6px 11px;border:1px solid #5a5e66;background:#41444b;border-radius:2px}
+  .btn.main{background:var(--acc);color:#2b1a0c;border-color:#b8601f;font-weight:700}
+  /* main grid */
+  .grid{display:grid;grid-template-columns:180px 1fr 270px;min-height:430px}
+  .lib{background:#33363c;border-right:1px solid #2a2c31;padding:10px 0;font-size:12px}
+  .lib h4{font-size:9px;letter-spacing:.12em;color:#7d8088;margin:12px 14px 6px;font-weight:600}
+  .lib div{padding:5px 14px;display:flex;justify-content:space-between;color:#c4c6ca}
+  .lib div span{color:#6f727a;font-size:10px}
+  .lib div.on{background:#454850;color:#fff;box-shadow:inset 3px 0 0 var(--acc)}
+  .list{padding:8px 12px;display:flex;flex-direction:column;gap:6px}
+  .prow{display:grid;grid-template-columns:26px 150px 1fr 26px;align-items:center;gap:10px;padding:7px 8px;border-radius:4px;background:#3e4148;border:1px solid #33353b}
+  .prow.on{background:#4a4d55;border-color:#6a6e77;box-shadow:0 0 0 1px #ff8c3255}
+  .play{width:22px;height:22px;border-radius:50%;background:#2a2c31;display:flex;align-items:center;justify-content:center;font-size:9px;color:#aaa}
+  .prow.on .play{background:var(--acc);color:#2b1a0c}
+  .pn b{display:block;font-size:12px}
+  .pn span{font-size:9px;color:var(--dim);letter-spacing:.06em}
+  .blocks{display:flex;gap:3px;height:34px}
+  .blk{border-radius:3px;display:flex;flex-direction:column;justify-content:center;padding:0 6px;color:#16181b;min-width:0;overflow:hidden}
+  .blk b{font-size:12px;white-space:nowrap}
+  .blk span{font-size:9px;opacity:.75;font-family:Georgia,serif}
+  .T{background:var(--T)}.S{background:var(--S)}.D{background:var(--D)}.B{background:var(--B)}.X{background:var(--X)}
+  .star{color:#6f727a;font-size:14px;text-align:center}.star.on{color:var(--acc)}
+  .playhead{position:relative}
+  .playhead:after{content:"";position:absolute;left:41%;top:-3px;bottom:-3px;width:2px;background:#fff}
+  /* right: inspector */
+  .insp{background:#33363c;border-left:1px solid #2a2c31;padding:12px 14px}
+  .insp h4{font-size:9px;letter-spacing:.12em;color:#7d8088;margin:0 0 8px;font-weight:600}
+  .face{background:linear-gradient(#f1ead7,#e4dbc3);border-radius:6px;color:#2b2822;padding:10px 12px;box-shadow:inset 0 0 0 1px #fff8}
+  .face b{font-size:30px}
+  .face div{font-size:11px;color:#5b564b;margin-top:2px}
+  .next{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px}
+  .next .blk{height:36px}
+  .next .blk i{font-style:normal;font-size:8px;opacity:.7}
+  .pat{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .pt{min-width:0;background:var(--deep);border:1px solid #4a4d55;border-radius:3px;padding:5px 6px;font-size:9px;letter-spacing:.05em;color:var(--dim)}
+  .pt.on{border-color:var(--acc);color:#fff}
+  .pt svg{display:block;margin-top:4px}
+  .legend{display:flex;gap:10px;font-size:9px;color:var(--dim);letter-spacing:.05em;margin-left:6px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+  /* song lane */
+  .song{border-top:1px solid #2a2c31;padding:10px 14px 14px;background:#34373d}
+  .songhd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .lane{display:flex;gap:6px;align-items:stretch}
+  .sec{background:#2c2e33;border:1px solid #44474e;border-radius:4px;padding:5px;flex:1}
+  .sec .t{font-size:9px;letter-spacing:.1em;color:var(--dim);margin:0 0 4px 2px;display:flex;justify-content:space-between}
+  .sec .blocks{height:28px}
+  .sec.on{border-color:#6a6e77}
+  .add{width:70px;border:1px dashed #5a5e66;border-radius:4px;display:flex;align-items:center;justify-content:center;color:#7d8088;font-size:10px;text-align:center}
+  .ruler{display:flex;font-size:8px;color:#6f727a;margin:0 0 3px 2px;gap:0}
+  .callout{font-size:12px;color:#8a8c93;max-width:1180px;line-height:1.55;margin-top:12px;columns:2;column-gap:30px}
+  .callout b{color:#c9cbd0}
+</style></head>
+<body>
+<p class="cap">EON Chords — PROGRESSIONS page (EON theme)</p>
+<div class="win">
+  <div class="hdr"><b>CHORDS</b>
+    <span class="tab">PLAY</span><span class="tab on">PROGRESSIONS</span><span class="tab">SONG</span>
+    <span class="sp"></span><span class="chip">▸ THEME</span></div>
+
+  <div class="bar">
+    <span class="lbl">KEY</span><span class="sel">C</span><span class="sel">Major</span>
+    <span class="chip" style="margin-right:6px">⟲ ANY KEY</span>
+    <span class="lbl">MOOD</span>
+    <span class="pill on">Bright</span><span class="pill">Dark</span><span class="pill on">Wistful</span><span class="pill">Tense</span><span class="pill">Dreamy</span>
+    <span class="lbl" style="margin-left:8px">COLOUR</span>
+    <span class="lbl" style="font-size:9px">TRIADS</span><div class="slider"><i></i><s></s></div><span class="lbl" style="font-size:9px">RICH</span>
+    <span class="sp"></span>
+    <span class="search">⌕ search, or type  vi IV I V</span>
+    <span class="btn">DETECT FROM ITEM</span>
+  </div>
+
+  <div class="grid">
+    <div class="lib">
+      <h4>STYLES</h4>
+      <div class="on">Pop<span>48</span></div><div>Soul &amp; R&amp;B<span>36</span></div><div>Cinematic<span>40</span></div>
+      <div>Jazz<span>52</span></div><div>Gospel<span>24</span></div><div>Lo-fi<span>30</span></div>
+      <div>Ambient<span>22</span></div><div>Rock<span>34</span></div><div>Metal &amp; Dark<span>28</span></div>
+      <div>EDM<span>32</span></div><div>Latin<span>18</span></div>
+      <h4>YOURS</h4>
+      <div>★ Favourites<span>9</span></div><div>Saved<span>14</span></div><div>Detected<span>3</span></div>
+      <h4>GENERATE</h4>
+      <div style="color:var(--acc)">+ New from rules…</div>
+    </div>
+
+    <div>
+      <div class="bar" style="border:0;padding:10px 12px 2px">
+        <span class="lbl">POP · 48</span><span class="pill on">4 bars</span><span class="pill">8 bars</span><span class="pill">loops</span><span class="pill">cadences</span>
+        <span class="sp"></span>
+        <div class="legend"><span><i style="background:var(--T)"></i>HOME</span><span><i style="background:var(--S)"></i>AWAY</span><span><i style="background:var(--D)"></i>PULL</span><span><i style="background:var(--B)"></i>BORROWED</span><span><i style="background:var(--X)"></i>OUT OF KEY</span></div>
+      </div>
+      <div class="list">
+        <div class="prow"><span class="play">▶</span><div class="pn"><b>Four Pillars</b><span>LOOP · SIMPLE</span></div>
+          <div class="blocks"><div class="blk T" style="flex:1"><b>C</b><span>I</span></div><div class="blk D" style="flex:1"><b>G</b><span>V</span></div><div class="blk T" style="flex:1"><b>Am</b><span>vi</span></div><div class="blk S" style="flex:1"><b>F</b><span>IV</span></div></div><span class="star on">★</span></div>
+        <div class="prow on"><span class="play">■</span><div class="pn"><b>Late Train Home</b><span>LOOP · WISTFUL</span></div>
+          <div class="blocks playhead"><div class="blk T" style="flex:1"><b>Am7</b><span>vi7</span></div><div class="blk S" style="flex:1"><b>Fmaj7</b><span>IVmaj7</span></div><div class="blk T" style="flex:1"><b>Cadd9</b><span>Iadd9</span></div><div class="blk D" style="flex:.5"><b>G/B</b><span>V⁶</span></div><div class="blk B" style="flex:.5"><b>Fm</b><span>iv</span></div></div><span class="star">☆</span></div>
+        <div class="prow"><span class="play">▶</span><div class="pn"><b>Glass Steps</b><span>CADENCE · BRIGHT</span></div>
+          <div class="blocks"><div class="blk T" style="flex:1"><b>C</b><span>I</span></div><div class="blk T" style="flex:1"><b>Em</b><span>iii</span></div><div class="blk S" style="flex:1"><b>Dm7</b><span>ii7</span></div><div class="blk D" style="flex:.5"><b>Gsus4</b><span>Vsus</span></div><div class="blk D" style="flex:.5"><b>G</b><span>V</span></div></div><span class="star">☆</span></div>
+        <div class="prow"><span class="play">▶</span><div class="pn"><b>Neon Detour</b><span>LOOP · TENSE</span></div>
+          <div class="blocks"><div class="blk T" style="flex:1"><b>Am</b><span>vi</span></div><div class="blk B" style="flex:1"><b>A♭</b><span>♭VI</span></div><div class="blk B" style="flex:1"><b>B♭</b><span>♭VII</span></div><div class="blk X" style="flex:1"><b>E7</b><span>V7/vi</span></div></div><span class="star">☆</span></div>
+        <div class="prow"><span class="play">▶</span><div class="pn"><b>Sunday Lift</b><span>8 BARS · GOSPEL TOUCH</span></div>
+          <div class="blocks"><div class="blk S" style="flex:1"><b>Fmaj7</b><span>IV</span></div><div class="blk X" style="flex:.5"><b>F♯°7</b><span>♯iv°7</span></div><div class="blk T" style="flex:.5"><b>C/G</b><span>I⁶₄</span></div><div class="blk X" style="flex:1"><b>A7</b><span>V7/ii</span></div><div class="blk S" style="flex:1"><b>Dm9</b><span>ii9</span></div><div class="blk D" style="flex:1"><b>G13</b><span>V13</span></div></div><span class="star on">★</span></div>
+        <div class="prow"><span class="play">▶</span><div class="pn"><b>Open Road</b><span>LOOP · BRIGHT</span></div>
+          <div class="blocks"><div class="blk T" style="flex:1"><b>C</b><span>I</span></div><div class="blk B" style="flex:1"><b>B♭</b><span>♭VII</span></div><div class="blk S" style="flex:1"><b>F</b><span>IV</span></div><div class="blk T" style="flex:1"><b>C</b><span>I</span></div></div><span class="star">☆</span></div>
+      </div>
+    </div>
+
+    <div class="insp">
+      <h4>NOW PLAYING · CHORD 2 OF 5</h4>
+      <div class="face"><b>Fmaj7</b><div>IVmaj7 · F3 A3 C4 E4 · away from home</div></div>
+      <h4 style="margin-top:14px">WHAT COULD COME NEXT</h4>
+      <div class="next">
+        <div class="blk T"><b>Cadd9</b><i>as written</i></div>
+        <div class="blk D"><b>G6</b><i>lift</i></div>
+        <div class="blk B"><b>Fm6</b><i>borrowed · sad turn</i></div>
+        <div class="blk X"><b>E7</b><i>pull to Am</i></div>
+      </div>
+      <h4 style="margin-top:14px">PLAY IT AS</h4>
+      <div class="pat">
+        <div class="pt">BLOCK<svg width="100%" height="14" viewBox="0 0 100 14" preserveAspectRatio="none"><rect x="0" y="2" width="96" height="10" rx="2" fill="#5a5e66"/></svg></div>
+        <div class="pt on">STRUM<svg width="100%" height="14" viewBox="0 0 100 14" preserveAspectRatio="none"><g fill="#ff8c32"><rect x="0" y="9" width="94" height="3"/><rect x="4" y="5" width="90" height="3"/><rect x="8" y="1" width="86" height="3"/></g></svg></div>
+        <div class="pt">ARP UP<svg width="100%" height="14" viewBox="0 0 100 14" preserveAspectRatio="none"><g fill="#5a5e66"><rect x="0" y="10" width="22" height="3"/><rect x="25" y="7" width="22" height="3"/><rect x="50" y="4" width="22" height="3"/><rect x="75" y="1" width="22" height="3"/></g></svg></div>
+        <div class="pt">PULSE 8THS<svg width="100%" height="14" viewBox="0 0 100 14" preserveAspectRatio="none"><g fill="#5a5e66"><rect x="0" y="2" width="10" height="10"/><rect x="12" y="2" width="10" height="10"/><rect x="24" y="2" width="10" height="10"/><rect x="36" y="2" width="10" height="10"/><rect x="48" y="2" width="10" height="10"/><rect x="60" y="2" width="10" height="10"/><rect x="72" y="2" width="10" height="10"/><rect x="84" y="2" width="10" height="10"/></g></svg></div>
+        <div class="pt">SYNCOPATED<svg width="100%" height="14" viewBox="0 0 100 14" preserveAspectRatio="none"><g fill="#5a5e66"><rect x="0" y="2" width="16" height="10"/><rect x="30" y="2" width="10" height="10"/><rect x="48" y="2" width="22" height="10"/><rect x="82" y="2" width="12" height="10"/></g></svg></div>
+        <div class="pt">BASS + PAD<svg width="100%" height="14" viewBox="0 0 100 14" preserveAspectRatio="none"><g fill="#5a5e66"><rect x="0" y="10" width="45" height="3"/><rect x="50" y="10" width="45" height="3"/><rect x="0" y="2" width="96" height="6"/></g></svg></div>
+      </div>
+      <div style="display:flex;gap:6px;margin-top:14px">
+        <span class="btn">VOICE-LEAD</span><span class="btn">HUMANIZE</span><span class="btn">⇄ RE-KEY</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="song">
+    <div class="songhd"><span class="lbl">SONG</span><span class="lbl" style="color:#6f727a">— drag a progression into a section; drag a chord to swap it</span>
+      <span class="sp"></span><span class="btn">AUDITION ALL</span><span class="btn">SAVE</span><span class="btn main">WRITE TO PROJECT</span></div>
+    <div class="lane">
+      <div class="sec"><div class="t"><span>INTRO · 4</span><span>×1</span></div><div class="blocks"><div class="blk T" style="flex:1"><b>Am7</b></div><div class="blk S" style="flex:1"><b>Fmaj7</b></div></div></div>
+      <div class="sec on"><div class="t"><span>VERSE · 8</span><span>×2</span></div><div class="blocks"><div class="blk T" style="flex:1"><b>Am7</b></div><div class="blk S" style="flex:1"><b>Fmaj7</b></div><div class="blk T" style="flex:1"><b>Cadd9</b></div><div class="blk D" style="flex:.5"><b>G/B</b></div><div class="blk B" style="flex:.5"><b>Fm</b></div></div></div>
+      <div class="sec"><div class="t"><span>CHORUS · 8</span><span>×2</span></div><div class="blocks"><div class="blk T" style="flex:1"><b>C</b></div><div class="blk D" style="flex:1"><b>G</b></div><div class="blk T" style="flex:1"><b>Am</b></div><div class="blk S" style="flex:1"><b>F</b></div></div></div>
+      <div class="sec"><div class="t"><span>BRIDGE · 4</span><span>×1</span></div><div class="blocks"><div class="blk B" style="flex:1"><b>A♭</b></div><div class="blk B" style="flex:1"><b>B♭</b></div><div class="blk X" style="flex:1"><b>E7</b></div></div></div>
+      <div class="add">+ SECTION</div>
+    </div>
+  </div>
+</div>
+
+<div class="callout">
+  <p><b>Library (left).</b> Hand-made progressions by style, plus Favourites, Saved, and Detected (pulled from a MIDI item with DETECT FROM ITEM). "New from rules" generates one from the key, mood and colour you set.</p>
+  <p><b>Filters (top).</b> Mood pills and a COLOUR slider from plain triads to rich extended chords. Search takes names or Roman numerals, so typing "vi IV I V" finds every match. ANY KEY shows the whole library in your chosen key.</p>
+  <p><b>The list (centre).</b> Every chord is a block sized by its length, coloured by its job: blue = home, green = away, orange = pulling back, purple = borrowed, red = out of key. Click ▶ to hear it on the track's instrument, a chord to hear just that one.</p>
+  <p><b>Inspector (right).</b> The chord playing, four suggestions for the next one (each with a plain-words reason), how it's played (block, strum, arp, pulse, syncopated, bass + pad), and Voice-lead / Humanize / Re-key for the whole progression.</p>
+  <p><b>Song lane (bottom).</b> Sections you build by dragging progressions in, each with a repeat count. WRITE TO PROJECT puts every section on the timeline as MIDI items, with regions named after the sections.</p>
+</div>
+</body></html>
