@@ -1,0 +1,7 @@
+runner/obj/
+runner/libysfx_core.a
+runner/jsfxrun
+ref142/
+work/
+__pycache__/
+.pytest_cache/
