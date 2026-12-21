@@ -16,7 +16,12 @@
 // SMOOTH (1.4.0, EON): the bands as shelves -- the MID level on the whole signal, a low and a high shelf at the
 // crossovers taking LOW and HIGH to their own levels, two shelves in series at each, so the bands sit flat at their
 // knobs' values and turn exactly on their lines (the user, 2026-10-04, after Airwindows' SmoothEQ3 was tried).
-// Version: 1.4.2   (1.4.2: the track's name after the title, REAPER 7.81+, rk_theme rkth_track_name)
+// SMOOTH 1.5.0: MID's peak or dip lands on its knob however close the crossovers are (the fixed curve, slider16; a
+// copy saved before 1.5.0 keeps the 1.4 curve and its sound), the levels glide in dB so a moving knob leaves the
+// other bands where they are, and the level bars measure what SMOOTH puts out (the user, 2026-12-21). CLASSIC and
+// its bars are untouched.
+// Version: 1.5.0   (1.5.0: SMOOTH's fixed curve, dB glide and output level bars; 1.4.2: the track's name after the
+//                   title, REAPER 7.81+, rk_theme rkth_track_name)
 desc:EON: 3-Band EQ
 //tags: equalizer
 //author: LOSER
@@ -50,6 +55,7 @@ slider12:eq3_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR ro
 slider13:eq3_native=0<0,1,1>-Native look (internal; the THEME panel's NATIVE row: 1 = this instance ignores the suite theme; persists via FX chunk, rk_theme's hidden-slider pattern)
 slider14:eq3_filter=0<0,1,1{CLASSIC,SMOOTH}>-Filter (CLASSIC = LOSER's one-pole split, SMOOTH = EON's stacked shelves; presets set it; linked)
 slider15:eq3_display=0<0,1,1>-Band display (internal; 1 = open; written BARE by the face, read by EON Floatter; persists via FX chunk; rk_drawer)
+slider16:eq3_curve=1<0,1,1>-SMOOTH curve (internal; 1 = MID's peak or dip lands on its knob, a new copy's; 0 = the 1.4 curve, which a copy saved before 1.5.0 keeps; presets set it; not linked)
 
 in_pin:left input
 in_pin:right input
@@ -201,6 +207,87 @@ function eq3_filter_switch(x, y, h, room) local(w0, w1, tw, th, pad, hv0, hv1, s
   );
 );
 
+// ── SMOOTH's fixed curve (1.5.0; slider16) ──────────────────────────────────
+// Crossovers close together overlap the two shelf edges, and MID's peak or dip stops short of its knob (an octave
+// apart, a 9 dB cut reached 5.3). On the fixed curve the MID level used INSIDE -- the gain on the whole signal, which
+// the two edges start from -- moves until the curve reads the MID knob; LOW and HIGH keep their levels, each edge
+// still ending on its own knob. Worked out only when a level, a band switch, a crossover or the rate moved
+// (sq_inside), never per sample.
+SQ_CAP = 24;       // the inside level moves at most this far from the knob (dB)
+SQ_TOL = 0.005;    // and the curve lands within this of the knob (dB)
+// The curve is worked out as the shelves play it: a knob's dB is LOSER's (gain = exp(dB / cAmpDB), 1.0034 dB each),
+// so the levels here are SQ_DB times the knobs'. (Taken as plain dB the curve still landed, but 0.08 dB off where
+// MID stands 42 dB and more from a neighbour: the edges' overlap does not scale evenly. Release sweep, 2026-12-21.)
+SQ_DB = 20 / log(10) / cAmpDB;
+// The SMOOTH sum in dB at the warped frequency om, for the inside level this.mi and the edges' stage gains this.al /
+// this.ah: eq3_shelf_db's two edges, with their scratch in the CALLER's namespace. The audio thread solves through
+// sqa. and the display through sqg.: scratch shared between the two threads gives wrong levels (wiki 4.1).
+function sq_sum_db(om) instance(mi, tl, th, al, ah, s_x, s_k, s_n, s_d, s_r) (
+  s_x = sqr(om / tl); s_k = 2 * al * s_x; s_n = sqr(al - s_x) + s_k; s_d = sqr(1 - al * s_x) + s_k;
+  s_r = mi + 20 * log10(max(al * al * s_n / s_d, 10^-20));
+  s_x = sqr(om / th); s_k = 2 * ah * s_x; s_n = sqr(1 - ah * s_x) + s_k; s_d = sqr(ah - s_x) + s_k;
+  s_r + 20 * log10(max(ah * ah * s_n / s_d, 10^-20));
+);
+// The curve's lowest (dip) or highest point with v inside, less the MID knob dm (dB). Its two ends first (LOW's
+// level at DC, HIGH's at the top of the band), then a scan every half octave from two octaves under the low line to
+// two over the high one, then a golden-section polish between the best point's neighbours. (The band's CENTRE was
+// tried first: with LOW and HIGH far apart the extreme is not there, and pinning the centre to the knob pushed the
+// curve 5 dB past the highest knob -- LOW -24, MID and HIGH +24, 2026-12-21. Checked against a brute-force search
+// on a model, 13,464 settings, and through the plugin itself, 7,084: within SQ_TOL of the knob wherever SQ_CAP
+// leaves room, never past a knob.)
+SQ_STEP = sqrt(2);   // the scan's step: half an octave
+SQ_GOLD = (sqrt(5) - 1) / 2;
+function sq_miss(v, dm, dip) instance(mi, dl, dh, tl, th, al, ah, e_b, e_ob, e_o, e_y, e_l, e_r, e_1, e_2, e_y1, e_y2) (
+  mi = v * SQ_DB; al = exp((dl - v) / (4 * cAmpDB)); ah = exp((dh - v) / (4 * cAmpDB));   // as recalc_gains has them
+  e_b = (dip ? min(dl, dh) : max(dl, dh)) * SQ_DB; e_ob = 0;
+  e_o = tl / 4;
+  while (
+    e_y = this.sq_sum_db(e_o);
+    (dip ? e_y < e_b : e_y > e_b) ? ( e_b = e_y; e_ob = e_o; );
+    e_o *= SQ_STEP;
+    e_o <= th * 4.0004;
+  );
+  e_ob > 0 ? (
+    e_l = e_ob / SQ_STEP; e_r = e_ob * SQ_STEP;
+    e_1 = e_r - SQ_GOLD * (e_r - e_l); e_2 = e_l + SQ_GOLD * (e_r - e_l);
+    e_y1 = this.sq_sum_db(e_1); e_y2 = this.sq_sum_db(e_2);
+    loop(12,
+      (dip ? e_y1 < e_y2 : e_y1 > e_y2) ? (
+        e_r = e_2; e_2 = e_1; e_y2 = e_y1; e_1 = e_r - SQ_GOLD * (e_r - e_l); e_y1 = this.sq_sum_db(e_1);
+      ) : (
+        e_l = e_1; e_1 = e_2; e_y1 = e_y2; e_2 = e_l + SQ_GOLD * (e_r - e_l); e_y2 = this.sq_sum_db(e_2);
+      );
+    );
+    (dip ? e_y1 < e_b : e_y1 > e_b) ? e_b = e_y1;
+    (dip ? e_y2 < e_b : e_y2 > e_b) ? e_b = e_y2;
+  );
+  e_b - dm * SQ_DB;
+);
+// The inside level for LOW dl_, MID dm, HIGH dh_ (dB) and the corners tl_, th_ (tan(pi f / srate)). Only a MID that
+// is the lowest or the highest of the three has a dip or a peak to land; one between LOW and HIGH (or level with
+// either) is a step on a staircase, and stays as the 1.4 curve has it.
+function sq_solve(dl_, dm, dh_, tl_, th_) instance(dl, dh, tl, th, v_dip, v_a, v_b, v_fa, v_fb, v_c, v_fc, v_k) (
+  dl = dl_; dh = dh_; tl = tl_; th = th_;
+  v_dip = dm < min(dl, dh) ? 1 : dm > max(dl, dh) ? 0 : -1;
+  v_dip < 0 ? dm : (
+    v_a = dm; v_fa = this.sq_miss(v_a, dm, v_dip);
+    abs(v_fa) < SQ_TOL ? v_a : (
+      v_b = v_dip ? dm - SQ_CAP : dm + SQ_CAP; v_fb = this.sq_miss(v_b, dm, v_dip);
+      v_fa * v_fb > 0 ? v_b : (   // even the cap does not bring the curve to the knob
+        // false position, the stale end halved (Illinois): a handful of steps
+        v_k = 0;
+        while (
+          v_c = (v_a * v_fb - v_b * v_fa) / (v_fb - v_fa); v_fc = this.sq_miss(v_c, dm, v_dip);
+          v_fc * v_fb < 0 ? ( v_a = v_b; v_fa = v_fb; ) : v_fa *= 0.5;
+          v_b = v_c; v_fb = v_fc; v_k += 1;
+          abs(v_fc) >= SQ_TOL && v_k < 24;
+        );
+        v_b;
+      );
+    );
+  );
+);
+
 // ── the BAND DISPLAY (@gfx only; the spec's "Band display") ─────────────────
 // A drawer under the knobs (rk_drawer: Floatter grows the window, elsewhere it takes its room from the knobs, in the
 // ReaKit FX dock it pops over them). A dark graph, 20 Hz to 20 kHz on a log axis: the three band zones (LOW blue,
@@ -225,6 +312,10 @@ function eq3_gtargets() local(f2, f4, fl, fh) (
   eq3g_xL = exp(-2 * $pi * fl / srate); eq3g_xH = exp(-2 * $pi * fh / srate);
   eq3g_tL = tan($pi * fl / srate); eq3g_tH = tan($pi * fh / srate);
   eq3g_dm = slider8 ? slider3 : 0; eq3g_dl = slider7 ? slider1 : 0; eq3g_dh = slider9 ? slider5 : 0;
+  // SMOOTH's inside MID level, as recalc_gains has it: on the fixed curve the solved one (sq_solve, through this
+  // thread's own sqg.), for the sum and for MID drawn alone (LOW and HIGH at 0 dB, another solve); else the knob's
+  eq3g_di = eq3_curve >= 0.5 ? sqg.sq_solve(eq3g_dl, eq3g_dm, eq3g_dh, eq3g_tL, eq3g_tH) : eq3g_dm;
+  eq3g_da = eq3_curve >= 0.5 ? sqg.sq_solve(0, eq3g_dm, 0, eq3g_tL, eq3g_tH) : eq3g_dm;
 );
 
 // one stacked shelf edge's level in dB at the warped frequency om: two stages of A = 10^(db / 80) each; lo = 1 a
@@ -254,8 +345,8 @@ function eq3_resp(f) local(w, cw, sw, x, dr, di, d2, hlr, hli, hhr, hhi, lr, li,
     om = tan(w / 2);
     eq3_r_lo = eq3_shelf_db(om, eq3g_tL, eq3g_dl, 1);
     eq3_r_hi = eq3_shelf_db(om, eq3g_tH, eq3g_dh, 0);
-    eq3_r_md = eq3g_dm + eq3_shelf_db(om, eq3g_tL, -eq3g_dm, 1) + eq3_shelf_db(om, eq3g_tH, -eq3g_dm, 0);
-    eq3_r_sum = eq3g_dm + eq3_shelf_db(om, eq3g_tL, eq3g_dl - eq3g_dm, 1) + eq3_shelf_db(om, eq3g_tH, eq3g_dh - eq3g_dm, 0)
+    eq3_r_md = eq3g_da + eq3_shelf_db(om, eq3g_tL, -eq3g_da, 1) + eq3_shelf_db(om, eq3g_tH, -eq3g_da, 0);
+    eq3_r_sum = eq3g_di + eq3_shelf_db(om, eq3g_tL, eq3g_dl - eq3g_di, 1) + eq3_shelf_db(om, eq3g_tH, eq3g_dh - eq3g_di, 0)
               + 20 * log10(eq3g_o);
   );
 );
@@ -263,9 +354,10 @@ function eq3_resp(f) local(w, cw, sw, x, dr, di, d2, hlr, hli, hhr, hhi, lr, li,
 // the curves, again only when something they depend on changed
 function eq3_curves() local(i, ch, v) (
   ch = 0; i = 0;
-  loop(12,
+  loop(13,
     v = i == 0 ? slider1 : i == 1 ? slider2 : i == 2 ? slider3 : i == 3 ? slider4 : i == 4 ? slider5 : i == 5 ? slider6
-      : i == 6 ? slider7 : i == 7 ? slider8 : i == 8 ? slider9 : i == 9 ? slider10 : i == 10 ? eq3_filter : srate;
+      : i == 6 ? slider7 : i == 7 ? slider8 : i == 8 ? slider9 : i == 9 ? slider10 : i == 10 ? eq3_filter
+      : i == 11 ? srate : eq3_curve;
     eq3_ckm[i] !== v ? ( eq3_ckm[i] = v; ch = 1; );
     i += 1;
   );
@@ -487,6 +579,24 @@ function eq3_display(x, y, w, h, ev_lmb, ev_wheel)
   gfx_set(1, 1, 1, 0.18); gfx_rect(eq3_gx, eq3_gy, eq3_gw, eq3_gh, 0);
 );
 
+// a loaded state's curve, taken again over whatever the host left in slider16 (see @serialize)
+function eq3_curve_take() (
+  eq3_curve_put ? (
+    eq3_curve_put = 0;
+    eq3_curve != eq3_curve_srz ? ( eq3_curve = eq3_curve_srz; slider_automate(eq3_curve); );
+  );
+);
+// the audio thread's inside level for the MID knob's dm: dm itself on the 1.4 curve
+function sq_inside(dm, dl, dh) (
+  eq3_curve < 0.5 ? dm : (
+    dm !== sqk_dm || dl !== sqk_dl || dh !== sqk_dh || sq_tL !== sqk_tl || sq_tH !== sqk_th ? (
+      sqk_dm = dm; sqk_dl = dl; sqk_dh = dh; sqk_tl = sq_tL; sqk_th = sq_tH;
+      sqk_v = sqa.sq_solve(dl, dm, dh, sq_tL, sq_tH);
+    );
+    sqk_v;
+  );
+);
+
 function recalc_gains() (
   slider7 ? lVol = exp(slider1/cAmpDB) : lVol = 1;
   slider8 ? mVol = exp(slider3/cAmpDB) : mVol = 1;
@@ -494,15 +604,17 @@ function recalc_gains() (
   slider10 ? outVol = exp(slider6/cAmpDB) : outVol = 1;
   // SMOOTH: the MID level on the whole signal; the low shelf takes LOW from there to its own level, the high
   // shelf HIGH; each edge is two shelves in series with half its dB, so each stage's A = 10^(dB / 4 / 20)
-  sq_dm = slider8 ? slider3 : 0;
+  sq_dl_t = slider7 ? slider1 : 0; sq_dh_t = slider9 ? slider5 : 0;
+  sq_dm = sq_inside(slider8 ? slider3 : 0, sq_dl_t, sq_dh_t);
   sq_gm_t = exp(sq_dm / cAmpDB);
-  sq_AL_t = exp(((slider7 ? slider1 : 0) - sq_dm) / (4 * cAmpDB));
-  sq_AH_t = exp(((slider9 ? slider5 : 0) - sq_dm) / (4 * cAmpDB));
+  sq_AL_t = exp((sq_dl_t - sq_dm) / (4 * cAmpDB));
+  sq_AH_t = exp((sq_dh_t - sq_dm) / (4 * cAmpDB));
   sq_gL_t = sq_tL / sqrt(sq_AL_t);   // the shelves' state-variable cutoffs (a low shelf: tan / sqrt(A), a high one:
   sq_gH_t = sq_tH * sqrt(sq_AH_t);   // tan * sqrt(A)), so each turns half way exactly on its line
   eq3_fm_t = eq3_filter >= 0.5 ? 1 : 0;   // the FILTER switch: 0 CLASSIC, 1 SMOOTH (crossfaded in @sample)
 );
 
+MT_KA = 1 / 0.54119610; MT_KB = 1 / 1.30656296;   // 1/Q of a 4th-order Butterworth's two sections (the meter, mt_*)
 function recalc_freq() (
   srate > 0 ? (
     f2 = min(max(slider2, 1), srate * 0.49);
@@ -514,7 +626,58 @@ function recalc_freq() (
     // SMOOTH's shelves at the same two crossovers (their cutoffs also follow the gains: recalc_gains)
     sq_tL = tan($pi * freqLP / srate); sq_tH = tan($pi * freqHP / srate);
     sq_gL_t = sq_tL / sqrt(sq_AL_t); sq_gH_t = sq_tH * sqrt(sq_AH_t);
+    // and the level bars' meter split at them (mt_*, below): its sections' coefficients, a at 1/Q MT_KA, b at MT_KB
+    mt_a1La = 1 / (1 + sq_tL * (sq_tL + MT_KA)); mt_a2La = sq_tL * mt_a1La; mt_a3La = sq_tL * mt_a2La;
+    mt_a1Lb = 1 / (1 + sq_tL * (sq_tL + MT_KB)); mt_a2Lb = sq_tL * mt_a1Lb; mt_a3Lb = sq_tL * mt_a2Lb;
+    mt_a1Ha = 1 / (1 + sq_tH * (sq_tH + MT_KA)); mt_a2Ha = sq_tH * mt_a1Ha; mt_a3Ha = sq_tH * mt_a2Ha;
+    mt_a1Hb = 1 / (1 + sq_tH * (sq_tH + MT_KB)); mt_a2Hb = sq_tH * mt_a1Hb; mt_a3Hb = sq_tH * mt_a2Hb;
   );
+);
+
+// ── SMOOTH's level bars (1.5.0): a meter-only split of what SMOOTH puts out ──────────────────────────────────────
+// LOSER's split times the knobs is CLASSIC's sound itself, so there its bars show the bands as they play. On SMOOTH
+// it is not: a bar moved by exactly its knob, whatever the shelves did to the band (5.7 dB off at worst). SMOOTH's
+// bars measure its OUTPUT instead, through a split made only for them: 48 dB per octave Linkwitz-Riley at the two
+// crossovers (a 4th-order Butterworth twice: four state-variable sections with 1/Q MT_KA, MT_KB, MT_KA, MT_KB).
+// The high line first: above it is HIGH, and what is below is split again at the low line into LOW and MID. The
+// first section at a line gives both its sides (mt_split), so 14 sections a channel (mt_bands). They run only on
+// SMOOTH and only while the display shows (@sample), follow the crossovers' settings without a glide, and never
+// touch the sound.
+function mt_lp(x, a1, a2, a3) instance(ic1, ic2) local(v1, v2, v3) (
+  v3 = x + cDenorm - ic2; v1 = a1 * ic1 + a2 * v3; v2 = ic2 + a2 * ic1 + a3 * v3;
+  ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+  v2;
+);
+function mt_hp(x, a1, a2, a3, k) instance(ic1, ic2) local(v1, v2, v3) (
+  v3 = x + cDenorm - ic2; v1 = a1 * ic1 + a2 * v3; v2 = ic2 + a2 * ic1 + a3 * v3;
+  ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+  x - k * v1 - v2;
+);
+// a section's low side; its high side is left in hi
+function mt_split(x, a1, a2, a3, k) instance(ic1, ic2, hi) local(v1, v2, v3) (
+  v3 = x + cDenorm - ic2; v1 = a1 * ic1 + a2 * v3; v2 = ic2 + a2 * ic1 + a3 * v3;
+  ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+  hi = x - k * v1 - v2;
+  v2;
+);
+// one channel: x split into this.lo, this.md and this.hi, each section with its own memory
+function mt_bands(x) instance(lo, md, hi, h1, h2, h3, h4, g2, g3, g4, l1, l2, l3, l4, m2, m3, m4) local(y) (
+  // the high line: its first section's two sides, then three more sections on each
+  y = h1.mt_split(x, mt_a1Ha, mt_a2Ha, mt_a3Ha, MT_KA);
+  hi = h2.mt_hp(h1.hi, mt_a1Hb, mt_a2Hb, mt_a3Hb, MT_KB);
+  hi = h3.mt_hp(hi, mt_a1Ha, mt_a2Ha, mt_a3Ha, MT_KA);
+  hi = h4.mt_hp(hi, mt_a1Hb, mt_a2Hb, mt_a3Hb, MT_KB);
+  y = g2.mt_lp(y, mt_a1Hb, mt_a2Hb, mt_a3Hb);
+  y = g3.mt_lp(y, mt_a1Ha, mt_a2Ha, mt_a3Ha);
+  y = g4.mt_lp(y, mt_a1Hb, mt_a2Hb, mt_a3Hb);
+  // the low line, on what is below the high one
+  lo = l1.mt_split(y, mt_a1La, mt_a2La, mt_a3La, MT_KA);
+  md = m2.mt_hp(l1.hi, mt_a1Lb, mt_a2Lb, mt_a3Lb, MT_KB);
+  md = m3.mt_hp(md, mt_a1La, mt_a2La, mt_a3La, MT_KA);
+  md = m4.mt_hp(md, mt_a1Lb, mt_a2Lb, mt_a3Lb, MT_KB);
+  lo = l2.mt_lp(lo, mt_a1Lb, mt_a2Lb, mt_a3Lb);
+  lo = l3.mt_lp(lo, mt_a1La, mt_a2La, mt_a3La);
+  lo = l4.mt_lp(lo, mt_a1Lb, mt_a2Lb, mt_a3Lb);
 );
 
 SQ_K = sqrt(2);     // the shelves' damping, 1/Q at Q 0.707: the steepest shelf with no bump past its level
@@ -525,6 +688,9 @@ xLP = xLP_t; xHP = xHP_t;   // the crossovers start where they are set; later mo
 recalc_gains();
 sq_gL = sq_gL_t; sq_gH = sq_gH_t;   // SMOOTH's shelves start where they are set
 sq_gm = sq_AL = sq_AH = 1;          // and its levels ease in from unity, as CLASSIC's do
+sq_dmS = sq_dlS = sq_dhS = 0;       // the same for the fixed curve, whose glide runs in dB (@sample)
+sq_tLS = sq_tL; sq_tHS = sq_tH;
+eq3_cv1 = eq3_curve >= 0.5 ? 1 : 0;   // the curve the audio thread plays by (taken in @block)
 sq_live = 1;                        // the first samples compute the coefficients (@sample)
 EQ3_KEEP_T = 0.3;   // the FILTER keeper's watch before a join (s): longer than REAPER's anticipative render-ahead (@block)
 
@@ -540,6 +706,7 @@ function sq_shelf_hi(x) instance(ic1, ic2) local(v1, v2, v3) (
   ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
   sq_m0H * x + sq_m1H * v1 + sq_m2H * v2;
 );
+function sq_scale(k) instance(ic1, ic2) ( ic1 *= k; ic2 *= k; );   // a stage's memory, for a signal k times as loud
 eq3_fm = eq3_fm_t;           // the filter a copy is loaded on plays at once; a later switch crossfades
 cf_last2 = slider2; cf_last4 = slider4;   // @block recomputes the crossovers when these move
 
@@ -572,6 +739,7 @@ eq3_cc[3] = md_lr; eq3_cc[4] = md_lg; eq3_cc[5] = md_lb;
 eq3_cc[6] = hi_lr; eq3_cc[7] = hi_lg; eq3_cc[8] = hi_lb;
 
 @serialize
+eq3_srz_rd = file_avail(0) > 0;   // reading SAVED data (a new copy has none, nor has a preset of sliders alone)
 
 // Play-state enable toggles (persist across sessions)
 file_var(0, rk_ps_en_play);
@@ -580,8 +748,21 @@ file_var(0, rk_ps_en_stop);
 file_var(0, rk_ps_inited);
 rkth_self_serialize();   // the theme this instance painted itself (no bridge), appended last
 rkth_text_serialize();   // the TEXT and TYPEFACE rows (rk_theme), LAST: older states end above
+// SMOOTH's curve (1.5.0; slider16), below everything written before it. A state saved before 1.5.0 ends above, so it
+// keeps the 1.4 curve (0): that copy's sound. The saved value is the authority here, whichever order the host puts
+// the sliders and this section back in and whatever it does with a slider its state has no value for: it is taken
+// once more in the next @slider / @block (eq3_curve_take). Saved again before that (an undo point), what was read
+// goes back into the file, not what the slider holds in between.
+file_avail(0) < 0 ? (
+  !eq3_curve_put ? eq3_curve_srz = eq3_curve >= 0.5 ? 1 : 0;
+  file_var(0, eq3_curve_srz);
+) : eq3_srz_rd ? (
+  file_avail(0) > 0 ? ( file_var(0, eq3_curve_srz); eq3_curve_srz = eq3_curve_srz >= 0.5 ? 1 : 0; ) : eq3_curve_srz = 0;
+  eq3_curve = eq3_curve_srz; eq3_curve_put = 1;
+);
 
 @slider
+eq3_curve_take();
 recalc_gains();
 rk_link_on_slider();
 rkth_local_off = eq3_native;   // NATIVE restored (rk_theme's hidden-slider pattern)
@@ -621,13 +802,37 @@ eq3_lg >= 1 && eq3_lg <= 16 && eq3_lg != rk_link_in ? (
   rk_link_pull();
 );
 eq3_lg >= 1 && eq3_lg <= 16 && eq3_lg == rk_link_in ? gmem[rk_link_base + (eq3_lg - 1) * 64 + 61] = time_precise();
-recalc_gains();   // every block (4 exp): GUI, automation and link pulls alike
+eq3_curve_take();
+// The curve the audio thread plays by (eq3_cv1) changes here only, between two blocks: a preset loaded on a copy from
+// 1.4, or one of its states on a new copy. The two curves keep MID's level on different sides of the shelves and
+// glide in different units, so the switch hands both over as they stand: the dB glide starts from where the 1.4 one
+// is (back the other way its values are already current), and the shelves' memory is rescaled to the signal they
+// are fed from now on (with MID's level, or without it). From there the levels glide to the new curve as to any
+// other setting.
+(eq3_curve >= 0.5 ? 1 : 0) != eq3_cv1 ? (
+  eq3_cv1 = eq3_curve >= 0.5 ? 1 : 0;
+  eq3_cv1 ? (
+    sq_dmS = log(sq_gm) * cAmpDB;
+    sq_dlS = sq_dmS + log(sq_AL) * 4 * cAmpDB; sq_dhS = sq_dmS + log(sq_AH) * 4 * cAmpDB;
+    sq_tLS = sq_gL * sqrt(sq_AL); sq_tHS = sq_gH / sqrt(sq_AH);
+    sq_rs = 1 / sq_gm;
+  ) : sq_rs = sq_gm;
+  sq_l1L.sq_scale(sq_rs); sq_l2L.sq_scale(sq_rs); sq_h1L.sq_scale(sq_rs); sq_h2L.sq_scale(sq_rs);
+  sq_l1R.sq_scale(sq_rs); sq_l2R.sq_scale(sq_rs); sq_h1R.sq_scale(sq_rs); sq_h2R.sq_scale(sq_rs);
+  sq_live = 1;
+);
+// the crossovers first: the fixed curve's inside level (recalc_gains) is solved for where the lines are
 (slider2 != cf_last2 || slider4 != cf_last4) ? (
   cf_last2 = slider2; cf_last4 = slider4;
   recalc_freq();
 );
+recalc_gains();   // every block (4 exp): GUI, automation and link pulls alike
 // SMOOTH's glides wake when a target moved (@sample puts them back to rest once all have landed)
-sq_gm !== sq_gm_t || sq_AL !== sq_AL_t || sq_AH !== sq_AH_t || sq_gL !== sq_gL_t || sq_gH !== sq_gH_t ? sq_live = 1;
+eq3_cv1 ? (
+  sq_dmS !== sq_dm || sq_dlS !== sq_dl_t || sq_dhS !== sq_dh_t || sq_tLS !== sq_tL || sq_tHS !== sq_tH ? sq_live = 1;
+) : (
+  sq_gm !== sq_gm_t || sq_AL !== sq_AL_t || sq_AH !== sq_AH_t || sq_gL !== sq_gL_t || sq_gH !== sq_gH_t ? sq_live = 1;
+);
 rk_ps_update_block();  // block-rate play-state decode (rk_playstate.jsfx-inc)
 
 // NATIVE (for all six) followed while audio runs too, so an instance that is off screen keeps
@@ -660,29 +865,59 @@ eq3_c1 = sl1*sm_lVol + (spl1 - sl1 - sh1)*sm_mVol + sh1*sm_hVol;
 // ── SMOOTH: stacked shelves (EON) ─────────────────────────────────────────
 // The MID level on the whole signal, then two low shelves at the low line (LOW from there to its own level) and two
 // high shelves at the high line. Levels and cutoffs glide over 5 ms, as CLASSIC's do; a level within 1e-9 of its
-// target lands on it, so with every band at 0 dB the output is the input exactly.
+// target lands on it, so with every band at 0 dB the output is the input exactly. Two glides: the 1.4 curve's (the
+// gains themselves ease, a copy from 1.4 exactly as it was) and the fixed curve's (the levels ease in dB).
 // Only while something moves (sq_live, set by @block when a target changes): at rest every value sits exactly on its
 // target and the coefficients are what this would compute again, so skipping it changes nothing but the cost.
 sq_live ? (
-  sq_gm += (sq_gm_t - sq_gm) * sm_coeff; abs(sq_gm_t - sq_gm) < sq_snap ? sq_gm = sq_gm_t;
-  sq_AL += (sq_AL_t - sq_AL) * sm_coeff; abs(sq_AL_t - sq_AL) < sq_snap ? sq_AL = sq_AL_t;
-  sq_AH += (sq_AH_t - sq_AH) * sm_coeff; abs(sq_AH_t - sq_AH) < sq_snap ? sq_AH = sq_AH_t;
-  sq_gL += (sq_gL_t - sq_gL) * sm_coeff; abs(sq_gL_t - sq_gL) < sq_snap ? sq_gL = sq_gL_t;
-  sq_gH += (sq_gH_t - sq_gH) * sm_coeff; abs(sq_gH_t - sq_gH) < sq_snap ? sq_gH = sq_gH_t;
+  eq3_cv1 ? (
+    // the fixed curve (1.5.0): the three levels glide in dB and the two corners as they are, and the shelves follow,
+    // so on the way a band a knob does not belong to keeps its level (LOW is MID's level times its shelves': in dB
+    // the two moves cancel at every step; eased as gains they did not, and a tone there jumped for a few ms)
+    sq_dmS += (sq_dm - sq_dmS) * sm_coeff; abs(sq_dm - sq_dmS) < sq_snap ? sq_dmS = sq_dm;
+    sq_dlS += (sq_dl_t - sq_dlS) * sm_coeff; abs(sq_dl_t - sq_dlS) < sq_snap ? sq_dlS = sq_dl_t;
+    sq_dhS += (sq_dh_t - sq_dhS) * sm_coeff; abs(sq_dh_t - sq_dhS) < sq_snap ? sq_dhS = sq_dh_t;
+    sq_tLS += (sq_tL - sq_tLS) * sm_coeff; abs(sq_tL - sq_tLS) < sq_snap ? sq_tLS = sq_tL;
+    sq_tHS += (sq_tH - sq_tHS) * sm_coeff; abs(sq_tH - sq_tHS) < sq_snap ? sq_tHS = sq_tH;
+    sq_gm = exp(sq_dmS / cAmpDB);
+    sq_AL = exp((sq_dlS - sq_dmS) / (4 * cAmpDB)); sq_AH = exp((sq_dhS - sq_dmS) / (4 * cAmpDB));
+    sq_gL = sq_tLS / sqrt(sq_AL); sq_gH = sq_tHS * sqrt(sq_AH);
+  ) : (
+    sq_gm += (sq_gm_t - sq_gm) * sm_coeff; abs(sq_gm_t - sq_gm) < sq_snap ? sq_gm = sq_gm_t;
+    sq_AL += (sq_AL_t - sq_AL) * sm_coeff; abs(sq_AL_t - sq_AL) < sq_snap ? sq_AL = sq_AL_t;
+    sq_AH += (sq_AH_t - sq_AH) * sm_coeff; abs(sq_AH_t - sq_AH) < sq_snap ? sq_AH = sq_AH_t;
+    sq_gL += (sq_gL_t - sq_gL) * sm_coeff; abs(sq_gL_t - sq_gL) < sq_snap ? sq_gL = sq_gL_t;
+    sq_gH += (sq_gH_t - sq_gH) * sm_coeff; abs(sq_gH_t - sq_gH) < sq_snap ? sq_gH = sq_gH_t;
+  );
   sq_a1L = 1 / (1 + sq_gL * (sq_gL + SQ_K)); sq_a2L = sq_gL * sq_a1L; sq_a3L = sq_gL * sq_a2L;
   sq_a1H = 1 / (1 + sq_gH * (sq_gH + SQ_K)); sq_a2H = sq_gH * sq_a1H; sq_a3H = sq_gH * sq_a2H;
   sq_m1L = SQ_K * (sq_AL - 1); sq_m2L = sq_AL * sq_AL - 1;                                   // low shelf
   sq_m0H = sq_AH * sq_AH; sq_m1H = SQ_K * (1 - sq_AH) * sq_AH; sq_m2H = 1 - sq_AH * sq_AH;   // high shelf
   // all landed (exact compares: EEL2's == has a dead zone): rest from the next sample
-  sq_gm === sq_gm_t && sq_AL === sq_AL_t && sq_AH === sq_AH_t && sq_gL === sq_gL_t && sq_gH === sq_gH_t ? sq_live = 0;
+  eq3_cv1 ? (
+    sq_dmS === sq_dm && sq_dlS === sq_dl_t && sq_dhS === sq_dh_t && sq_tLS === sq_tL && sq_tHS === sq_tH ? sq_live = 0;
+  ) : (
+    sq_gm === sq_gm_t && sq_AL === sq_AL_t && sq_AH === sq_AH_t && sq_gL === sq_gL_t && sq_gH === sq_gH_t ? sq_live = 0;
+  );
 );
-eq3_s0 = sq_h2L.sq_shelf_hi(sq_h1L.sq_shelf_hi(sq_l2L.sq_shelf_lo(sq_l1L.sq_shelf_lo(spl0 * sq_gm))));
-eq3_s1 = sq_h2R.sq_shelf_hi(sq_h1R.sq_shelf_hi(sq_l2R.sq_shelf_lo(sq_l1R.sq_shelf_lo(spl1 * sq_gm))));
-// the band levels for the display (only while it shows): LOSER's split of the input, each band after its gain
+// MID's level: on the fixed curve AFTER the shelves, whose memory then holds the plain input and has nothing to
+// re-settle when that level moves; on the 1.4 curve before them, as it was (a gain of exactly 1 changes no bit)
+sq_gi = eq3_cv1 ? 1 : sq_gm; sq_go = eq3_cv1 ? sq_gm : 1;
+eq3_s0 = sq_h2L.sq_shelf_hi(sq_h1L.sq_shelf_hi(sq_l2L.sq_shelf_lo(sq_l1L.sq_shelf_lo(spl0 * sq_gi)))) * sq_go;
+eq3_s1 = sq_h2R.sq_shelf_hi(sq_h1R.sq_shelf_hi(sq_l2R.sq_shelf_lo(sq_l1R.sq_shelf_lo(spl1 * sq_gi)))) * sq_go;
+// the band levels for the display (only while it shows). CLASSIC: LOSER's split of the input, each band after its
+// gain. SMOOTH: its output through the meter's split (mt_*, @init).
 eq3_lv_on ? (
-  eq3_lvl = max(max(abs(sl0 * sm_lVol), abs(sl1 * sm_lVol)), eq3_lvl * eq3_rel);
-  eq3_lvm = max(max(abs((spl0 - sl0 - sh0) * sm_mVol), abs((spl1 - sl1 - sh1) * sm_mVol)), eq3_lvm * eq3_rel);
-  eq3_lvh = max(max(abs(sh0 * sm_hVol), abs(sh1 * sm_hVol)), eq3_lvh * eq3_rel);
+  eq3_fm_t ? (
+    mt_L.mt_bands(eq3_s0); mt_R.mt_bands(eq3_s1);
+    eq3_lvl = max(max(abs(mt_L.lo), abs(mt_R.lo)), eq3_lvl * eq3_rel);
+    eq3_lvm = max(max(abs(mt_L.md), abs(mt_R.md)), eq3_lvm * eq3_rel);
+    eq3_lvh = max(max(abs(mt_L.hi), abs(mt_R.hi)), eq3_lvh * eq3_rel);
+  ) : (
+    eq3_lvl = max(max(abs(sl0 * sm_lVol), abs(sl1 * sm_lVol)), eq3_lvl * eq3_rel);
+    eq3_lvm = max(max(abs((spl0 - sl0 - sh0) * sm_mVol), abs((spl1 - sl1 - sh1) * sm_mVol)), eq3_lvm * eq3_rel);
+    eq3_lvh = max(max(abs(sh0 * sm_hVol), abs(sh1 * sm_hVol)), eq3_lvh * eq3_rel);
+  );
 );
 
 // the FILTER switch: both run all the time and the output crossfades over 10 ms, so a switch (by hand or
