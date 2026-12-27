@@ -1,5 +1,5 @@
 -- @description EON Floatter
--- @version 1.0.13
+-- @version 1.0.14
 -- @author EON Studios
 -- @about
 --   Opens every EON plugin's floating window at the size EON designed for it,
@@ -43,7 +43,7 @@
 
 local r = reaper
 
-local VERSION   = "1.0.13"   -- shown in the panel; keep with @version above (deploy_floatter.sh checks the two agree)
+local VERSION   = "1.0.14"   -- shown in the panel; keep with @version above (deploy_floatter.sh checks the two agree)
 local EXT_D     = "EON_FloatSize"      -- captures / scale / global (the keys the pair used)
 local EXT_F     = "EON_Floatter"       -- this script's own state
 -- ⚠ Mirrored in rk_lua_core.lua (core.ALIVE_FLOATTER_*) for the Kit Bridge,
@@ -355,6 +355,7 @@ local SIZES = {
   ["Saturation_ReaKit"] = { w = 300, h = 320, gfx_w = 220, gfx_h = 320 },
   ["StereoWidth_ReaKit"] = { w = 333, h = 305, gfx_w = 200, gfx_h = 280 },
   ["ExpressBus_ReaKit"] = { w = 726, h = 261, gfx_w = 420, gfx_h = 850 },
+  ["Spice"] = { w = 660, h = 696, gfx_w = 384, gfx_h = 696 },
   ["4BandEQ_ReaKit"] = { w = 564, h = 469, gfx_w = 200, gfx_h = 600 },
   ["DirtSqueeze_ReaKit"] = { w = 489, h = 200, gfx_w = 420, gfx_h = 200 },
   -- EON SIZES END
@@ -815,6 +816,27 @@ local DRW_MAX     = 64
 W.DRAWER_GAP = 8               -- ticks between two resizes of one window (the Kit Bridge's rate limit)
 W.dr_tick, W.dr_pub, W.dr_beat = 0, nil, -1
 
+-- The shared memories the served list and the heartbeat go to. Most plugins share one; a paid plugin has its own (the
+-- `options:gmem=` line of its file) and can read no other, so what it has to know is written there too. The first is
+-- the one this script stays attached to: the rest of the script reads there.
+-- A paid plugin's memory is written only once a window of that plugin is there (W.drw_on, then for as long as this script
+-- runs): with none, this script never lets go of the first. REAPER empties a memory nobody is attached to, and between
+-- two projects this script can be the only one: the picked look (rk_theme's cells 2649..2757: theme, knob styles, meter
+-- face, NATIVE), which the next new plugin wears, would go. When it does leave, it takes those cells along and puts them
+-- back if the memory came back empty (its own version cell, DRW + 1, reads 0). Outside review, 2026-12-26.
+W.DRW_MEMS = { "Swing_Media_Transfer", ["Spice"] = "ReaKitSpice" }     -- by the plugin's key, as SIZES
+W.drw_on = {}
+function W.drw_write(fn)
+  if next(W.drw_on) then
+    local had, look = r.gmem_read(DRW + 1), {}
+    for i = 0, 108 do look[i] = r.gmem_read(2649 + i) end
+    for m in pairs(W.drw_on) do r.gmem_attach(m); fn() end
+    r.gmem_attach(W.DRW_MEMS[1])
+    if had ~= 0 and r.gmem_read(DRW + 1) == 0 then for i = 0, 108 do r.gmem_write(2649 + i, look[i]) end end
+  end
+  fn()
+end
+
 local function drawer_px(d) return round(d.h * (W.scale_now())) end
 
 -- The drawer's room, grown with the window (rk_drawer's rkdr_share is room_in: keep the two in step). With F the
@@ -863,6 +885,11 @@ end
 -- as not folded.
 local SIDE = {
   ["4BandEQ_ReaKit"] = { param = 26, name = "Graph folded" },   -- slider27 eq4_fold
+  -- slider15 sp_fold (Spice, 2026-12-26): its side panel (the cuts' graph, INPUT, MIX, HQ), away in a new copy. An
+  -- older Spice has no such slider: "not folded", its window stays as it is.
+  -- grow: its column is drawn to the window's height, so a window sized by hand gets room for the panel at THAT size
+  -- (side_serve) and the column keeps its own.
+  ["Spice"] = { param = 14, name = "Panel folded", grow = true },
 }
 
 -- The fold, read off the plugin's slider: nil when the record's FX cannot be read, 0 = the graph shows, else the
@@ -901,6 +928,15 @@ function W.side_size(e, w, h, src)
     if fw then return fw, fh, true, math.max(0, round(w) - fw), true end
   end
   return sw, h, sfold, scut, false
+end
+
+-- What the fold took off this window, at the height h it has now (nil: not known). The panel of a plugin with `grow`
+-- is as wide as the window is tall, so one folded at e.sf_ch and made taller or shorter by hand since needs that much
+-- more or less (outside review, 2026-12-26).
+function W.side_cut(e, sd, h)
+  local cut, ch = e.sf_cut, e.sf_ch
+  if cut and sd.grow and (ch or 0) > 0 and ch ~= h then cut = round(cut * h / ch) end
+  return cut
 end
 
 -- What this key should be sized to: yours first, then EON's. Both are the
@@ -971,7 +1007,7 @@ local function apply(e, w, h, src)
   local add, open = W.drawer_add(e, h)
   if not L.set_canvas(e.hwnd, e.canvas, sw, h + add) then return false end
   if DRAWERS[e.key] then e.dr_grown, e.dr_last = add, open end
-  if sfold ~= nil then e.sf_on, e.sf_last, e.sf_cut = sfold, sfold, sfold and scut or nil end
+  if sfold ~= nil then e.sf_on, e.sf_last, e.sf_cut, e.sf_ch = sfold, sfold, sfold and scut or nil, round(h) end
   -- a folded width set from a scaled number: side_serve fits it once (not your folded size: that is exact)
   e.sf_fit, e.sf_fw = (sfold and not exact) and W.dr_tick or nil, nil
   w = sw
@@ -988,7 +1024,7 @@ end
 -- declares a taller @gfx, and a fresh window of one opens at that: GainKit's at 450 x 900 (489 x 900 on the canvas,
 -- the float's minimum width), which against the short copy's 540 never read as fresh, so it kept that height. The
 -- Filter's long view (2026-10-09): its tall copy's @gfx is 260 x 588 (the bundle's .dev_tests/gk_tall_sync.py).
-local TALL_GFX_H = { ["ChannelTool_ReaKit"] = 900, ["Filter_ReaKit"] = 588, ["Quezy_ReaKit"] = 1944 }
+local TALL_GFX_H = { ["ChannelTool_ReaKit"] = 900, ["Filter_ReaKit"] = 588, ["Quezy_ReaKit"] = 1944, ["Spice"] = 1032 }
 local function learn_scale(e, rc)
   local ship = SIZES[e.key]
   if not ship or not rc then return nil end
@@ -1272,17 +1308,18 @@ function W.side_serve(e, sd, list)
   if folded then
     local fw = L.get_fold(e.key)                       -- your folded width, when one was captured
     nw = math.max(40, math.min(fw or want, c.w))
-    e.sf_cut = c.w - nw
+    e.sf_cut, e.sf_ch = c.w - nw, c.h
   else
     -- what the fold took is given back; a window first met folded (a reopened project) goes to the size this
     -- plugin's windows are set to
-    local add = e.sf_cut
+    local add = W.side_cut(e, sd, c.h)
     if not add or add <= 0 then
-      local w = W.effective(e.key)
+      local w, wh = W.effective(e.key)
+      if w and sd.grow and (wh or 0) > 0 then w = w * c.h / wh end
       add = w and (round(w) - c.w) or 0
     end
     nw = c.w + math.max(0, add)
-    e.sf_cut = nil
+    e.sf_cut, e.sf_ch = nil, nil
   end
   if nw ~= c.w and not L.set_canvas(e.hwnd, e.canvas, nw, c.h) then return end
   e.sf_on, e.sf_at = folded, W.dr_tick
@@ -1305,25 +1342,31 @@ function W.drawers()
       if d and not W.quiet_q[a] and #list < DRW_MAX * 2 then W.drawer_serve(e, d, list) end
       local sd = e.key and SIDE[e.key]
       if sd and not W.quiet_q[a] and #list < DRW_MAX * 2 then W.side_serve(e, sd, list) end
+      local m = e.key and W.DRW_MEMS[e.key]
+      if m and not W.drw_on[m] then W.drw_on[m], W.dr_pub = true, nil end     -- its first window: written this pass
     end
   end
+  -- The list and the heartbeat go out TOGETHER, on a change and once a second. A script holds one gmem at a time,
+  -- and REAPER drops one that nobody holds: writing the second memory lets go of the first, which comes back empty
+  -- when no plugin is on it. With only the heartbeat rewritten the list stayed empty (measured 2026-12-26).
   local key = table.concat(list, " ")
-  if key ~= W.dr_pub then
-    W.dr_pub = key
-    for i, v in ipairs(list) do r.gmem_write(DRW + DRW_PAIRS + i - 1, v) end
-    r.gmem_write(DRW + 2, #list // 2)                                 -- the count last
-  end
   local t = os.time()
-  if t ~= W.dr_beat then
-    W.dr_beat = t
-    r.gmem_write(DRW + 1, DRW_VERSION)
-    r.gmem_write(DRW, on and t or 0)
+  if key ~= W.dr_pub or t ~= W.dr_beat then
+    W.dr_pub, W.dr_beat = key, t
+    W.drw_write(function()
+      for i, v in ipairs(list) do r.gmem_write(DRW + DRW_PAIRS + i - 1, v) end
+      r.gmem_write(DRW + 2, #list // 2)                               -- the count after its pairs
+      r.gmem_write(DRW + 1, DRW_VERSION)
+      r.gmem_write(DRW, on and t or 0)
+    end)
   end
 end
 
 function W.drawers_stop()
-  r.gmem_write(DRW, 0)
-  r.gmem_write(DRW + 2, 0)
+  W.drw_write(function()
+    r.gmem_write(DRW, 0)
+    r.gmem_write(DRW + 2, 0)
+  end)
 end
 
 -- ── Passes ───────────────────────────────────────────────────────────────────
@@ -1492,7 +1535,7 @@ function W.capture(e)
   if sd and S.enabled() and (W.side_want(e, sd) or 0) > 0 then
     L.set_fold(e.key, rc.w, rc.h)
     if e.sf_on and (e.sf_cut or 0) > 0 then
-      sadd = e.sf_cut
+      sadd = W.side_cut(e, sd, rc.h)
     else
       if not L.get_capture(e.key) then
         local ew = W.eon_size(e.key)

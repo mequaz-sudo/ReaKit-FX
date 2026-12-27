@@ -5,7 +5,8 @@
 -- inside an FX container counts for its track. It also does what the free plugins' EMBED row asks:
 -- shows that plugin in the mixer strip, in the track panel or in neither, and opens new copies of
 -- the seven there; and what the long-view arrow on a GainKit's or a Filter's strip asks: swaps that
--- plugin for its tall copy, or back (LONG VIEW, below).
+-- plugin for its tall copy, or back (LONG VIEW, below). A paid plugin's EMBED word (Spice) asks for
+-- one thing more, which REAPER's own menu cannot do: its strip in the mixer AND the track panel.
 --
 -- A background script: run it once to start, run it again to stop. It costs one pass over the
 -- tracks every 0.3 s and writes only when something changed.
@@ -449,20 +450,13 @@ local function actions()
   return act
 end
 
-local function move(ti, pos, mode)
-  local tr = ti == -1 and r.GetMasterTrack(0) or r.GetTrack(0, ti)
-  if not tr or not is_seven(tr, pos) then return end
-  -- the row is in the plugin's own (floating) window, so the plugin that asked has it open: a
-  -- plugin that took its place before this ran (a tab switch, a move) is left alone (the outside
-  -- review, round 2)
-  if not r.TrackFX_GetOpen(tr, pos) then return end
-  local guid = r.TrackFX_GetFXGUID(tr, pos)
-  local cur = guid and wak2(tr, guid)
-  if not cur then return end
-  local want = mode == 1 and 2 or mode == 2 and 1 or 0
-  if cur % 4 == want then return end
+-- The plugin goes where `want` says (the WAK bits: 0 nowhere, 1 the track panel, 2 the mixer, 3 both): with REAPER's
+-- own two actions when it is the focused one, else through the WAK line in the track's saved text. BOTH is the saved
+-- text's alone: REAPER's actions and menus put a plugin in one panel OR the other (wiki 6.15), so 3 never fires them.
+-- Only the paid plugins ask for 3 (DOCK.paid, below); the free plugins' row asks for 0, 1 or 2, as it always did.
+function DOCK.place(tr, ti, pos, guid, want, label)
   r.Undo_BeginBlock()
-  if r.GetTouchedOrFocusedFX then
+  if want ~= 3 and r.GetTouchedOrFocusedFX then
     local rv, ftr, fitem, _, ffx = r.GetTouchedOrFocusedFX(1)
     if rv and ftr == ti and fitem == -1 and ffx == pos then
       local a = actions()
@@ -475,7 +469,23 @@ local function move(ti, pos, mode)
     end
   end
   if (wak2(tr, guid) or 0) % 4 ~= want then set_wak2(tr, guid, want) end
-  r.Undo_EndBlock("ReaKit FX: embed " .. (mode == 1 and "in the mixer" or mode == 2 and "in the track panel" or "off"), -1)
+  r.Undo_EndBlock(label, -1)
+end
+
+local function move(ti, pos, mode)
+  local tr = ti == -1 and r.GetMasterTrack(0) or r.GetTrack(0, ti)
+  if not tr or not is_seven(tr, pos) then return end
+  -- the row is in the plugin's own (floating) window, so the plugin that asked has it open: a
+  -- plugin that took its place before this ran (a tab switch, a move) is left alone (the outside
+  -- review, round 2)
+  if not r.TrackFX_GetOpen(tr, pos) then return end
+  local guid = r.TrackFX_GetFXGUID(tr, pos)
+  local cur = guid and wak2(tr, guid)
+  if not cur then return end
+  local want = mode == 1 and 2 or mode == 2 and 1 or 0
+  if cur % 4 == want then return end
+  DOCK.place(tr, ti, pos, guid, want,
+             "ReaKit FX: embed " .. (mode == 1 and "in the mixer" or mode == 2 and "in the track panel" or "off"))
 end
 
 -- DOCK (mode 4): a double-click on one of the seven's names (rk_theme's rkth_dock_name; the user, 2026-10-03:
@@ -536,9 +546,16 @@ local NL = "\n"
 -- hand-over publishes (rk_handoff.jsfx-inc: kind * 100 + its state layout's version, the plugin's rk_ho_init).
 -- Quezy (2026-10-31): its simple mode's strip is the tall copy; ho = 0, no hand-over (its state is far bigger than a
 -- slot), so stop = true holds its swap while the song plays (a copy starting from rest would click) and does it at the stop.
+-- Spice (2026-12-26): the tall copy is its strip with the filters' graph open. It lives in a memory of its own, so its
+-- request, its hand-over's slots and the wait mark are there: seg, and the slots' own size (st cells, the plugin's
+-- RKHO_STRIDE). add = what the tall face has more than the short one, per pixel of the strip's width: the
+-- strip grows by that much, whatever room the short face had, and the upper part of the tall face stays as it was
+-- (FIT.more); tall = the tall face's height per pixel of its width.
 local LONG = { ["channeltool_reakit.jsfx"] = { name = "GainKit", k = 900 / 540, ho = 102 },
                ["filter_reakit.jsfx"]      = { name = "Filter",  k = 588 / 283, ho = 201 },
-               ["quezy_reakit.jsfx"]       = { name = "Quezy",   k = 1944 / 534, ho = 0, stop = true, self = true } }
+               ["quezy_reakit.jsfx"]       = { name = "Quezy",   k = 1944 / 534, ho = 0, stop = true, self = true },
+               ["spice.jsfx"]              = { name = "Spice",   k = 1032 / 696, ho = 302, add = (1032 - 696) / 384, tall = 1032 / 384,
+                                               seg = "ReaKitSpice", st = 2048, say = { "filters open", "filters shut" } } }
 local function long_kind(tr, f)                 -- the file name whole (its folders cut off), case-folded, looked up
   local ok, id = r.TrackFX_GetNamedConfigParm(tr, f, "fx_ident")
   return ok and LONG[(id:gsub("^.*[/\\]", "")):lower()] or nil
@@ -725,15 +742,15 @@ function FIT.list(tr)
       local y, x0, x1 = d.T + math.floor((d.B - d.T) * f), nil, nil
       for x = d.L + 1, d.R - 1, 2 do if r.GetTrackFromPoint(x, y) == tr then x0 = x0 or x; x1 = x end end
       if x0 then
-        local x, L, past = math.floor((x0 + x1) / 2), { emb = {}, row = {} }, 0
+        local x, L, past = math.floor((x0 + x1) / 2), { emb = {}, row = {}, at = {}, x0 = x0, x1 = x1 }, 0
         for yy = d.T, d.B do
           local t, info = r.GetThingFromPoint(x, yy)
           info = t == tr and info or ""
           local n = info:match("^mcp%.fxembed (%d+)")
           local m = info:match("^mcp%.fxlist (%d+) fx:")
-          if n then L.emb[tonumber(n)] = (L.emb[tonumber(n)] or 0) + 1 end
+          if n then L.emb[tonumber(n)] = (L.emb[tonumber(n)] or 0) + 1; L.at[tonumber(n)] = L.at[tonumber(n)] or yy end
           if m then L.row[tonumber(m)] = (L.row[tonumber(m)] or 0) + 1 end
-          if info:find("^mcp%.fxembed") or info:find("^mcp%.fxlist") then L.bot, past = yy, 0
+          if info:find("^mcp%.fxembed") or info:find("^mcp%.fxlist") then L.bot, past = yy, 0; L.top = L.top or yy
           elseif L.bot then past = past + 1; if past > 60 then break end end
         end
         return L.bot and L or nil
@@ -748,6 +765,82 @@ function FIT.under(L, k)                        -- the px the effects after effe
   return s
 end
 function FIT.set(tr, v) r.SetMediaTrackInfo_Value(tr, "F_MCP_FXSEND_SCALE", v); r.TrackList_AdjustWindows(false) end
+-- the width of effect k's face in the strip L was read from
+function FIT.width(tr, L, k)
+  local w = 0
+  if not L.at[k] then return w end              -- not in the list (scrolled away, no room)
+  for x = L.x0 - 2, L.x1 + 2 do
+    local t, info = r.GetThingFromPoint(x, L.at[k])
+    if t == tr and (info or ""):match("^mcp%.fxembed (%d+)") == tostring(k) then w = w + 1 end
+  end
+  return w
+end
+-- Spice's way (its kind's add and tall): face k gets the room it had and w * add px more, so its upper part stays where
+-- it was; the effects under it keep theirs. First from the sends' part of the area where the track has no sends (REAPER
+-- keeps half of it empty: F_MCP_SENDRGN_SCALE), then from the fader. FIT.guess sets both by the list's own height, while
+-- the screen is held for the swap, so the tall face comes in with its room there; FIT.more then reads the strip and puts
+-- right what is off. Not enough for the face to open its lower part (1.65 of its width, as the plugin has it): all as it
+-- was, it shows the graph in the room it has.
+function FIT.guess(tr, k, L, w, kind)
+  local v0, s0 = r.GetMediaTrackInfo_Value(tr, "F_MCP_FXSEND_SCALE"), r.GetMediaTrackInfo_Value(tr, "F_MCP_SENDRGN_SCALE")
+  local h, more = L.bot - L.top + 1, w * kind.add
+  if L.emb[k] >= math.floor(w * (kind.tall - kind.add)) - 1 then    -- the short face at its full height: what is empty under it counts
+    more = math.floor(w * (kind.tall + 0.23)) - L.emb[k] - (h - FIT.under(L, -1))    -- and an empty row, or the list gets a scroll bar
+  end
+  local v, s = v0, s0
+  if more > 0 then
+    if s0 > 0 and r.GetTrackNumSends(tr, 0) == 0 and r.GetTrackNumSends(tr, 1) == 0 then
+      local all = h / math.max(0.05, 1 - s0)
+      s = math.max(0, s0 - more / all); more = more - (s0 - s) * all; h = h + (s0 - s) * all
+    end
+    if more > 0.5 then v = math.min(1, v0 * (1 + more / h)) end
+    r.SetMediaTrackInfo_Value(tr, "F_MCP_SENDRGN_SCALE", s); r.SetMediaTrackInfo_Value(tr, "F_MCP_FXSEND_SCALE", v)
+  end
+  return { { "F_MCP_SENDRGN_SCALE", s0, s }, { "F_MCP_FXSEND_SCALE", v0, v } }
+end
+function FIT.more(tr, k, before, w, kind, rec)
+  r.TrackList_AdjustWindows(false)
+  local L = FIT.list(tr)
+  if not L then L = { emb = {} } end
+  local want, spare = math.min(math.floor(before.emb[k] + w * kind.add + 0.5), math.floor(w * kind.tall)), 0.45 * w
+  local function need(L)
+    local n = want - (L.emb[k] or 0) + FIT.under(before, k) - FIT.under(L, k)
+    return n <= 0 and FIT.width(tr, L, k) < w and 4 or n        -- a face a few px short of its room gets a scroll bar, and is narrower
+  end
+  local no_sends = r.GetTrackNumSends(tr, 0) == 0 and r.GetTrackNumSends(tr, 1) == 0
+  for _, c in ipairs(L.bot and rec or {}) do
+    local key, v = c[1], c[3]
+    local sends = key == "F_MCP_SENDRGN_SCALE"
+    local lim = sends and 0 or 1
+    local h = L.bot - L.top + 1                                  -- the effects' list now: (1 - sends' part) of the area
+    local per = sends and -h / math.max(0.05, 1 - v) or h / math.max(0.05, v)       -- so px per unit, to begin with
+    if not sends or no_sends then
+      for _ = 1, 5 do
+        -- a little too much is fine (the graph takes it): REAPER drops a small sends' part whole, there is no in between
+        local n = need(L)
+        if n <= 0 and n >= -spare or (n > 0 and v == lim) then break end
+        local x = math.max(0, math.min(1, v + n / per))
+        if math.abs(x - v) < 1e-4 then break end
+        r.SetMediaTrackInfo_Value(tr, key, x); r.TrackList_AdjustWindows(false)
+        local T = FIT.list(tr)
+        if not T then break end
+        if math.abs(T.bot - L.bot) > 2 then per = (T.bot - L.bot) / (x - v) end
+        v, L = x, T
+      end
+    end
+    c[3] = v
+  end
+  if (L.emb[k] or 0) < 1.65 * w then
+    for _, c in ipairs(rec) do r.SetMediaTrackInfo_Value(tr, c[1], c[2]) end
+    r.TrackList_AdjustWindows(false)
+    return
+  end
+  local old, set, os, ss = FIT.rec(tr)                          -- grown already by another long plugin (as FIT.grow)
+  local s, f = rec[1], rec[2]
+  if not (old and math.abs(f[2] - set) < 1e-4) then old = f[2] end
+  if not (os and math.abs(s[2] - ss) < 1e-4) then os = s[2] end
+  r.GetSetMediaTrackInfo_String(tr, FIT.KEY, ("%.6f %.6f %.6f %.6f"):format(old, f[3], os, s[3]), true)
+end
 -- after a long swap: grow the strip's area until the effects after effect k have the room they had (before = FIT.list
 -- then); the old and the set value kept in the track's P_EXT. tall_k: the tall copy's @gfx height over the short one's
 -- (LONG's k: GainKit 900 / 540, the Filter 588 / 283)
@@ -788,14 +881,16 @@ function FIT.grow(tr, k, before, tall_k, self)
   -- all of the room or none: a strip that cannot grow that far (the master's, its meter keeps the height: 2026-10-08)
   -- keeps its fader and the squeeze, as it was
   if short > 2 and not self then FIT.set(tr, s0); return end
-  local old, set = FIT.rec(tr)                               -- grown already by another long plugin, and not changed
+  local old, set, os, ss = FIT.rec(tr)                       -- grown already by another long plugin, and not changed
   if not (old and math.abs(s0 - set) < 1e-4) then old = s0 end   -- since: the strip's own value stays the one to restore
-  r.GetSetMediaTrackInfo_String(tr, FIT.KEY, ("%.6f %.6f"):format(old, cur), true)
+  local sends = os and ss and (" %.6f %.6f"):format(os, ss) or ""   -- Spice's filters open on the same strip: its two stay
+  r.GetSetMediaTrackInfo_String(tr, FIT.KEY, ("%.6f %.6f"):format(old, cur) .. sends, true)
 end
 function FIT.rec(tr)                            -- the record: the strip's own value and the one set, or nil
   local ok, v = r.GetSetMediaTrackInfo_String(tr, FIT.KEY, "", false)
-  local o, s = (ok and v or ""):match("^(%S+) (%S+)$")
-  if tonumber(o) and tonumber(s) then return tonumber(o), tonumber(s) end
+  local o, s, more = (ok and v or ""):match("^(%S+) (%S+)(.*)$")
+  local os, ss = (more or ""):match("^ (%S+) (%S+)$")            -- the sends' part of it, where FIT.more changed that too
+  if tonumber(o) and tonumber(s) then return tonumber(o), tonumber(s), tonumber(os), tonumber(ss) end
 end
 function FIT.tall_left(tr)                      -- a tall copy still in the chain (top level: only those grow a strip)
   for f = 0, r.TrackFX_GetCount(tr) - 1 do
@@ -809,7 +904,8 @@ end
 function FIT.back(tr)
   local ok, v = r.GetSetMediaTrackInfo_String(tr, FIT.KEY, "", false)
   if not ok or v == "" or FIT.tall_left(tr) then return end
-  local s0, set = FIT.rec(tr)
+  local s0, set, os, ss = FIT.rec(tr)
+  if os and ss and math.abs(r.GetMediaTrackInfo_Value(tr, "F_MCP_SENDRGN_SCALE") - ss) < 1e-4 then r.SetMediaTrackInfo_Value(tr, "F_MCP_SENDRGN_SCALE", os) end
   if s0 and math.abs(r.GetMediaTrackInfo_Value(tr, "F_MCP_FXSEND_SCALE") - set) < 1e-4 then FIT.set(tr, s0) end
   r.GetSetMediaTrackInfo_String(tr, FIT.KEY, "", true)
 end
@@ -842,10 +938,18 @@ local HO = { BASE = 31367680, N = 16, STRIDE = 96, WAIT = 0.3, wait = {} }   -- 
 function HO.ready(ti, pos, kind)
   local now = r.time_precise()
   for i = 0, HO.N - 1 do
-    local s = HO.BASE + i * HO.STRIDE
-    if r.gmem_read(s) > 0 and r.gmem_read(s + 1) == kind and r.gmem_read(s + 2) == ti and r.gmem_read(s + 3) == pos
+    local s = HO.BASE + i * (kind.st or HO.STRIDE)
+    if r.gmem_read(s) > 0 and r.gmem_read(s + 1) == kind.ho and r.gmem_read(s + 2) == ti and r.gmem_read(s + 3) == pos
        and r.gmem_read(s + 8) == 0 and math.abs(now - r.gmem_read(s + 6)) < 0.25 then return s end
   end
+end
+-- fn run in the memory the plugin of this kind reads (a paid one has its own: DOCK.away / home), and its answer
+function HO.at(kind, fn)
+  if not kind.seg then return fn() end
+  DOCK.away(kind.seg)
+  local v = fn()
+  DOCK.home()
+  return v
 end
 local function swap_length(ti, pos, fl, to_tall)
   if fl % 2 == 1 then return end                                   -- a take's FX: not a strip
@@ -855,12 +959,12 @@ local function swap_length(ti, pos, fl, to_tall)
   if not kind then return end
   local guid = r.TrackFX_GetFXGUID(tr, pos)
   if guid and (writing(tr) or (kind.stop and playing())) then       -- after the transport stops (pend_tick)
-    pend[guid] = { tg = r.GetTrackGUID(tr), to_tall = to_tall, stop = kind.stop }
+    pend[guid] = { tg = r.GetTrackGUID(tr), to_tall = to_tall, stop = kind.stop, kind = kind }
     HO.wait[guid] = nil
-    r.gmem_write(EMB + 4, 1)
+    HO.at(kind, function() r.gmem_write(EMB + 4, 1) end)
     return
   end
-  local hos = guid and kind.ho > 0 and HO.ready(ti, pos, kind.ho)  -- the hand-over: its state published first (HO.tick)
+  local hos = guid and kind.ho > 0 and HO.at(kind, function() return HO.ready(ti, pos, kind) end)  -- the hand-over: its state published first (HO.tick)
   if guid and not hos and kind.ho > 0 then
     local w = HO.wait[guid]
     if not w then HO.wait[guid] = { tg = r.GetTrackGUID(tr), to_tall = to_tall, t0 = r.time_precise() }; return end
@@ -886,6 +990,8 @@ local function swap_length(ti, pos, fl, to_tall)
   end
   local before = to_tall and FIT.ok() and FIT.list(tr) or nil     -- the strip as it is: the plugin's face in it, on screen
   if before and not before.emb[pos] then before = nil end
+  local fw = before and kind.add and FIT.width(tr, before, pos)
+  if fw and fw < 20 then before, fw = nil, nil end
   r.Undo_BeginBlock()
   r.PreventUIRefresh(1)
   local n = r.CountTracks(0)
@@ -896,17 +1002,28 @@ local function swap_length(ti, pos, fl, to_tall)
      and r.TrackFX_GetCount(tmp) == 1 then
     -- the go: this swap's new copy may take that slot over (only within 0.25 s of it). Written HERE, once the copy is
     -- built on the temporary track: loading and compiling it takes ~0.33 s, so a go written before was stale on arrival
-    if hos then r.gmem_write(hos + 11, r.time_precise()) end
+    -- a copy that delays the sound (HQ) tells REAPER so in its first block: let it run that one on the hidden track, or
+    -- the first block it plays here is lined up as if it had no delay (measured: .dev_tests/spice_v2/swap_rig.py)
+    local function pdc(t, f) local okp, v = r.TrackFX_GetNamedConfigParm(t, f, "pdc"); return okp and tonumber(v) or 0 end
+    local lag, t0 = pdc(tr, pos), r.time_precise()
+    while hos and lag > 0 and pdc(tmp, 0) ~= lag and r.time_precise() - t0 < 0.15 do end
+    if hos or kind.seg then HO.at(kind, function()
+      if hos then r.gmem_write(hos + 11, r.time_precise()) end
+      if kind.seg then r.gmem_write(EMB + 6, r.time_precise()) end     -- Spice: a strip that starts now was put in, not opened with a project
+    end) end
     r.TrackFX_CopyToTrack(tmp, 0, tr, pos, true)
     new = find_fx(tr, guid, other)
     local old = new and find_fx(tr, guid, path)
     if old then r.TrackFX_Delete(tr, old); new = find_fx(tr, guid, other) end
   end
   if tmp then r.DeleteTrack(tmp) end
+  local room = new and fw and FIT.guess(tr, pos, before, fw, kind)
+  if new and not to_tall and kind.add then FIT.back(tr) end         -- before anything is drawn: the short face never shows in the long one's room
   r.PreventUIRefresh(-1)
-  if new and to_tall and before then FIT.grow(tr, new, before, kind.k, kind.self)   -- the strip's room, in the same undo point
+  if new and to_tall and before and fw then FIT.more(tr, new, before, fw, kind, room)
+  elseif new and to_tall and before then FIT.grow(tr, new, before, kind.k, kind.self)   -- the strip's room, in the same undo point
   elseif new and not to_tall then FIT.back(tr) end
-  r.Undo_EndBlock(kind.name .. (to_tall and ": long view" or ": short view"), -1)
+  r.Undo_EndBlock(kind.name .. ": " .. (kind.say or { "long view", "short view" })[to_tall and 1 or 2], -1)
   if not new then return end
   merge_presets(presets_from, r.TrackFX_GetUserPresetFilename(tr, new, ""))
   if rect then
@@ -919,6 +1036,8 @@ end
 -- the arrow that asked lit.
 local function pend_tick()
   if next(pend) == nil then return end
+  local was = {}
+  for _, p in pairs(pend) do was[p.kind.seg or ""] = p.kind end
   for fg, p in pairs(pend) do
     local tr
     for i = -1, r.CountTracks(0) - 1 do
@@ -931,7 +1050,8 @@ local function pend_tick()
       if pos then swap_length(tr == r.GetMasterTrack(0) and -1 or r.GetMediaTrackInfo_Value(tr, "IP_TRACKNUMBER") - 1, pos, 0, p.to_tall) end
     end
   end
-  if next(pend) == nil then r.gmem_write(EMB + 4, 0) end
+  for _, p in pairs(pend) do was[p.kind.seg or ""] = nil end
+  for _, kind in pairs(was) do HO.at(kind, function() r.gmem_write(EMB + 4, 0) end) end   -- none waits in that memory any more
 end
 -- the swaps that wait for the hand-over's publish: asked again every tick, wherever the plugin is (by its GUID; one
 -- deleted drops its swap); swap_length does it once the state is published, or HO.WAIT after the ask without it
@@ -996,6 +1116,7 @@ do
   fill_new_paths()
 end
 
+local served = r.gmem_read(EMB + 12)       -- a request older than this run is not ours to serve
 -- FLOATTER (2026-12-15, the owner: "can our helper indicate to our plugins whether Floater has started or not? ...
 -- a button that ... starts Floater"). +5 of the EMBED band tells every free plugin what rk_theme's FLOATTER bar
 -- needs: 1 = EON Floatter runs, 2 = it runs but is switched off in its own panel, 3 = it is not running and can be
@@ -1040,8 +1161,165 @@ function DOCK.fl.start(now)
   r.SetExtState("EON_Floatter", "launch_src", "setup:" .. r.time_precise(), false)
   r.Main_OnCommand(c, 0)
 end
-
-local served = r.gmem_read(EMB + 12)       -- a request older than this run is not ours to serve
+-- THE PAID PLUGINS' EMBED (2026-12-21, the owner, of REAPER's menu: "Can you add that to clicking? Because right now
+-- it's one or the other", then: "this shoud be for paid plugins only"). REAPER shows a plugin's strip in the mixer OR
+-- the track panel; only the track's saved text can say both (DOCK.place, want 3). A paid plugin keeps its own shared
+-- memory, so Plus looks into it five times a second: its heartbeat (+0) so the plugin knows
+-- somebody listens, and a request in the EMBED band's cells THERE: +8 what is asked (11 MCP, 12 TCP, 13 OFF, 9 BOTH,
+-- 10 WHERE = change nothing, only say; 1 / 2 / 3 too, as Spice 1.0.0 asks them), +9 track, +10 chain position,
+-- +11 flags, +12 the counter, bumped last.
+-- Answered: +13 where that plugin's strip shows now (1 MCP, 2 TCP, 3 OFF, 9 BOTH; 0 = it was not found), then +2 the
+-- counter. Only the file named here is moved, on a track's own chain or in a container on it, and only while its
+-- window is open (the control is in the window; a plugin that took that place meanwhile is left alone, as in move).
+-- This plugin only: no default for new copies is written. The free plugins cannot ask: their band's 9 moves only a file DOCK.paid.own names.
+-- `row` (Grand Tour, 2026-12-24): that plugin ALSO has the THEME panel's EMBED row, whose requests (1..8) its own
+-- helper answers in the same cells. There Plus serves 9..13 only and leaves every other request untouched, counter
+-- and all: two scripts answering one request would each write +2. That helper also carries the FREE band's heartbeat
+-- into +0 there, whatever Plus runs, so +0 cannot tell the word that THIS list listens: +14 does, in every paid
+-- memory (the word reads +14; Spice 1.0.0 reads +0, which stays Plus's in a memory without a row).
+-- `DOCK.paid.own` (SubPulse, 2026-12-26): a paid plugin that lives in Swing_Media_Transfer itself, beside the free
+-- plugins (it reads the EON theme and the sample browser there). There is no other memory to look into: its word asks
+-- in the free band's own cells, and embed_tick, which answers every request there, hands 9..13 to DOCK.paid.own_serve
+-- before it writes the counter (the answer in +13 first, as in the tick below). +13 and +14 are nobody else's in that
+-- memory (every reader and writer of the band grepped 2026-12-26). Many plugins share those cells, so the file name
+-- decides, exactly as for a memory of one: a free plugin that asked 9 is answered 0 and left where it is. One counter
+-- for all of them: a request written over before Plus saw it is never answered, and the word asks again by itself.
+-- The clock in +14 there is stamped by the tick below, five times a second, and cleared at exit.
+--
+-- LOOKING INTO ANOTHER MEMORY, AND BACK (DOCK.away / DOCK.home, 2026-12-24; measured in a sandbox REAPER 7.86: a cell
+-- written, the script attached elsewhere and back in the same pass, the cell read 0). REAPER keeps a shared memory only
+-- while something is attached to it. In a project with none of the free plugins nothing else holds
+-- Swing_Media_Transfer, so it was EMPTIED each time Plus attached elsewhere, five times a second: the heartbeat
+-- (written once a second), the default, the served counter all read 0 until rewritten. Grand Tour's helper, which
+-- only visits that memory, found no Plus most of the time and answered its THEME row's requests unserved (EON_Probe_
+-- SpiceEmbed, mode gt_full: "the row asks ..."). So Plus takes the EMBED band along (16 cells) and puts it back when
+-- it returns to an emptied memory. Nothing runs between the two (one thread), so no reader sees the gap. The rest of
+-- that memory is read by plugins, and an attached plugin keeps it -- all but the PICKED LOOK (outside review,
+-- 2026-12-26): between two projects no plugin is attached, and the theme, the knob styles, the meter face and NATIVE
+-- lived on because this script stayed; the next new GainKit wears them. So those cells go along too (rk_theme's
+-- 2649..2757). And with no paid plugin in the project this script does not leave at all (DOCK.paid.look).
+DOCK.band = { { EMB, 16 }, { 2649, 109 } }
+function DOCK.away(seg)
+  for _, B in ipairs(DOCK.band) do for i = 0, B[2] - 1 do B[3 + i] = r.gmem_read(B[1] + i) end end
+  r.gmem_attach(seg)
+end
+function DOCK.home()
+  r.gmem_attach("Swing_Media_Transfer")
+  local had = DOCK.band[1][3] or 0                 -- the heartbeat, never 0 while this script runs: 0 now = emptied
+  if had == 0 or r.gmem_read(EMB) ~= 0 then return end
+  for _, B in ipairs(DOCK.band) do for i = 0, B[2] - 1 do r.gmem_write(B[1] + i, B[3 + i]) end end
+end
+-- long = the long view's level this memory is told (+3, as the free band's): 9 = Spice's FILTERS (modes 5 and 6 there).
+DOCK.paid = { t = -10, list = { { seg = "ReaKitSpice", file = "spice.jsfx", name = "Spice", long = 9 },
+                                { seg = "ReaKitGrandTour", file = "grandtour_reakit.jsfx", name = "Grand Tour", row = true },
+                                { seg = "ReaKitDelay", file = "delay_reakit.jsfx", name = "Skip" },
+                                { seg = "ReaKitCompressor", file = "compressor_reakit.jsfx", name = "Prism Comp" },
+                                { seg = "ReaKitNoteRepeat", file = "noterepeat_reakit.jsfx", name = "Note Repeat" } } }
+for _, P in ipairs(DOCK.paid.list) do
+  DOCK.away(P.seg); P.served = r.gmem_read(EMB + 12)         -- a request older than this run is not ours to serve
+  DOCK.home()
+end
+-- A paid plugin's memory is looked into only once that plugin is in the project (P.here, then for as long as this script
+-- runs): with none, nothing is attached elsewhere, no cell is written there, and this script is what it was before the
+-- paid plugins. The project's chains are read when it changed (half a second apart at most), and every 5 s anyway.
+function DOCK.paid.look(now)
+  local D = DOCK.paid
+  local c = tostring(r.EnumProjects(-1)) .. ":" .. r.GetProjectStateChangeCount(0)
+  if now - (D.look_t or -10) < (c == D.look_c and 5 or 0.5) then return end
+  D.look_t, D.look_c = now, c
+  local by, any = {}, false
+  for _, P in ipairs(D.list) do if not P.here then by[P.file], any = P, true end end
+  if not any then return end
+  local function walk(tr, f)
+    local ok, id = r.TrackFX_GetNamedConfigParm(tr, f, "fx_ident")
+    local P = ok and by[(id:match("[^/\\]+$") or ""):lower()]
+    if P then P.here = true end
+    local ok2, n = r.TrackFX_GetNamedConfigParm(tr, f, "container_count")
+    for i = 0, (ok2 and tonumber(n) or 0) - 1 do
+      local ok3, k = r.TrackFX_GetNamedConfigParm(tr, f, "container_item." .. i)
+      if ok3 and tonumber(k) then walk(tr, tonumber(k)) end
+    end
+  end
+  for i = -1, r.CountTracks(0) - 1 do
+    local tr = i < 0 and r.GetMasterTrack(0) or r.GetTrack(0, i)
+    for f = 0, r.TrackFX_GetCount(tr) - 1 do walk(tr, f) end
+  end
+end
+DOCK.paid.own = { files = { ["subpulse_reakit.jsfx"] = "SubPulse" } }   -- the paid plugins in Swing_Media_Transfer itself
+-- P is a row of the list (one file in a memory of its own) or DOCK.paid.own (its files, by name).
+function DOCK.paid.serve(P, mode, ti, pos, fl)
+  if fl ~= 0 and fl ~= 8 then return 0 end
+  local tr
+  if ti == -1 then tr = r.GetMasterTrack(0) elseif ti >= 0 then tr = r.GetTrack(0, ti) end
+  if not tr then return 0 end
+  local ok, id = r.TrackFX_GetNamedConfigParm(tr, pos, "fx_ident")
+  local file = ok and (id:match("[^/\\]+$") or ""):lower()                        -- the file name, exactly (as is_seven)
+  local name = file and (P.files and P.files[file] or file == P.file and P.name)
+  if not name then return 0 end
+  local guid = r.TrackFX_GetFXGUID(tr, pos)
+  local cur = guid and wak2(tr, guid)
+  if not cur then return 0 end
+  local want
+  if mode > 10 then mode = mode - 10 end                                          -- 11 / 12 / 13 = 1 / 2 / 3
+  if mode == 1 then want = 2 elseif mode == 2 then want = 1 elseif mode == 3 then want = 0 elseif mode == 9 then want = 3 end
+  if want and cur % 4 ~= want and r.TrackFX_GetOpen(tr, pos) then
+    DOCK.place(tr, ti, pos, guid, want, name .. ": embed " .. (want == 2 and "in the mixer" or want == 1 and
+               "in the track panel" or want == 3 and "in the mixer and the track panel" or "off"))
+    cur = wak2(tr, guid) or cur
+  end
+  local c = cur % 4
+  if P.long then                                                                  -- the strip's other copy (LONG, swap_length)
+    local tall = id:gsub("\\", "/"):lower():find("/.tall/", 1, true) ~= nil
+    if mode == 5 or mode == 6 then
+      if tall == (mode == 5) then return 0 end
+      -- a taller strip only where the strip is the mixer's alone: a track panel's height is the track's
+      if mode == 5 and c ~= 2 then return 0 end
+      local ok2, ch = r.GetTrackStateChunk(tr, "", false)
+      local L = ok2 and ch and lines_of(ch)
+      local _, _, j = fx_block(L or {}, guid)
+      local other = j and other_copy(js_path(L[j]) or "", mode == 5)
+      if not other or not r.file_exists(js_file(other)) then return 0 end
+      swap_length(ti, pos, fl, mode == 5)
+      return mode
+    end
+    if tall and c ~= 2 and want then swap_length(ti, pos, fl, false) end           -- moved to the track panel: the short one
+  end
+  return c == 2 and 1 or c == 1 and 2 or c == 3 and 9 or 3
+end
+-- A request 9..13 in Swing_Media_Transfer's own band (embed_tick calls this, then writes the counter).
+function DOCK.paid.own_serve(mode)
+  r.gmem_write(EMB + 13, DOCK.paid.serve(DOCK.paid.own, mode, math.floor(r.gmem_read(EMB + 9) + 0.5),
+                                         math.floor(r.gmem_read(EMB + 10) + 0.5), math.floor(r.gmem_read(EMB + 11) + 0.5)))
+end
+function DOCK.paid.tick(now)
+  local D = DOCK.paid
+  if now - D.t < 0.2 then return end
+  D.t = now
+  local clock = os.time()
+  r.gmem_write(EMB + 14, clock)                    -- Swing_Media_Transfer's own paid plugins (DOCK.paid.own)
+  D.look(now)
+  for _, P in ipairs(D.list) do if P.here then
+    local mode, ti, pos, fl
+    DOCK.away(P.seg)
+    if not P.row then r.gmem_write(EMB, os.time()) end
+    r.gmem_write(EMB + 14, os.time())
+    if P.long then r.gmem_write(EMB + 3, P.long) end
+    local g = r.gmem_read(EMB + 12)
+    if g ~= P.served then
+      P.served = g
+      mode, ti, pos, fl = math.floor(r.gmem_read(EMB + 8) + 0.5), math.floor(r.gmem_read(EMB + 9) + 0.5),
+                          math.floor(r.gmem_read(EMB + 10) + 0.5), math.floor(r.gmem_read(EMB + 11) + 0.5)
+      if P.row and mode < 9 then mode = nil end                  -- not asked of Plus: the row's helper answers it
+    end
+    DOCK.home()                                    -- back before anything else runs
+    if mode then
+      local at = D.serve(P, mode, ti, pos, fl)
+      DOCK.away(P.seg)
+      r.gmem_write(EMB + 13, at); r.gmem_write(EMB + 2, g)   -- the answer first, then the counter
+      DOCK.home()
+    end
+  end end
+end
 local hb_last, def_t, paths = 0, -10, nil
 local function embed_tick(now)
   local t = os.time()
@@ -1069,6 +1347,8 @@ local function embed_tick(now)
     elseif mode == 8 then
       r.SetExtState("EON_ReaKitFX", "floatter_hint", "0", true)
       r.gmem_write(EMB + 5, DOCK.fl.state(now))           -- the bar goes at once, in every plugin
+    elseif mode >= 9 and mode <= 13 then
+      DOCK.paid.own_serve(mode)                           -- a paid plugin's word in this memory itself: +13, then +2
     end
     r.gmem_write(EMB + 2, g)
   end
@@ -1146,6 +1426,7 @@ local function loop()
   end
   rename_tick()
   embed_tick(now)
+  DOCK.paid.tick(now)
   pend_tick()
   HO.tick()
   if now - t_last >= 0.3 then t_last = now; tick() end
@@ -1159,6 +1440,14 @@ r.atexit(function()
   r.gmem_write(EMB + 3, 0)                                     -- and no strip offers the long view
   r.gmem_write(EMB + 4, 0)                                     -- nor shows a swap waiting
   r.gmem_write(EMB + 5, 0)                                     -- nor says anything about EON Floatter
+  for _, P in ipairs(DOCK.paid.list) do if P.here then                                         -- and each paid plugin's
+    DOCK.away(P.seg); r.gmem_write(EMB + 14, 0)
+    if P.long then r.gmem_write(EMB + 3, 0); r.gmem_write(EMB + 4, 0) end
+    if not P.row then r.gmem_write(EMB, 0) end
+    DOCK.home()
+  end end
+  r.gmem_attach("Swing_Media_Transfer")
+  r.gmem_write(EMB + 14, 0)                                    -- and the paid plugins' in this memory itself
   if sec and cmd and cmd > 0 then r.SetToggleCommandState(sec, cmd, 0); r.RefreshToolbar2(sec, cmd) end
 end)
 loop()
