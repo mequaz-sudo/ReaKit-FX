@@ -1,0 +1,219 @@
+// EON Dish: a shared part of the plugin. (C) 2026 EON Audio. EON Free Licence 1.0; notices in NOTICES.txt.
+
+@init
+DGC_MASK = DSM_RING - 1;
+DGC_AHEAD = 8192;
+DGC_DEAD = 48000;
+dg_rate = 0; dg_run = 0; dg_nextp = 0; dg_from = DSM_NOW; dg_wg = 0; dg_rg = 0; dg_act = 0; dg_twin = 0;
+dg_mrate = 0; dg_look = 0; dg_looked = 0; dg_cardat = 0; dg_l0 = 0; dg_l1 = 0;
+dg_quick = 0; dg_mode = 3; dg_go = 0; dg_n = 0; dg_op = 0; dg_oend = 0;
+DSH_PWR_REF = 0.03;
+DSH_PWR_SHARE = 0.7;
+DSH_PWR_UP = 0.002; DSH_PWR_BACK = 0.09; DSH_PWR_SLOW = 0.6;
+DSH_PWR_HZ = 4000;
+function dsh_pwr_set(rate) instance(cu cd cs hb ha) local(g) global(DSH_PWR_UP DSH_PWR_BACK DSH_PWR_SLOW DSH_PWR_HZ)
+(
+  cu = 1 - exp(-1 / (DSH_PWR_UP * rate)); cd = 1 - exp(-1 / (DSH_PWR_BACK * rate)); cs = 1 - exp(-1 / (DSH_PWR_SLOW * rate));
+  g = tan($pi * DSH_PWR_HZ / rate); hb = 1 / (1 + g); ha = (1 - g) / (1 + g);
+);
+function dsh_pwr_rest() instance(fast slow xl xr yl yr sag) ( fast = slow = xl = xr = yl = yr = sag = 0; );
+function dsh_pwr(l, r, depth) local(e d k) global(DSH_PWR_REF DSH_PWR_SHARE) instance(cu cd cs hb ha fast slow xl xr yl yr sag outl outr)
+(
+  e = 0.5 * (l * l + r * r);
+  fast = dsh_flush(fast + (e > fast ? cu : cd) * (e - fast));
+  slow = dsh_flush(slow + cs * (fast - slow));
+  d = max(0, fast - DSH_PWR_SHARE * slow) / DSH_PWR_REF; sag = d / (1 + d);
+  yl = dsh_flush(hb * (l - xl) + ha * yl); xl = l;
+  yr = dsh_flush(hb * (r - xr) + ha * yr); xr = r;
+  k = depth * sag;
+  outl = l - k * yl; outr = r - k * yr;
+);
+function dsh_brt_set(rate) local(w1 w2 n1 n2 q f1 f2 k lv) instance(a b)
+(
+  rate >= 25000 ? ( f1 = 1000; f2 = 10000; k = 50.5; lv = 1; ) : (
+    f2 = 0.4 * rate; f1 = 0.04 * rate;
+    k = (f2 * f2 / (f2 * f2 + 100000000)) / (f1 * f1 / (f1 * f1 + 100000000));
+    lv = sqrt(2 * f2 * f2 / (f2 * f2 + 100000000));
+  );
+  w1 = 2 * $pi * f1 / rate; w2 = 2 * $pi * f2 / rate;
+  n1 = k * 4 * sqr(sin(0.5 * w1)); n2 = 4 * sqr(sin(0.5 * w2));
+  q = (n2 * cos(w1) - n1 * cos(w2)) / (n2 - n1);
+  a = q * q >= 1 ? ( q > 0 ? q - sqrt(q * q - 1) : q + sqrt(q * q - 1) ) : 0;
+  b = lv * sqrt((1 - 2 * a * cos(w2) + a * a) / n2);
+);
+function dsh_brt_rest() instance(xl xr yl yr) ( xl = xr = yl = yr = 0; );
+function dsh_brt(l, r) instance(a b xl xr yl yr)
+(
+  yl = dsh_flush(b * (l - xl) + a * yl); xl = l;
+  yr = dsh_flush(b * (r - xr) + a * yr); xr = r;
+);
+DSH_GLUE_AT = 0.4;
+DSH_GLUE_XT = -60; DSH_GLUE_LK = -65;
+DSH_GLUE_LAW = 40;
+DSH_GLUE_P1 = 2.25; DSH_GLUE_P2 = 3.75;
+function dsh_glue_map(pct) local(g up) global(dgm_power dgm_xtalk dgm_leak DSH_GLUE_AT DSH_GLUE_XT DSH_GLUE_LK DSH_GLUE_LAW DSH_GLUE_P1 DSH_GLUE_P2)
+(
+  g = max(0, min(1, pct * 0.01));
+  g > 0 ? (
+    up = DSH_GLUE_LAW * log10(g / DSH_GLUE_AT);
+    dgm_power = DSH_GLUE_P1 * g + DSH_GLUE_P2 * g * g; dgm_xtalk = DSH_GLUE_XT + up; dgm_leak = DSH_GLUE_LK + up;
+  ) : ( dgm_power = 0; dgm_xtalk = dgm_leak = -150; );
+  g > 0;
+);
+function dsh_mglue_block(power, xtalk, fresh) local(n) global(dg_mrate dgpw* dgxt* dgpd* dgxg* srate)
+(
+  dg_mrate !== srate ? ( dg_mrate = srate; fresh = 1; dgpw.dsh_pwr_set(srate); dgxt.dsh_brt_set(srate); );
+  n = floor(0.01 * srate) * 2;
+  fresh ? (
+    dgpd.dsh_ramp_snap(power); dgxg.dsh_ramp_snap(xtalk);
+    dgpw.dsh_pwr_rest(); dgxt.dsh_brt_rest();
+  ) : (
+    dgpd.dsh_ramp_to(power, n);
+    xtalk > 0 && dgxg.v == 0 && dgxg.left == 0 ? dgxt.dsh_brt_rest();
+    dgxg.dsh_ramp_to(xtalk, n);
+  );
+);
+function dsh_mglue(l, r) local(k d) global(dg_ol dg_or dgpw* dgxt* dgpd* dgxg*)
+(
+  dg_ol = l; dg_or = r;
+  k = dgxg.dsh_ramp();
+  k > 0 ? ( dgxt.dsh_brt(l, r); dg_ol = l + k * dgxt.yr; dg_or = r + k * dgxt.yl; );
+  d = dgpd.dsh_ramp();
+  d > 0 ? ( dgpw.dsh_pwr(dg_ol, dg_or, d); dg_ol = dgpw.outl; dg_or = dgpw.outr; );
+);
+function dsh_cards_init(mem) global(dg_hbs dg_lts DSM_SLOTS) ( dg_hbs = mem; dg_lts = mem + DSM_SLOTS + 1; );
+function dsh_cards_say(on) local(c1 c2 c3 c4 c6 i k v lt) global(gmem dl_base dg_look dg_looked dg_lookat dg_hbs dg_lts srate samplesblock
+                                                              DSM_SLOTS DSM_OINFO DSM_INFOW)
+(
+  v = -1;
+  (dg_look -= samplesblock) <= 0 ? (
+    dg_look = 0.25 * srate;
+    dg_lookat !== dl_base ? ( dg_lookat = dl_base; dg_looked = 0; );
+    c1 = c2 = c3 = c4 = c6 = 0; i = 1;
+    loop(DSM_SLOTS,
+      k = dl_base + DSM_OINFO + i * DSM_INFOW;
+      lt = gmem[k + 5];
+      gmem[k + 1] !== dg_hbs[i] ? (
+        dg_hbs[i] = gmem[k + 1];
+        lt !== dg_lts[i] ? c6 += 1;
+        k = gmem[k + 2];
+        k == 1 ? c1 += 1 : k == 2 ? c2 += 1 : k == 3 ? c3 += 1 : k == 4 ? c4 += 1;
+      );
+      dg_lts[i] = lt;
+      i += 1;
+    );
+    v = !on ? 0 : c4 ? 4 : c3 ? 3 : c2 ? 2 : c6 && dg_looked ? 6 : c1 ? 1 : 5;
+    dg_looked = 1;
+  );
+  v;
+);
+function dsh_leak_init(own, tmp) global(dg_own dg_tmp dg_id)
+(
+  dg_own = own; dg_tmp = tmp;
+  dg_id = floor(time_precise() * 1000000) * 1000 + floor(rand(1000));
+);
+function dsh_leak_card(ch, bus, clean) local(k s) global(gmem dl_base dg_id dg_cardhb DSM_SLOTS DSM_OINFO DSM_INFOW)
+(
+  s = max(0, min(DSM_SLOTS, floor(ch + 0.5)));
+  !bus && s > 0 ? (
+    k = dl_base + DSM_OINFO + s * DSM_INFOW;
+    gmem[k] = dg_id; gmem[k + 3] = 1 + clean;
+    gmem[k + 1] += 1; dg_cardhb = gmem[k + 1];
+  );
+);
+function dsh_leak_begin(p) local(s h) global(gmem dl_base dg_slot dg_from dg_op dg_own dgb* DSM_OHEAD DSM_OSTART DSM_OSHUT DSM_OSTAMP DSM_NCHUNK
+                                              DSM_SLOTS DSM_NOW DGC_AHEAD)
+(
+  s = 1;
+  loop(DSM_SLOTS,
+    h = gmem[dl_base + DSM_OHEAD + s];
+    h < p || h > p + DGC_AHEAD ? gmem[dl_base + DSM_OHEAD + s] = DSM_NOW;
+    s += 1;
+  );
+  gmem[dl_base + DSM_OHEAD + dg_slot] = DSM_NOW;
+  gmem[dl_base + DSM_OSTART + dg_slot] = p;
+  gmem[dl_base + DSM_OSHUT + dg_slot] = 0;
+  gmem[dl_base + DSM_OHEAD + dg_slot] = p;
+  s = 0;
+  loop(DSM_NCHUNK, gmem[dl_base + DSM_OSTAMP + s] = DSM_NOW; s += 1; );
+  dg_from = p;
+  dg_op = dg_own;
+  dgb.dsh_brt_rest();
+);
+function dsh_leak_reach(lo, hi) local(s h v) global(gmem dl_base DSM_SLOTS DSM_OHEAD DSM_OSTART DSM_OSHUT DGC_DEAD)
+(
+  v = 0; s = 1;
+  loop(DSM_SLOTS,
+    h = gmem[dl_base + DSM_OHEAD + s];
+    h > lo - DGC_DEAD && h > gmem[dl_base + DSM_OSTART + s] ? v += gmem[dl_base + DSM_OSHUT + s] < 0.5 ? min(h, hi) : hi + 1;
+    s += 1;
+  );
+  v;
+);
+function dsh_leak_add(g, q0, q1, q2, q3) local(j) global(gmem dg_tmp DSM_CHUNK)
+(
+  j = 0;
+  g > 3 ? loop(DSM_CHUNK * 2, dg_tmp[j] += gmem[q0 + j]; dg_tmp[j] += gmem[q1 + j]; dg_tmp[j] += gmem[q2 + j]; dg_tmp[j] += gmem[q3 + j]; j += 1; )
+  : g > 2 ? loop(DSM_CHUNK * 2, dg_tmp[j] += gmem[q0 + j]; dg_tmp[j] += gmem[q1 + j]; dg_tmp[j] += gmem[q2 + j]; j += 1; )
+  : g > 1 ? loop(DSM_CHUNK * 2, dg_tmp[j] += gmem[q0 + j]; dg_tmp[j] += gmem[q1 + j]; j += 1; )
+  : loop(DSM_CHUNK * 2, dg_tmp[j] += gmem[q0 + j]; j += 1; );
+);
+function dsh_leak_sum(c) local(lo hi s h a b n i q k late g q0 q1 q2 q3) global(gmem dl_base dg_tmp dg_info DSM_CHUNK DSM_SLOTS DSM_OHEAD DSM_OSTART
+                                                                DSM_OSHUT DSM_OSTAMP DSM_OPART DSM_OINFO DSM_INFOW DSM_ORING DSM_OSUM
+                                                                DSM_RING DSM_NCHUNK DGC_MASK DGC_DEAD)
+(
+  lo = c * DSM_CHUNK; hi = lo + DSM_CHUNK; late = 0;
+  k = c & (DSM_NCHUNK - 1);
+  gmem[dl_base + DSM_OSTAMP + k] != c + 0.5 || gmem[dl_base + DSM_OPART + k] != dsh_leak_reach(lo, hi) ? (
+    memset(dg_tmp, 0, DSM_CHUNK * 2);
+    s = 1; g = 0;
+    loop(DSM_SLOTS,
+      h = gmem[dl_base + DSM_OHEAD + s];
+      h > lo - DGC_DEAD ? (
+        a = gmem[dl_base + DSM_OSTART + s];
+        h > a && h < hi && gmem[dl_base + DSM_OSHUT + s] < 0.5 ? (
+          late = 1; gmem[dg_info + 4] += 1; gmem[dl_base + DSM_OINFO + s * DSM_INFOW + 5] += 1;
+        );
+        a = max(a, lo); b = min(h, hi); n = b - a;
+        n > 0 ? (
+          q = dl_base + DSM_ORING + (s - 1) * DSM_RING * 2 + (a & DGC_MASK) * 2;
+          n === DSM_CHUNK ? (
+            g < 1 ? q0 = q : g < 2 ? q1 = q : g < 3 ? q2 = q : q3 = q;
+            (g += 1) > 3 ? ( dsh_leak_add(4, q0, q1, q2, q3); g = 0; );
+          ) : (
+            g > 0 ? ( dsh_leak_add(g, q0, q1, q2, q3); g = 0; );
+            i = dg_tmp + (a - lo) * 2;
+            loop(n * 2, i[0] += gmem[q]; i += 1; q += 1; );
+          );
+        );
+      );
+      s += 1;
+    );
+    g > 0 ? dsh_leak_add(g, q0, q1, q2, q3);
+    q = dl_base + DSM_OSUM + (lo & DGC_MASK) * 2; i = dg_tmp;
+    loop(DSM_CHUNK * 2, gmem[q] = i[0]; q += 1; i += 1; );
+    late ? gmem[dl_base + DSM_OPART + k] = dsh_leak_reach(lo, hi);
+    gmem[dl_base + DSM_OSTAMP + k] = late ? c + 0.5 : c;
+  );
+);
+function dsh_leak_run() local(a b) global(dg_p dg_q dg_left dg_n dg_go dg_sa dg_ra dg_op dg_oend dg_sumr dg_ring DSM_RING DGC_MASK)
+(
+  a = dg_p & DGC_MASK; b = dg_q & DGC_MASK;
+  dg_ra = dg_ring + a * 2; dg_sa = dg_sumr + b * 2;
+  dg_n = max(1, min(min(dg_left, (dg_oend - dg_op) * 0.5), DSM_RING - max(a, b)));
+  dg_go = dg_n;
+);
+function dsh_leak_turn() global(gmem dg_p dg_q dg_n dg_left dg_head dg_op dg_oend dg_own dg_quick dg_mode)
+(
+  dg_p += dg_n; dg_q += dg_n; dg_left -= dg_n;
+  dg_op >= dg_oend ? dg_op = dg_own;
+  dg_left > 0 ? dsh_leak_run() : ( gmem[dg_head] = dg_p; dg_quick = 0; dg_mode = 3; );
+);
+function dsh_leak_quick(l, r) global(gmem dg_sa dg_ra dg_op dg_rg dg_wg dg_l0 dg_l1 dg_go dgb*)
+(
+  dgb.dsh_brt(gmem[dg_sa] - dg_op[0], gmem[dg_sa + 1] - dg_op[1]);
+  dg_l0 = dgb.yl * dg_rg; dg_l1 = dgb.yr * dg_rg;
+  gmem[dg_ra] = dg_op[0] = l * dg_wg; gmem[dg_ra + 1] = dg_op[1] = r * dg_wg;
+  dg_sa += 2; dg_ra += 2; dg_op += 2;
+  (dg_go -= 1) <= 0 ? dsh_leak_turn();
+);

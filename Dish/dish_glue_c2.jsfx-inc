@@ -1,0 +1,94 @@
+@init
+function dsh_leak_block(ch, bus, clean, ready, on, db, born) local(card fits seen at c0 cn ci c)
+    global(gmem dl_base dl_play dl_p dg_rate dg_delay dg_slot dg_info dg_id dg_cardhb dg_cardat dg_twin dg_want dg_amt dg_step
+           dg_wasact dg_act dg_run dg_wg dg_rg dg_p dg_q dg_nextp dg_from dg_ring dg_sumr dg_head dg_shut dg_ainfo dg_left dgb*
+           dg_own dg_oend dg_quick dg_mode DGC_MASK
+           srate samplesblock DSM_SLOTS DSM_OINFO DSM_INFOW DSM_OHEAD DSM_OSHUT DSM_OSTAMP DSM_ORING DSM_OSUM DSM_RING DSM_CHUNK
+           DSM_NCHUNK)
+(
+  dg_rate !== srate ? (
+    dg_rate = srate; born = 1; dgb.dsh_brt_set(srate);
+    dg_delay = floor(0.048 * srate + 0.5);
+    dg_oend = dg_own + (((dg_delay - 1) & DGC_MASK) + 1) * 2;
+  );
+  dg_slot = max(0, min(DSM_SLOTS, floor(ch + 0.5)));
+  dg_info = dl_base + DSM_OINFO + dg_slot * DSM_INFOW;
+  card = !bus && dg_slot > 0;
+  card ? (
+    seen = gmem[dg_info];
+    seen !== dg_id && gmem[dg_info + 1] !== dg_cardhb && !born && dg_cardat === dg_info ? dg_twin = floor(0.5 * srate) : dg_twin = max(0, dg_twin - samplesblock);
+    gmem[dg_info] = dg_id; gmem[dg_info + 1] += 1; dg_cardhb = gmem[dg_info + 1];
+    gmem[dg_info + 3] = 1 + clean;
+  ) : dg_twin = 0;
+  dg_cardat = dg_info;
+  fits = dg_delay >= samplesblock * 2 + 63;
+  dg_want = on && card && !clean && ready && fits && dg_twin == 0;
+  card ? gmem[dg_info + 2] = clean ? 5 : dg_twin > 0 ? 4 : !ready ? 2 : !fits ? 3 : dg_want ? 1 : 0;
+  dg_amt = 10 ^ (db / 20);
+  dg_step = 1 / (0.01 * srate);
+  dg_wasact = dg_act;
+  dg_act = dl_play && card && (dg_want || (dg_run && (dg_wg > 0 || dg_rg > 0)));
+  at = dl_base + DSM_ORING + (dg_slot - 1) * DSM_RING * 2;
+  dg_wasact && (!dg_act || at !== dg_ring) ? ( gmem[dg_ainfo] === dg_id ? gmem[dg_shut] = 1; dg_wasact = 0; );
+  dg_p = dl_p;
+  dg_act ? (
+    !dg_run || abs(dg_p - dg_nextp) > 1 ? (
+      dsh_leak_begin(dg_p);
+      dg_wg = 1; dg_rg = dg_amt;
+    ) : (
+      !dg_wasact ? ( dsh_leak_begin(dg_nextp); dg_wg = 0; dg_rg = 0; );
+      dg_p = dg_nextp;
+    );
+    dg_q = dg_p - dg_delay;
+    c0 = floor(dg_q / DSM_CHUNK);
+    cn = floor((dg_q + samplesblock - 1) / DSM_CHUNK) - c0 + 1;
+    ci = dg_slot;
+    loop(cn,
+      c = c0 + (ci % cn);
+      (c + 1) * DSM_CHUNK > dg_from && gmem[dl_base + DSM_OSTAMP + (c & (DSM_NCHUNK - 1))] != c ? dsh_leak_sum(c);
+      ci += 1;
+    );
+    dg_ring = at; dg_sumr = dl_base + DSM_OSUM;
+    dg_head = dl_base + DSM_OHEAD + dg_slot; dg_shut = dl_base + DSM_OSHUT + dg_slot; dg_ainfo = dg_info;
+    dg_left = samplesblock;
+  );
+  dg_quick = dg_act && dg_want && dg_wg === 1 && dg_rg === dg_amt && dg_q >= dg_from && dg_p === floor(dg_p);
+  dg_quick ? dsh_leak_run();
+  dg_mode = 3;
+  dg_run = dl_play;
+  dg_nextp = dg_act ? dg_p + samplesblock : dl_p + samplesblock;
+);
+function dsh_leak_follow(want, n, snap) global(dg_mode dg_act dg_quick dg_l0 dg_l1 dgfw*)
+(
+  snap ? dgfw.dsh_ramp_snap(want) : dgfw.dsh_ramp_to(want, n);
+  dg_mode = dgfw.left > 0 ? 3 : !dg_act ? ( dg_l0 = dg_l1 = 0; ) : !dg_quick ? 3 : dgfw.v >= 1 ? 2 : dgfw.v <= 0 ? 1 : 3;
+);
+function dsh_leak(l, r) local(i) global(gmem dg_act dg_wg dg_rg dg_step dg_want dg_amt dg_q dg_p dg_from dg_sumr dg_own dg_ring dg_head
+                                        dg_left dg_l0 dg_l1 dg_quick dg_op dg_oend dgb* DGC_MASK)
+(
+  dg_quick ? dsh_leak_quick(l, r) : (
+    dg_l0 = dg_l1 = 0;
+    dg_act ? (
+      dg_wg += max(-dg_step, min(dg_step, dg_want - dg_wg));
+      !dg_want || dg_q >= dg_from ? dg_rg += max(-dg_step * dg_amt, min(dg_step * dg_amt, (dg_want ? dg_amt : 0) - dg_rg));
+      dg_q >= dg_from ? (
+        i = (dg_q & DGC_MASK) * 2;
+        dgb.dsh_brt(gmem[dg_sumr + i] - dg_op[0], gmem[dg_sumr + i + 1] - dg_op[1]);
+        dg_l0 = dgb.yl * dg_rg; dg_l1 = dgb.yr * dg_rg;
+      );
+      i = (dg_p & DGC_MASK) * 2;
+      gmem[dg_ring + i] = dg_op[0] = l * dg_wg;
+      gmem[dg_ring + i + 1] = dg_op[1] = r * dg_wg;
+      (dg_op += 2) >= dg_oend ? dg_op = dg_own;
+      dg_p += 1; dg_q += 1;
+      (dg_left -= 1) == 0 ? gmem[dg_head] = dg_p;
+    );
+  );
+);
+function dsh_leak_in(l, r, g0, g1) local(w) global(dg_mode dgfw*)
+(
+  dg_mode < 1 ? 0 : dg_mode < 2 ? dsh_leak_quick(l, r) : dg_mode < 3 ? dsh_leak_quick(l * g0, r * g1) : (
+    w = dgfw.dsh_ramp();
+    w <= 0 ? dsh_leak(l, r) : w >= 1 ? dsh_leak(l * g0, r * g1) : dsh_leak(l * (1 + w * (g0 - 1)), r * (1 + w * (g1 - 1)));
+  );
+);

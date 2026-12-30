@@ -1,0 +1,155 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function gk_kc_menu_pick(r) (
+  r == 1 ? gk_gain_set(0) : r == 2 ? gk_kc_pick(0) : r == 3 ? gk_kc_pick(1) : r >= 4 && r <= GK_KC_N + 1 ? gk_kc_pick(r - 2);
+);
+function gk_kc_chip(i) local(c, q, d) (
+  gk_kc_rgb(i);
+  c = floor(gk_kc_r * 255 + 0.5) * 65536 + floor(gk_kc_g * 255 + 0.5) * 256 + floor(gk_kc_b * 255 + 0.5);
+  strcpy(#gk_kc_h, "%000000");
+  q = 6; loop(6, d = c % 16; str_setchar(#gk_kc_h, q, d < 10 ? 48 + d : 55 + d); c = floor(c / 16); q -= 1; );
+  strcat(#gk_kc_m, #gk_kc_h);
+);
+function gk_kc_menu() local(i, j) (
+  strcpy(#gk_kc_m, "Reset to 0 dB||");
+  ct_knob_col == 0 ? strcat(#gk_kc_m, "!"); gk_kc_chip(0); strcat(#gk_kc_m, "Theme colour|");
+  gk_pl_col > 0 ? ( ct_knob_col == 1 ? strcat(#gk_kc_m, "!"); gk_kc_chip(1); strcat(#gk_kc_m, "Track colour|"); )
+                : strcat(#gk_kc_m, "#Track colour (GainKit Plus)|");
+  strcat(#gk_kc_m, ">Colour");
+  i = 2;
+  loop(GK_KC_N - 2,
+    strcat(#gk_kc_m, "|"); i == GK_KC_N - 1 ? strcat(#gk_kc_m, "<"); ct_knob_col == i ? strcat(#gk_kc_m, "!"); gk_kc_chip(i);
+    strcpy(#gk_kc_w, gk_kc_word(i));
+    j = 1; loop(strlen(#gk_kc_w) - 1, str_setchar(#gk_kc_w, j, str_getchar(#gk_kc_w, j) + 32); j += 1; );
+    strcat(#gk_kc_m, #gk_kc_w);
+    i += 1;
+  );
+  rkm_style(gk_kc_pk(1, 0.16, 0.18, 0.22), gk_kc_pk(7, 0.32, 0.35, 0.42), gk_kc_pk(7, 0.24, 0.27, 0.33),
+            gk_kc_pk(2, 0.85, 0.87, 0.90), gk_kc_pk(3, 0.62, 0.65, 0.70), gk_kc_pk(4, 0.95, 0.65, 0.15));
+  rkm_open(#gk_kc_m, mx, my, max(1, ret * min(2, gk_rr)));
+  lmb_down = rmb_down = 0; frame_wheel = 0;
+);
+function gk_win_layout_in(wn_w, wn_h, live) (
+  gk_fh = wn_h; gk_dsh = 0; gk_drh = 0; gk_chip = 0;
+  ct_filt_view == 1 && !live ? (
+    gk_dsh = floor(20 * ret + 0.5); gk_fh = wn_h - gk_dsh;
+  ) : ct_filt_view == 1 ? (
+    rkdr_frame(ct_drawer);
+    ct_drawer != rkdr_open ? ct_drawer = rkdr_open;
+    gk_dsh = rkdr_sh;
+    rkdr_mode == 0 ? (
+      gk_fh = rkdr_B - gk_dsh;
+      gk_drh = rkdr_G;
+    ) : rkdr_mode == 1 && rkdr_open ? (
+      gk_drh = max(floor(rkdr_D * 0.6), floor((wn_h - gk_dsh) * rkdr_dh / (rkdr_ch - rkdr_sh1 + rkdr_dh) + 0.5));
+      wn_h - gk_drh >= rkdr_minh * max(1, gfx_ext_retina) ? ( gk_fh = wn_h - gk_drh - gk_dsh; )
+                                                           : ( gk_drh = 0; gk_fh = wn_h - gk_dsh; );
+    ) : (
+      gk_fh = wn_h - gk_dsh;
+    );
+    gk_chip = rkdr_mode == 2 || (rkdr_mode == 1 && rkdr_open && gk_drh <= 0);
+  ) : (
+    live ? ( ct_drawer != 0 ? ct_drawer = 0; rkdr_seen = 0; );
+  );
+  live && !gk_chip ? gk_pop = 0;
+  gk_lay = wn_w > gk_fh * 1.3 ? 4 : 3;
+  gk_lay == 4 ? ( gk_dw = 460; gk_dh = 240; ) : ( gk_dw = 300; gk_dh = 450; );
+  gk_fbdh = ct_filt_view == 2 ? GK_BAR_DH : 0;
+  gk_rr = max(0.5, min(4, min(wn_w / (gk_dw * ret), gk_fh / ((gk_dh + gk_fbdh) * ret))));
+  gk_r5 = max(0.5, min(4, min(wn_w / (440 * ret), gk_fh / ((444 + gk_fbdh) * ret))));
+  !ct_vu_pair && !gk_chip && gk_r5 * gk_r5 * 440 * 444 > 1.15 * gk_rr * gk_rr * gk_dw * gk_dh ? (
+    gk_lay = 5; gk_dw = 440; gk_dh = 444; gk_rr = gk_r5;
+  );
+  gk_mo = ct_win_knob == 1;
+  gk_mo ? ( gk_lay = 3; gk_dw = 300; gk_dh = 270; gk_rr = max(0.5, min(4, min(wn_w / (300 * ret), gk_fh / ((270 + gk_fbdh) * ret)))); );
+  ret = ret * gk_rr;
+  gk_s = ret;
+  gk_barh = floor(gk_fbdh * ret);
+  gk_bg(0, 1, 0.22, 0.24, 0.27); gfx_rect(0, 0, wn_w, wn_h);
+);
+function dsf_row_on(n) ( dsf_r == 0 ? 1 : dsf_r == 1 ? 0 : n >= 5 && n <= 9 && !(n == 8 && dsf_r == 3); );
+function dsf_rows() (
+  rkth_em_ok = rkth_nb_ok = rkth_sv_ok = rkth_nu_ok = rkth_ns_ok = rkth_nf_ok = 0;
+  rkth_x0_ok = rkth_x1_ok = rkth_x2_ok = rkth_x3_ok = rkth_x4_ok = rkth_x5_ok = rkth_x6_ok = rkth_x7_ok = rkth_x8_ok = 0;
+  rkth_x9_ok = rkth_x10_ok = rkth_x11_ok = rkth_x12_ok = rkth_x13_ok = rkth_x14_ok = rkth_x15_ok = rkth_x16_ok = 0;
+  rkth_namebar(ct_name_bar);
+  dsf_r == 0 ? rkth_stripview(ct_strip_view);
+  dsf_r == 0 || dsf_r == 2 ? rkth_numbers(ct_strip_nums);
+  dsf_r != 1 ? rkth_namestyle(ct_name_style);
+  rkth_namefont(ct_name_font);
+);
+function dsf_role_word(r) ( r == 0 ? "INPUT" : r == 1 ? "FADER" : r == 2 ? "BUS" : "MASTER"; );
+function dsf_menu_open(x, y) local(n) (
+  strcpy(#dsf_mn, dsf_r == 0 ? "!INPUT|" : "INPUT|");
+  strcat(#dsf_mn, dsf_r == 1 ? "!FADER|" : "FADER|");
+  strcat(#dsf_mn, dsf_r == 2 ? "!BUS|" : "BUS|");
+  strcat(#dsf_mn, dsf_r == 3 ? "!MASTER" : "MASTER");
+  n = 4; dsf_n_cl = dsf_n_hp = dsf_n_c0 = dsf_n_f0 = -1;
+  dsf_r != 3 ? strcat(#dsf_mn, "|");
+  dsf_r <= 1 ? ( strcat(#dsf_mn, dsf_cl ? "|!CLEAN" : "|CLEAN"); n += 1; dsf_n_cl = n; );
+  dsf_r == 1 || dsf_r == 2 ? ( strcat(#dsf_mn, dsf_hp ? "|!HEADPHONES" : "|HEADPHONES"); n += 1; dsf_n_hp = n; );
+  dsf_r <= 1 ? (
+    strcat(#dsf_mn, "||>COLOR");
+    strcat(#dsf_mn, d_cset < 0.5 ? "|!LOW" : "|LOW");
+    strcat(#dsf_mn, d_cset >= 0.5 && d_cset < 1.5 ? "|!MED" : "|MED");
+    strcat(#dsf_mn, d_cset >= 1.5 ? "|<!HIGH" : "|<HIGH");
+    dsf_n_c0 = n + 1; n += 3;
+  );
+  dsf_r == 0 ? (
+    strcat(#dsf_mn, "|>FILTERS");
+    strcat(#dsf_mn, d_fpre < 0.5 ? "|!AFTER GAIN" : "|AFTER GAIN");
+    strcat(#dsf_mn, d_fpre >= 0.5 ? "|<!BEFORE GAIN" : "|<BEFORE GAIN");
+    dsf_n_f0 = n + 1; n += 2;
+  );
+  rkm_style(gk_kc_pk(1, 0.16, 0.18, 0.22), gk_kc_pk(7, 0.32, 0.35, 0.42), gk_kc_pk(7, 0.24, 0.27, 0.33),
+            gk_kc_pk(2, 0.85, 0.87, 0.90), gk_kc_pk(3, 0.62, 0.65, 0.70), gk_kc_pk(4, 0.95, 0.65, 0.15));
+  rkm_open(#dsf_mn, x, y, max(1, ret));
+  dsf_menu = 1;
+  lmb_down = rmb_down = 0; frame_wheel = 0;
+);
+function dsf_menu_pick(n) local(v) (
+  n >= 1 && n <= 4 ? (
+    n - 1 != dsf_r ? ( d_role = n - 1; dsw_say(d_role); );
+  ) : n == dsf_n_cl ? (
+    dsf_set_clean(dsf_cl ? 0 : 1);
+  ) : n == dsf_n_hp ? (
+    d_hp = d_hp > 0.5 ? 0 : 1; dsw_say(d_hp);
+    d_hp > 0.5 && df_clean < 0.5 ? ( df_clean = 1; dsw_say(df_clean); );
+    d_hpwas = d_hp > 0.5;
+  ) : dsf_n_c0 > 0 && n >= dsf_n_c0 && n < dsf_n_c0 + 3 ? (
+    v = n - dsf_n_c0;
+    d_cset = v; dsw_say(d_cset);
+    SHIFT ? dsf_all(1, v);
+  ) : dsf_n_f0 > 0 && n >= dsf_n_f0 && n < dsf_n_f0 + 2 ? (
+    d_fpre = n - dsf_n_f0; dsw_say(d_fpre);
+  );
+);
+function dsf_chip(x, live) local(tw, th, w, hov, cx, cy, s, f) (
+  f = max(9 * max(1, gfx_ext_retina), floor(10 * ret)); rkth_font(1, f, 'b');
+  strcpy(#dsf_cw, dsf_hp ? "PHONES" : dsf_role_word(dsf_r));
+  gfx_measurestr(#dsf_cw, tw, th);
+  w = tw + 14 * ret;
+  live ? ( dsf_cpx = x; dsf_cpw = w; );
+  hov = live && !rkm_on && mx >= x - 4 * ret && mx < x + w && my >= 0 && my < hdr_h;
+  hov ? gk_ink(2, 1, 0.97, 0.98, 1.00) : gk_ink(2, 0.82, 0.85, 0.88, 0.90);
+  gfx_x = x; gfx_y = (hdr_h - th) * 0.5; gfx_drawstr(#dsf_cw);
+  cx = x + tw + 8 * ret; cy = hdr_h * 0.5; s = max(2, 3 * ret);
+  gfx_triangle(cx - s, cy - s * 0.55, cx + s, cy - s * 0.55, cx, cy + s * 0.75);
+  hov && lmb_down && !rkth_cl_open && !rk_menu_open ? dsf_menu_open(x - 4 * ret, hdr_h);
+  x + w + 8 * ret;
+);
+function gk_win_header(wn_w, live) (
+  hdr_h = 26 * ret;
+  gk_bg(1, 1, 0.26, 0.28, 0.31); gfx_rect(0, 0, wn_w, hdr_h);
+  gk_pl_col > 0 ? ( gk_plus_col(); gfx_rect(0, hdr_h - 2 * ret, wn_w, 2 * ret); )
+                : ( gfx_set(0.15, 0.16, 0.19, 1); gfx_rect(0, hdr_h - 1, wn_w, 1); );
+  gk_hx = 8 * ret;
+  gk_icon_ok ? ( gk_plus_icon(gk_hx, (hdr_h - 16 * ret) * 0.5, 16 * ret); gk_hx += 16 * ret + 6 * ret; );
+  rkth_font(1, floor(12 * ret), 'b');
+  gk_ink(2, 1, 0.85, 0.88, 0.90);
+  gfx_measurestr("DISH", tw, th);
+  gfx_x = gk_hx; gfx_y = (hdr_h - th) * 0.5; gfx_drawstr("DISH");
+  live ? dsw_dockname(0, 0, gfx_x, hdr_h);
+  gk_hx += tw + 10 * ret;
+  gk_hx = dsf_chip(gk_hx, live);
+);

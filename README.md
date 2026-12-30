@@ -4,7 +4,7 @@ Free effects for REAPER that live right in your mixer strip: **GainKit**, **Filt
 **4-Band EQ**, **De-Esser**, **Saturation**, **3-Band EQ**, **DDC**, the **1175 Compressor**, **Dirt Squeeze**, **Express Bus**,
 **Gate**, **Limiter** and **Stereo Width**. Pick a theme or a knob style on one and
 the rest follow. Every face is drawn in code, so it stays sharp at any size and on HiDPI screens. **GainKit Plus** adds
-actions and a dock that keeps the selected track's effects in view.
+actions and a dock that keeps the selected track's effects in view. **Dish** turns REAPER's mixer into a console.
 
 The full guide, every knob explained: [eonaudio.pro/reakit-free-fx](https://eonaudio.pro/reakit-free-fx).
 To install, see [Install](#install-reapack).
@@ -147,6 +147,16 @@ keeps fast peaks under the ceiling (on to start; it adds a few samples of delay,
 One knob, 0 to 200 %: mono, the recorded width at 100 %, twice as wide at 200 %. The middle of the mix stays
 where it is. A correlation meter sits under the knob, and the STEREO FIELD drawer shows the stereo picture live.
 
+## Dish
+
+A console for REAPER's mixer, on Windows. Every track gets a needle, a gain knob and low and high cuts at the top of its
+strip, and a fader with sends at the bottom. **WARM** colors a track, **CONSOLE** blends them all on the master, and
+**GLUE** sets how much the tracks lean on each other.
+
+Install **Dish** from the same repository, with js_ReaScriptAPI. Open a copy of your song, run the action **EON Dish -
+Options window** and press **Put on**. One undo, or **Take off**, removes it again. For strips that are all Dish, pick the
+theme **Dish 7** in Options > Themes. The guide is [DISH GUIDE.txt](Dish/Scripts/DISH%20GUIDE.txt).
+
 ## GainKit Plus
 
 Install **GainKit Plus** from the same repository. Its actions are in the Actions list:
@@ -240,8 +250,8 @@ with. With EON Swing running, they also follow the theme picked in Swing (SSL, N
    https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/main/index.xml
    ```
 
-3. **Extensions > ReaPack > Browse packages.** Type **ReaKit**, check that five packages show (ReaKit FX, GainKit
-   Plus, EON Floatter, ReaKit FX templates, ReaKit FX track icons), click **Select all**, then **Actions >
+3. **Extensions > ReaPack > Browse packages.** Type **ReaKit**, check that six packages show (ReaKit FX, GainKit
+   Plus, EON Floatter, Dish, ReaKit FX templates, ReaKit FX track icons), click **Select all**, then **Actions >
    Install/update selection**. Then install **js_ReaScriptAPI** the same way, and **ReaImGui** (the one called
    "ReaImGui: ReaScript binding for Dear ImGui"). Click **Apply** and restart REAPER.
 4. **Actions > Show action list**, type **ReaKit FX - Start**, pick it and click **Run/close**. Leave **Faster
@@ -270,11 +280,13 @@ Compressor and Saike's Tight Compressor (both MIT) and Stillwell's Express Bus C
 EQ runs on the filter of Justin Johnson's ReEQ (MIT); each notice is printed in its plugin. GainKit, Stereo
 Width, Filter, Quezy, the Gate, the Limiter, the interfaces of the 1175, Dirt Squeeze, Express Bus and the 4-Band
 EQ, the GainKit Plus scripts, EON Floatter,
-the templates and the track icons are EON Studios' own work under the EON Free Licence 1.0
+the templates, the track icons and Dish are EON Studios' own work under the EON Free Licence 1.0
 ([LICENSE-EON-FREE.md](LICENSE-EON-FREE.md)): free to use in any work, not for sale or redistribution. The
 `ReaKit/` includes stay MIT, except Quezy's own `qz_*` files (`qz_face`, `qz_engine` and `qz_reng`), which are
 under the EON Free Licence like the rest of Quezy. Quezy's bands run on the filter engine of Justin Johnson's
-ReEQ 2 (the `reeq2_*` files, unchanged), built on Yuriy Ivantsov's filter model, both MIT.
+ReEQ 2 (the `reeq2_*` files, unchanged), built on Yuriy Ivantsov's filter model, both MIT. Two ideas in Dish follow
+MIT-licensed work ([NOTICES.txt](Dish/NOTICES.txt)); its theme, Dish 7, is REAPER's Default 7 theme with mixer layouts
+added and stays under the LGPL ([LGPL-3.0.md](Dish/Theme/LGPL-3.0.md)).
 Details in [LICENSE.md](LICENSE.md).
 
 ## Building on it

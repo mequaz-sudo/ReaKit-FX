@@ -1,0 +1,238 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function gk_bottom_bar(y, w, h, s, ev) local(rt, pad, fs, rw, tw, th, cy) (
+  rt = max(1, gfx_ext_retina);
+  gk_bg(1, 1, 0.26, 0.28, 0.31); gfx_rect(0, y, w, h);
+  gfx_set(0, 0, 0, 0.35); gfx_rect(0, y, w, rt);
+  pad = max(6 * rt, floor(10 * s));
+  fs = max(8 * rt, floor(10 * s));
+  rkth_font(1, fs, gk_wt(fs));
+  gfx_measurestr("18.8 kHz", rw, th);
+  cy = y + h * 0.5;
+  gk_hz_fmt(slider1, slider1 > 21, #gk_hpv);
+  gfx_measurestr(#gk_hpv, tw, th);
+  slider1 > 21 ? gfx_set(GK_HP_R, GK_HP_G, GK_HP_B, 1) : gk_ink(3, 1, 0.50, 0.53, 0.58);
+  gfx_x = pad; gfx_y = cy - th * 0.5; gfx_drawstr(#gk_hpv);
+  gk_hz_fmt(slider2, slider2 < 19999, #gk_lpv);
+  gfx_measurestr(#gk_lpv, tw, th);
+  slider2 < 19999 ? gfx_set(GK_LP_R, GK_LP_G, GK_LP_B, 1) : gk_ink(3, 1, 0.50, 0.53, 0.58);
+  gfx_x = w - pad - tw; gfx_y = cy - th * 0.5; gfx_drawstr(#gk_lpv);
+  gk_fb_ytop = y;
+  gk_fbar(pad + rw + pad, w - pad - rw - pad, cy, max(3 * rt, floor(5 * s)), max(5 * rt, floor(8 * s)),
+          max(3 * rt, floor(5 * s)), 20, 20000, ev);
+  gk_fb_ytop = -1000000;
+);
+function gk_long_ask(mode) local(_t, _p, _f, _g) (
+  _p = 0; _f = 0;
+  _t = get_host_placement(_p, _f);
+  gmem[RKTH_EM_BASE + 8] = mode;
+  gmem[RKTH_EM_BASE + 9] = _t;
+  gmem[RKTH_EM_BASE + 10] = _p;
+  gmem[RKTH_EM_BASE + 11] = _f;
+  _g = (gmem[RKTH_EM_BASE + 12] | 0) + 1;
+  gmem[RKTH_EM_BASE + 12] = _g;
+  gk_lv_t = time_precise();
+);
+function gk_long_ok() ( rkth_em_alive() && gmem[RKTH_EM_BASE + 3] >= 6; );
+function gk_lv_tab(x, y, t, dn) local(rt, hov, lit, cx, cy, a) (
+  rt = max(1, gfx_ext_retina);
+  hov = mx >= x - 3 * rt && mx < x + t + 3 * rt && my >= y - 3 * rt && my < y + t + 3 * rt;
+  hov && lmb_down ? ( gk_long_ask(dn ? 5 : 6); lmb_down = 0; );
+  lit = gk_lv_t > 0 && (time_precise() - gk_lv_t < 2 || gmem[RKTH_EM_BASE + 4] > 0);
+  lit ? gfx_set(0.91, 0.66, 0.16, 1) : hov ? gfx_set(0.22, 0.24, 0.29, 1) : gfx_set(0.09, 0.10, 0.12, 1);
+  gk_pill(x, y, t, t);
+  lit ? gfx_set(0.10, 0.10, 0.12, 1) : gk_bg_lum > 0.55 ? gfx_set(0.98, 0.97, 0.93, 1) : gfx_set(0.89, 0.87, 0.77, 1);
+  cx = x + t * 0.5; cy = y + t * 0.5; a = max(2 * rt, t * 0.34);
+  dn ? gfx_triangle(cx - a, cy - a * 0.5, cx + a, cy - a * 0.5, cx, cy + a * 0.7)
+     : gfx_triangle(cx - a, cy + a * 0.5, cx + a, cy + a * 0.5, cx, cy - a * 0.7);
+  gfx_a = 1;
+  hov;
+);
+function gk_plate(x, y, w, h) local(rt, pad, fs, hh, th, hw, t, rh, ry, by, ph, tw, th2, x1, act) (
+  rt = max(1, gfx_ext_retina);
+  gfx_set(0, 0, 0, 0.30); gfx_rect(x, y, w, max(1, floor(rt)));
+  pad = max(3 * rt, floor(w * 0.05));
+  fs = max(7 * rt, floor(w * 0.085));
+  hh = max(4 * rt, floor(w * 0.045));
+  th = max(2 * rt, floor(w * 0.03));
+  hw = max(2 * rt, floor(w * 0.03));
+  rkth_font(1, fs, gk_wt(fs));
+  gfx_measurestr("12.0k", tw, th2);
+  t = gk_lvok ? max(8 * rt, th2 + rt) : 0;
+  rh = max(th2, t);
+  ry = y + h - pad - rh;
+  by = ry - 3 * rt - hh;
+  ph = by - hh - 3 * rt - (y + pad);
+  ph >= 16 * rt ? gk_draw_curve(x + pad, y + pad, w - 2 * pad, ph, w / 300);
+  act = t > 0 ? gk_lv_tab(x + w - pad - t, ry + (rh - t) * 0.5, t, 0) : 0;
+  act |= gk_fbar(x + pad, x + w - pad, by, th, hh, hw, RKCV_FMIN, RKCV_FMAX, 1);
+  gk_hz_fmt(slider1, slider1 > 21, #gk_hpv);
+  gk_hz_fmt(slider2, slider2 < 19999, #gk_lpv);
+  rkth_font(1, fs, gk_wt(fs));
+  slider1 > 21 ? gfx_set(GK_HP_R, GK_HP_G, GK_HP_B, 1) : gk_ink(3, 1, 0.50, 0.53, 0.58);
+  gfx_x = x + pad; gfx_y = ry + (rh - th2) * 0.5; gfx_drawstr(#gk_hpv);
+  x1 = x + w - pad - (t > 0 ? t + 3 * rt : 0);
+  gfx_measurestr(#gk_lpv, tw, th2);
+  slider2 < 19999 ? gfx_set(GK_LP_R, GK_LP_G, GK_LP_B, 1) : gk_ink(3, 1, 0.50, 0.53, 0.58);
+  gfx_x = x1 - tw; gfx_drawstr(#gk_lpv);
+  act;
+);
+function gk_svf_lp(x, a1, a2, a3) instance(ic1, ic2) local(v1, v2, v3) (
+  v3 = x - ic2; v1 = a1 * ic1 + a2 * v3; v2 = ic2 + a2 * ic1 + a3 * v3;
+  ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+  v2;
+);
+function gk_svf_hp(x, a1, a2, a3, k) instance(ic1, ic2) local(v1, v2, v3) (
+  v3 = x - ic2; v1 = a1 * ic1 + a2 * v3; v2 = ic2 + a2 * ic1 + a3 * v3;
+  ic1 = 2 * v1 - ic1; ic2 = 2 * v2 - ic2;
+  x - k * v1 - v2;
+);
+function gk_svf_clear() instance(ic1, ic2) ( ic1 = 0; ic2 = 0; );
+function gk_hp_coefs() local(g) (
+  g = tan($pi * min(exp(gk_hp_lf) / max(srate, 8000), 0.45));
+  hpa_a1 = 1 / (1 + g * (g + GK_K24A)); hpa_a2 = g * hpa_a1; hpa_a3 = g * hpa_a2;
+  hpb_a1 = 1 / (1 + g * (g + GK_K24B)); hpb_a2 = g * hpb_a1; hpb_a3 = g * hpb_a2;
+);
+function gk_lp_coefs() local(g) (
+  g = tan($pi * min(exp(gk_lp_lf) / max(srate, 8000), 0.45));
+  lpa_a1 = 1 / (1 + g * (g + GK_K24A)); lpa_a2 = g * lpa_a1; lpa_a3 = g * lpa_a2;
+  lpb_a1 = 1 / (1 + g * (g + GK_K24B)); lpb_a2 = g * lpb_a1; lpb_a3 = g * lpb_a2;
+);
+function gk_ho_put(o) (
+  gmem[o] = gk_psm;
+  gmem[o + 1] = gk_flive; gmem[o + 2] = gk_fforce; gmem[o + 3] = gk_fcn; gmem[o + 4] = gk_hp_lf; gmem[o + 5] = gk_lp_lf;
+  gmem[o + 6] = hp_mix; gmem[o + 7] = lp_mix; gmem[o + 8] = hp_run; gmem[o + 9] = lp_run;
+  gmem[o + 10] = hpL1.ic1; gmem[o + 11] = hpL1.ic2; gmem[o + 12] = hpL2.ic1; gmem[o + 13] = hpL2.ic2;
+  gmem[o + 14] = hpR1.ic1; gmem[o + 15] = hpR1.ic2; gmem[o + 16] = hpR2.ic1; gmem[o + 17] = hpR2.ic2;
+  gmem[o + 18] = lpL1.ic1; gmem[o + 19] = lpL1.ic2; gmem[o + 20] = lpL2.ic1; gmem[o + 21] = lpL2.ic2;
+  gmem[o + 22] = lpR1.ic1; gmem[o + 23] = lpR1.ic2; gmem[o + 24] = lpR2.ic1; gmem[o + 25] = lpR2.ic2;
+  gmem[o + 26] = sm_trim_l; gmem[o + 27] = sm_trim_r; gmem[o + 28] = sm_outgain;
+  gmem[o + 29] = fw0; gmem[o + 30] = fw1; gmem[o + 31] = fw2; gmem[o + 32] = fw3;
+  gmem[o + 33] = rk_ps_tail_count; gmem[o + 34] = rk_ps_prev_state;
+  gmem[o + 35] = gk_hp_lf_t; gmem[o + 36] = gk_lp_lf_t;
+);
+function gk_ho_get(o) (
+  gk_psm = gmem[o];
+  gk_flive = gmem[o + 1]; gk_fforce = gmem[o + 2]; gk_fcn = gmem[o + 3]; gk_hp_lf = gmem[o + 4]; gk_lp_lf = gmem[o + 5];
+  hp_mix = gmem[o + 6]; lp_mix = gmem[o + 7]; hp_run = gmem[o + 8]; lp_run = gmem[o + 9];
+  hpL1.ic1 = gmem[o + 10]; hpL1.ic2 = gmem[o + 11]; hpL2.ic1 = gmem[o + 12]; hpL2.ic2 = gmem[o + 13];
+  hpR1.ic1 = gmem[o + 14]; hpR1.ic2 = gmem[o + 15]; hpR2.ic1 = gmem[o + 16]; hpR2.ic2 = gmem[o + 17];
+  lpL1.ic1 = gmem[o + 18]; lpL1.ic2 = gmem[o + 19]; lpL2.ic1 = gmem[o + 20]; lpL2.ic2 = gmem[o + 21];
+  lpR1.ic1 = gmem[o + 22]; lpR1.ic2 = gmem[o + 23]; lpR2.ic1 = gmem[o + 24]; lpR2.ic2 = gmem[o + 25];
+  sm_trim_l = gmem[o + 26]; sm_trim_r = gmem[o + 27]; sm_outgain = gmem[o + 28];
+  fw0 = gmem[o + 29]; fw1 = gmem[o + 30]; fw2 = gmem[o + 31]; fw3 = gmem[o + 32];
+  rk_ps_tail_count = gmem[o + 33]; rk_ps_prev_state = gmem[o + 34];
+  !hp_tgt ? gk_hp_lf_t = gmem[o + 35];
+  !lp_tgt ? gk_lp_lf_t = gmem[o + 36];
+  gk_hp_coefs(); gk_lp_coefs();
+  gk_flive = gk_flive || gk_hp_lf !== gk_hp_lf_t || gk_lp_lf !== gk_lp_lf_t;
+);
+function dsf_cmd() ( DSF_CMD + (max(1, min(4, floor(d_song + 0.5))) - 1) * DSF_CMDW; );
+function dsf_all(which, v) local(k) (
+  k = dsf_cmd() + which * 2;
+  gmem[k + 1] = v; gmem[k] += 1;
+);
+function dsf_set_clean(v) local(k) (
+  df_clean = v ? 1 : 0; slider_automate(df_clean);
+  dsf_r == 0 && d_ch > 0.5 ? (
+    k = dsf_cmd() + 16 + floor(d_ch + 0.5);
+    gmem[k] = (floor(gmem[k] * 0.5) + 1) * 2 + (v ? 1 : 0);
+  );
+);
+function dsf_col_read() local(t) (
+  t = get_host_placement();
+  t < 0 ? t = DSF_TCM : t >= DSF_TCM ? t = -1;
+  t != dsf_tct ? (
+    dsf_tcu = dsf_tct == -9 ? 0 : timer + 0.5; dsf_tch = gmem[DSF_LK] + 2;
+    dsf_tct = t;
+  );
+  t < 0 ? ( dsf_col = 0; ) : ( (gmem[DSF_LK] >= dsf_tch || timer >= dsf_tcu) ? (
+    dsf_tcu = 0;
+    dsf_col = gmem[DSF_TC + (max(1, min(4, floor(d_song + 0.5))) - 1) * 1024 + t] | 0;
+  ); );
+);
+function dsf_ask(code) local(k) (
+  dsf_lnk ? ( k = DSF_RQ + dsf_sl; gmem[k] = (floor(gmem[k] / 64) + 1) * 64 + code; );
+);
+function dsf_hid(k) ( floor(d_hide / 2 ^ k) & 1; );
+function dsf_hide_set(k, v) (
+  v = v ? 1 : 0;
+  dsf_hid(k) != v ? ( d_hide = d_hide + (v ? 2 ^ k : -(2 ^ k)); slider_automate(d_hide); );
+  dsf_r == 3 || df_mine < 0.5 ? dsf_all(3, d_hide);
+);
+function dsf_shows(k, on) ( !dsf_hid(k) || (on && !dsf_hid(7)); );
+function dsf_dbl() ( dsf_lnk && (dsf_sv & 2048) && !dsf_hid(12); );
+function dsf_list_slot(n) ( dsf_r == 1 || n < 4 ? n + 1 : n == 11 ? 5 : n == 12 ? 6 : n + 4; );
+function dsf_list_row(n, cap, bit, h1, h2) local(k) (
+  k = dsf_list_slot(n);
+  dsf_r == 1 || rkth_pg == 1 || (k != 9 && k != 14 && k != 5 && k != 6) ? (
+    bit == 12 || bit == 14 ? rkth_xrow(k, cap, dsf_hid(bit), 2, "HIDDEN", "SHOWN", "")
+              : rkth_xrow(k, cap, dsf_hid(bit), 2, bit == 7 ? "BACK" : "SHOWN", "HIDDEN", "");
+    rkth_xpage(k, 1); rkth_xhint(k, h1, h2);
+  );
+);
+function dsf_tag(id) local(k) (
+  k = id >= 20 ? id - 15 : id >= 10 && id <= 14 ? id - 10 : -1;
+  (k == 15 && dsf_r != 2) || (k == 16 && dsf_r == 0) ? 0 :
+  dsf_r == 1 && id == 8 ? 1 : dsf_r >= 2 && k == 0 ? 3 : dsf_r == 1 && k == 0 ? 2 :
+  dsf_r != 1 && dsf_r != 3 ? -1 :
+  k == 1 || k == 2 ? (rkth_pg == 1 ? 2 : 1) : k == 14 ? (dsf_r == 3 && rkth_pg == 1 ? 2 : 3) :
+  (k == 5 || k == 6) && dsf_r == 3 && rkth_pg == 1 ? 2 :
+  k == 9 && dsf_r == 3 && rkth_pg != 1 ? -1 :
+  k == 3 || k == 4 || (k >= 8 && k <= 13) || (dsf_r == 1 && k >= 5) ? 2 : -1;
+);
+function dsf_list_rows() (
+  dsf_r >= 2 ? (
+    rkth_xrow(0, "VU COLOR", ct_vu_track, 2, "FACE", "TRACK", ""); rkth_xpage(0, 0);
+    rkth_xhint(0, "TRACK: the meter takes the", "track's colour");
+  );
+  dsf_r == 1 ? (
+    rkth_xrow(0, "BUTTONS", df_mine, 2, "ALL", "THIS", ""); rkth_xpage(0, 1);
+    rkth_xhint(0, "A change below goes to ALL", "tracks, or to THIS one only");
+  );
+  dsf_r == 1 || dsf_r == 3 ? (
+    rkth_xrow(14, "BARS", df_bars > 1.5 ? 2 : df_bars > 0.5 ? 0 : 1, 3, "L+R", "ONE", "ALL"); rkth_xpage(14, 2);
+    rkth_xhint(14, "The fader's meter: left + right,", "ONE bar, or ALL the channels");
+    rkth_pg == 1 ? (
+      dsf_list_row(0, "PAN", 8, "The pan knob in the mixer;", "hidden, it still pans");
+      dsf_list_row(1, "VOLUME", 9, "The fader in the mixer;", "hidden, it still works");
+    ) : (
+      dsf_list_row(0, "PAN", 10, "The pan knob in the fader's", "window; it still pans");
+      dsf_list_row(1, "VOLUME", 11, "The fader in the fader's", "window; it still works");
+      rkth_xpage(1, 0); rkth_xpage(2, 0);
+    );
+    dsf_list_row(2, "DOUBLES", 12, "What REAPER's own strip shows", "on that track too");
+    dsf_list_row(3, "PHASE", 0, "The fader's phase key,", "beside its pan knob");
+    dsf_list_row(4, "FX", 1, "The fader's FX key: it opens", "the track's plugin list");
+    dsf_list_row(5, "ROUTING", 2, "The fader's I/O key: it opens", "REAPER's routing window");
+    dsf_list_row(6, "AUTOMATION", 3, "The fader's automation key:", "a press steps the mode");
+    dsf_list_row(7, "MUTE", 4, "The fader's mute key", "");
+    dsf_list_row(8, "SOLO", 5, "The fader's solo key", "");
+    dsf_list_row(9, "WARM LAMP", 6, "WARM's lamp beside the", "fader's pan knob");
+    dsf_list_row(11, "SENDS", 13, "Where the track goes, on the", "fader in the mixer");
+    dsf_list_row(12, "METER", 14, "Dish's meter beside REAPER's fader", "(the strip changes when you stop)");
+    dsf_list_row(10, "IF ON", 7, "A hidden key that is on comes", "BACK, lit, or stays HIDDEN");
+  );
+);
+function dsf_text_picks() (
+  dsf_p15 = rkth_xpick(15); dsf_p16 = rkth_xpick(16);
+  rkth_txt_sz = 0; rkth_txt_face = 0;
+);
+function dsf_list_picks() local(p, k) (
+  dsf_r == 1 ? (
+    (p = rkth_xpick(0)) >= 0 ? (
+      df_mine = p ? 1 : 0; slider_automate(df_mine);
+      !p && gmem[dsf_cmd() + 6] > 0 ? ( d_hide = max(0, min(32767, floor(gmem[dsf_cmd() + 7] + 0.5))); slider_automate(d_hide); );
+    );
+  );
+  dsf_r == 1 || dsf_r == 3 ? (
+    k = 0;
+    loop(13,
+      dsf_r == 1 || rkth_pg == 1 || (k != 5 && k < 10) ? (
+        (p = rkth_xpick(dsf_list_slot(k))) >= 0 ? dsf_hide_set(k > 10 ? k + 2 : k > 2 ? k - 3 : k == 2 ? 12 : rkth_pg == 1 ? 8 + k : 10 + k, p);
+      );
+      k += 1;
+    );
+    (p = rkth_xpick(14)) >= 0 ? ( df_bars = p == 2 ? 2 : p ? 0 : 1; slider_automate(df_bars); dsf_all(2, df_bars); );
+  );
+);

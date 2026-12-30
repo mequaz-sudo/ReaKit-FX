@@ -1,0 +1,304 @@
+@init
+function fabfilter_knob_draw(cx, cy, radius, value, vmin, vmax, is_sym, hover_t,
+                             cr, cg, cb, bgr, bgg, bgb)
+local(SW, TH, t, val_a, start_a, ht, dd, ch_in, ch_out, i, a, y, hw, f, lift,
+      g, tip, c, rho, ph, ux, uy, lcx, lcy, s, w, olr, rr, lo, hi, tw, dc, drho, dph, k,
+      bl, sc, lp)
+(
+  SW = 150 * $pi / 180;
+  TH = 27 * $pi / 180;
+  t = min(max((value - vmin) / (vmax - vmin), 0), 1);
+  val_a = -SW + 2 * SW * t;
+  start_a = is_sym ? (is_sym < 1 ? (is_sym * 2 - 1) * SW : 0) : -SW;
+  ht = hover_t * hover_t;
+  dd     = radius / 1.155;
+  ch_in  = dd * 1.02;
+  ch_out = radius - max(1, radius * 0.015);
+  g = min(max((dd - 36) / 12, 0), 1);
+  bl = (bgr + bgg + bgb) * 0.33333;
+  sc = bl <= 0.25 ? 0.33 : 0.58 - bl;
+  lp = bl > 0.5;
+  f = lp ? -0.05 : 0.03;
+  gfx_set(bgr + f, bgg + f, bgb + f, 1);
+  rk_kn_band(cx, cy, ch_in, ch_out, -SW, SW);
+  lo = min(start_a, val_a); hi = max(start_a, val_a);
+  gfx_set(cr, cg, cb, 1);
+  rk_ss_band(cx, cy, ch_in, ch_out, lo, hi);
+  f = lp ? 0.12 : 0.05;
+  gfx_set(max(bgr - f, 0), max(bgg - f, 0), max(bgb - f, 0), 1);
+  gfx_arc(cx, cy, ch_out + 0.5, -SW, SW, 1);
+  tw = max(1, dd * 0.02);
+  i = 0;
+  loop(11,
+    a = -SW + i * (30 * $pi / 180);
+    f = lp ? -0.20 : 0.15;
+    gfx_set(bgr + f, bgg + f, bgb + f, (a >= lo) && (a <= hi) ? 0.45 : 1);
+    rk_kn_ray(cx, cy, a, ch_in, ch_out, tw);
+    i += 1;
+  );
+  rk_lt();
+  dd *= 1 + 0.03 * ht;
+  lift = 0.05 * ht;
+  i = floor(cy - dd);
+  while (i <= cy + dd) (
+    y = i + 0.5 - cy;
+    hw = sqrt(max(dd * dd - y * y, 0)) - 0.6;
+    hw > 0 ? (
+      f = (y + dd) / (2 * dd);
+      s = rk_lt_ramp(sc + 0.16, -0.32, f) + lift;
+      gfx_set(bgr + s - 0.044, bgg + s, bgb + s + 0.042, 1);
+      gfx_rect(floor(cx - hw + 0.5), i, max(1, floor(2 * hw + 0.5)), 1);
+    );
+    i += 1;
+  );
+  g > 0 ? (
+    dc = 1.039 * dd; drho = 0.269 * dd;
+    dph = acos((drho * drho + dc * dc - dd * dd) / (2 * drho * dc));
+    k = 0;
+    loop(12,
+      a = val_a + (15 + 30 * k) * $pi / 180;
+      lcx = cx + sin(a) * dc; lcy = cy - cos(a) * dc;
+      f = 0.5 - cos(a - rk_lt_dang) * 0.45;
+      s = rk_lt_ramp(sc + 0.16, -0.32, f) + lift - 0.07 * g;
+      gfx_set(bgr + s - 0.044, bgg + s, bgb + s + 0.042, 1);
+      rk_kn_lens(cx, cy, dd - 0.6, lcx, lcy, drho);
+      gfx_set(bgr + s - 0.144, bgg + s - 0.10, bgb + s - 0.058, g);
+      gfx_arc(lcx, lcy, drho, a + $pi - dph, a + $pi + dph, 1);
+      k += 1;
+    );
+  );
+  tip = 0.30 + 0.12 * g;
+  c = dd * (1 - tip * tip) / (2 * (cos(TH) - tip));
+  rho = c - tip * dd;
+  ph = acos((rho * rho + c * c - dd * dd) / (2 * rho * c));
+  ux = sin(val_a); uy = -cos(val_a);
+  lcx = cx + ux * c; lcy = cy + uy * c;
+  gfx_set(0.885, 0.885, 0.885, 1);
+  rk_kn_lens(cx, cy, dd - 0.6, lcx, lcy, rho);
+  gfx_set(0.95, 0.95, 0.95, 1);
+  rk_kn_lens(cx, cy, dd - 0.10 * rho, lcx, lcy, rho * 0.86);
+  gfx_set(0.885, 0.885, 0.885, 1);
+  gfx_arc(lcx, lcy, rho - 0.6, val_a + $pi - ph, val_a + $pi + ph, 1);
+  gfx_set(0.10, 0.10, 0.10, 0.55);
+  gfx_arc(lcx, lcy, rho, val_a + $pi - ph, val_a + $pi + ph, 1);
+  gfx_set(0.44, 0.44, 0.44, 1);
+  rk_ss_ray(cx, cy, val_a, dd * (0.56 + 0.06 * g), dd * (0.81 + 0.04 * g), max(1.2, dd * 0.026));
+  olr = min(bgr * 0.45, 0.08);
+  gfx_set(olr, olr, min(bgb * 0.45, 0.08), 1);
+  w = max(1, dd * 0.035);
+  rr = dd - 0.3;
+  while (rr <= dd + w - 0.3) ( gfx_circle(cx, cy, rr, 0, 1); rr += 0.6; );
+);
+function fl_knob_draw(cx, cy, radius, value, vmin, vmax, is_sym, hover_t,
+                      cr, cg, cb, bgr, bgg, bgb)
+local(ht, t, val, a0, a1, a2, bw, ri, rb, d, dr, dotr, lift, io, ii, tt, dp, ca, rng)
+(
+  ht = hover_t * hover_t;
+  lift = 0.04 * ht;
+  rng = vmax - vmin;
+  t = abs(rng) > 0.0000001 ? min(max((value - vmin) / rng, 0), 1) : 0;
+  val = -$pi + t * 2 * $pi;
+  bw = max(2, radius * 0.15);
+  ri = radius - bw;
+  rb = radius * 0.79;
+  io = min(0.8, bw * 0.2);
+  ii = min(0.3, bw * 0.1);
+  gfx_set(bgr * 0.72, bgg * 0.72, bgb * 0.72, 1); gfx_circle(cx, cy, radius + 0.5, 1, 1);
+  gfx_set(min(bgr + 0.015, 1), min(bgg + 0.015, 1), min(bgb + 0.015, 1), 1);
+  gfx_circle(cx, cy, radius - io, 1, 1);
+  gfx_set(bgr * 0.72, bgg * 0.72, bgb * 0.72, 1); gfx_circle(cx, cy, ri + ii, 1, 1);
+  is_sym > 0 ? (
+    a0 = is_sym < 1 ? -$pi + is_sym * 2 * $pi : 0;
+    a1 = min(a0, val); a2 = max(a0, val);
+  ) : (
+    a1 = -$pi; a2 = val;
+  );
+  a2 > a1 ? (
+    gfx_set(cr, cg, cb, 1);
+    rk_ss_band(cx, cy, ri + ii, radius - io, a1, a2);
+  );
+  rk_lt();
+  rk_lt_vdisc(cx, cy, rb, 0.40 + lift, 0.427 + lift, 0.451 + lift,
+              0.204 + lift, 0.231 + lift, 0.247 + lift);
+  gfx_set(bgr * 0.72, bgg * 0.72, bgb * 0.72, 1); gfx_circle(cx, cy, rb, 0, 1);
+  gfx_set(bgr * 0.72, bgg * 0.72, bgb * 0.72, 0.5); gfx_circle(cx, cy, rb - 0.8, 0, 1);
+  rk_lt_hi > 0 ? (
+    d = max(1.5, radius * 0.09);
+    tt = rb + d - sqrt((rb + d) * (rb + d) - 2 * rb * d * 0.658);
+    gfx_set(rk_lt_mix(0.40 + lift, 0.52 + lift), rk_lt_mix(0.427 + lift, 0.54 + lift), rk_lt_mix(0.451 + lift, 0.56 + lift), 1);
+    dp = 0.5;
+    while (dp < tt + 0.3 && dp < rb) (
+      ca = (2 * rb * dp - dp * dp + 2 * rb * d * 0.342) / (2 * d * (rb - dp));
+      (ca > -1 && ca < 1) ? gfx_arc(cx, cy, rb - dp, -acos(ca) + rk_lt_dang, acos(ca) + rk_lt_dang, 1);
+      dp += 0.6;
+    );
+  );
+  dr = rb * 0.74;
+  dotr = max(1.2, rb * 0.075) * (1 + 0.15 * ht);
+  gfx_set(cr, cg, cb, 1);
+  gfx_circle(cx + sin(val) * dr, cy - cos(val) * dr, dotr, 1, 1);
+);
+function pt_knob_draw(cx, cy, radius, value, vmin, vmax, is_sym, hover_t,
+                      cr, cg, cb, bgr, bgg, bgb)
+local(ht, SW, t, val, a0, a1, a2, hw, tw, ri, sk, sf, kr, ccx, ccy, rb, rf, dd,
+      i, n, a, yy, f, hwid, lum, fade, lift, w, rng)
+(
+  ht = hover_t * hover_t;
+  lift = 0.03 * ht;
+  SW = 130 * $pi / 180;
+  rng = vmax - vmin;
+  t = abs(rng) > 0.0000001 ? min(max((value - vmin) / rng, 0), 1) : 0;
+  val = -SW + t * 2 * SW;
+  rk_lt();
+  i = 5;
+  loop(5,
+    rk_lt_shadow(cx, cy, radius * 0.012 * i, radius * 0.025 * i, radius * (0.815 + 0.012 * i), 0.07, 1);
+    i -= 1;
+  );
+  tw = max(2, radius * 0.125);
+  ri = radius - tw;
+  gfx_set(0, 0, 0, 1);
+  rk_kn_band(cx, cy, ri, radius, -SW, SW);
+  is_sym > 0 ? (
+    a0 = is_sym < 1 ? (is_sym * 2 - 1) * SW : 0;
+    a1 = min(a0, val); a2 = max(a0, val);
+  ) : (
+    hw = max(tw * 0.6 / max(radius - tw * 0.5, 1), 3 * $pi / 180);
+    a1 = max(-SW, val - hw); a2 = min(SW, val + hw);
+  );
+  a2 > a1 ? (
+    tw >= 4 ? (
+      gfx_set(0.01, 0.69, 0, 1);
+      rk_ss_band(cx, cy, ri, radius, a1, a2);
+      gfx_set(0, 0.96, 0, 1);
+      rk_ss_band(cx, cy, ri + tw * 0.3, radius - tw * 0.3, a1, a2);
+    ) : (
+      gfx_set(0, 0.86, 0, 1);
+      rk_ss_band(cx, cy, ri, radius, a1, a2);
+    );
+  );
+  sk = radius * 0.81;
+  sf = radius * 0.73;
+  gfx_set(0.22, 0.22, 0.22, 1); gfx_circle(cx, cy, sk, 1, 1);
+  gfx_set(0.47 + lift, 0.465 + lift, 0.46 + lift, 1);
+  rk_lt_turn(-radius * 0.035, -radius * 0.05);
+  rk_kn_lens(cx, cy, sk, cx + rk_lt_x, cy + rk_lt_y, sk);
+  i = floor(cy - sf);
+  while (i <= cy + sf) (
+    yy = i + 0.5 - cy;
+    hwid = sqrt(max(sf * sf - yy * yy, 0)) - 0.5;
+    hwid > 0 ? (
+      f = (yy + sf) / (2 * sf); f *= f;
+      gfx_set(rk_lt_ramp(0.80, -0.27, f) + lift, rk_lt_ramp(0.81, -0.27, f) + lift, rk_lt_ramp(0.79, -0.27, f) + lift, 1);
+      gfx_rect(floor(cx - hwid + 0.5), i, max(1, floor(cx + hwid + 0.5) - floor(cx - hwid + 0.5)), 1);
+    );
+    i += 1;
+  );
+  gfx_set(0.62, 0.63, 0.61, 0.55); gfx_circle(cx, cy, sf, 0, 1);
+  gfx_set(0.13, 0.13, 0.13, 0.85); gfx_circle(cx, cy, sk, 0, 1);
+  kr = radius * 0.56;
+  rk_lt_vdisc(cx, cy, kr, 0.51 + lift, 0.52 + lift, 0.51 + lift, 0.36, 0.37, 0.36);
+  gfx_set(0.30, 0.30, 0.30, 0.7); gfx_circle(cx, cy, kr, 0, 1);
+  fade = min(max((radius - 28) / 12, 0), 1);
+  fade > 0 ? (
+    n = 48; i = 0;
+    loop(n,
+      a = i * 2 * $pi / n;
+      w = cos(a + 0.4 - rk_lt_dang);
+      w > 0.08 ? (
+        gfx_set(0.24, 0.24, 0.24, 0.5 * fade * w);
+        rk_kn_ray(cx, cy, a, kr - radius * 0.03, kr + radius * 0.008, max(1, radius * 0.02));
+      );
+      i += 1;
+    );
+  );
+  ccx = cx + radius * 0.03; ccy = cy + radius * 0.08;
+  rb = radius * 0.50 * (1 + 0.04 * ht);
+  rf = rb * 0.88;
+  dd = rb * 0.07;
+  gfx_set(0.15, 0.13, 0.13, 0.8); gfx_circle(ccx, ccy, rb + 0.8, 1, 1);
+  gfx_set(cr + (1 - cr) * 0.55, cg + (1 - cg) * 0.55, cb + (1 - cb) * 0.55, 1);
+  gfx_circle(ccx, ccy, rb, 1, 1);
+  rk_lt_turn(dd, dd);
+  gfx_set(cr * 0.60, cg * 0.60, cb * 0.60, 1);
+  rk_kn_lens(ccx, ccy, rb, ccx + rk_lt_x, ccy + rk_lt_y, rb);
+  gfx_set(cr, cg, cb, 1);
+  rk_kn_lens(ccx + rk_lt_x, ccy + rk_lt_y, rb, ccx - rk_lt_x, ccy - rk_lt_y, rb);
+  rk_lt_vdisc(ccx, ccy, rf, min(cr * 1.04, 1), min(cg * 1.04, 1), min(cb * 1.04, 1),
+              cr * 0.94, cg * 0.94, cb * 0.94);
+  gfx_set(cr * 0.85, cg * 0.85, cb * 0.85, 0.7); gfx_circle(ccx, ccy, rf, 0, 1);
+  lum = cr * 0.299 + cg * 0.587 + cb * 0.114;
+  lum < 0.22 ? gfx_set(0.92, 0.92, 0.92, 0.95) : gfx_set(0.07, 0.06, 0.06, 0.95);
+  rk_ss_ray(ccx, ccy, val, radius * 0.10, radius * 0.56, max(1.5, radius * 0.09));
+);
+function sslg_knob_draw(cx, cy, radius, value, vmin, vmax, is_sym, hover_t,
+                        cr, cg, cb, n_det)
+local(ht, cap_a, val_rad, capr, i, fa, fw, px, py, ox, oy,
+      det_step, active_det, da, dx, dy, lum, pr, pg, pb)
+(
+  ht = pow(hover_t, 2);
+  cap_a = lerp(0.86, 1.0, ht);
+  val_rad = ((value - vmin) / max(0.0000001, vmax - vmin) * 260 - 130) * $pi / 180;
+  capr = radius * lerp(0.63, 0.69, ht);
+  px = sin(val_rad); py = -cos(val_rad);
+  ox = cos(val_rad); oy = sin(val_rad);
+  rk_lt();
+  gfx_set(0.40, 0.41, 0.44, 1);
+  gfx_circle(cx, cy, radius, 1);
+  rk_lt_turn(-radius * 0.05, -radius * 0.06);
+  gfx_set(rk_lt_mix(0.40, 0.68), rk_lt_mix(0.41, 0.69), rk_lt_mix(0.44, 0.72), 1);
+  gfx_circle(cx + rk_lt_x, cy + rk_lt_y, radius * 0.93, 1);
+  radius >= 14 ? (
+    gfx_set(lerp(0.46, 0.54, ht), lerp(0.47, 0.55, ht), 0.50, 1);
+    i = 0;
+    loop(16,
+      fa = i * $pi / 8;
+      gfx_line(cx + sin(fa) * radius * 0.78, cy - cos(fa) * radius * 0.78,
+               cx + sin(fa) * radius * 0.96, cy - cos(fa) * radius * 0.96);
+      gfx_line(cx + sin(fa) * radius * 0.78 + 1, cy - cos(fa) * radius * 0.78,
+               cx + sin(fa) * radius * 0.96 + 1, cy - cos(fa) * radius * 0.96);
+      i += 1;
+    );
+  );
+  gfx_set(0.28, 0.29, 0.32, 1);
+  gfx_circle(cx, cy, radius, 0);
+  gfx_set(0.96, 0.97, 0.98, 0.92);
+  gfx_line(cx + px * radius * 0.68, cy + py * radius * 0.68,
+           cx + px * radius * 0.95, cy + py * radius * 0.95);
+  gfx_line(cx + px * radius * 0.68 + ox, cy + py * radius * 0.68 + oy,
+           cx + px * radius * 0.95 + ox, cy + py * radius * 0.95 + oy);
+  gfx_set(cr, cg, cb, cap_a);
+  gfx_circle(cx, cy, capr, 1);
+  gfx_set(cr * 0.45, cg * 0.45, cb * 0.45, 1);
+  gfx_circle(cx, cy, capr, 0);
+  radius >= 14 ? rk_lt_sheen(cx, cy, -capr * 0.28, -capr * 0.32, capr * 0.50, 1, 1, 1, 0.15, 1);
+  lum = cr * 0.299 + cg * 0.587 + cb * 0.114;
+  lum > 0.6 ? ( pr = 0.14; pg = 0.14; pb = 0.16; )
+            : ( pr = 0.96; pg = 0.97; pb = 0.98; );
+  gfx_set(pr, pg, pb, 1);
+  fw = max(1, floor(radius * 0.055));
+  i = -fw;
+  while (i <= fw) (
+    gfx_line(cx + px * radius * 0.06 + ox * i, cy + py * radius * 0.06 + oy * i,
+             cx + px * capr * 0.94 + ox * i,  cy + py * capr * 0.94 + oy * i);
+    i += 1;
+  );
+  n_det > 1 ? (
+    det_step = (vmax - vmin) / max(1, n_det - 1);
+    active_det = floor((value - vmin) / det_step + 0.5);
+    i = 0;
+    loop(n_det,
+      da = (-130 + i * 260 / max(1, n_det - 1)) * $pi / 180;
+      dx = cx + sin(da) * radius * 1.25;
+      dy = cy - cos(da) * radius * 1.25;
+      i == active_det ? (
+        gfx_set(cr, cg, cb, 1);
+        gfx_circle(dx, dy, radius * 0.08, 1);
+      ) : (
+        gfx_set(0.72, 0.73, 0.76, lerp(0.6, 0.9, ht));
+        gfx_circle(dx, dy, radius * 0.05, 1);
+      );
+      i += 1;
+    );
+  );
+);

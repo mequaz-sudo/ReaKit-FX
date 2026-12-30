@@ -1,0 +1,16 @@
+// rk_theme_p3.jsfx-inc -- part 3 of rk_theme.jsfx-inc. The library is under the MIT Licence.
+
+@init
+function rkth_pg_line(str, x, y, w) local(tw, th) (
+  strcpy(#rkth_hl, str);
+  gfx_measurestr(#rkth_hl, tw, th);
+  tw > w ? (
+    strcat(#rkth_hl, "..");
+    gfx_measurestr(#rkth_hl, tw, th);
+    while (tw > w && strlen(#rkth_hl) > 3) (
+      str_delsub(#rkth_hl, strlen(#rkth_hl) - 3, 1);
+      gfx_measurestr(#rkth_hl, tw, th);
+    );
+  );
+  gfx_x = x; gfx_y = y; gfx_drawstr(#rkth_hl);
+);

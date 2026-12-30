@@ -1,0 +1,63 @@
+@init
+function rkth_cl_openat(kind, n, ax, ay, rh) local(_di, _dw, _dh) (
+  rkth_dd_open = 1; rkth_dd_kind = kind; rkth_dd_n = n;
+  rkth_dd_x = ax; rkth_dd_y = ay; rkth_dd_rh = rh;
+  gfx_setfont(1, "Arial", (RKTH_F_CHIP*rkth_scale)|0, 'b');
+  rkth_dd_w = 0; _di = 0;
+  loop(n,
+    rkth_cl_lbl(kind, _di);
+    gfx_measurestr(#rkth_ddl, _dw, _dh);
+    _dw > rkth_dd_w ? rkth_dd_w = _dw;
+    _di += 1;
+  );
+  rkth_dd_w = (rkth_dd_w + 24*rkth_scale)|0;
+  rkth_dd_vis = max(3, min(n, ((gfx_h - 6*rkth_scale) / rh) | 0));
+  rkth_dd_h = rkth_dd_vis * rh + 2;
+  rkth_dd_sc = max(0, min(rkth_cl_currow() - ((rkth_dd_vis * 0.5) | 0), n - rkth_dd_vis));
+  rkth_dd_x + rkth_dd_w > gfx_w - 2 ? rkth_dd_x = max(0, gfx_w - 2 - rkth_dd_w);
+  rkth_dd_y + rkth_dd_h > gfx_h - 2 ? rkth_dd_y = max(0, gfx_h - 2 - rkth_dd_h);
+);
+function rkth_cl_chipdraw(cx, cy, cw, ch, lbl_str) local(_f) (
+  _f = (RKTH_F_CHIP*rkth_scale)|0;
+  rkth_setcol(1, 0.16, 0.18, 0.22, 1); gfx_rect(cx, cy, cw, ch);
+  rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(cx, cy, cw, ch, 0);
+  gfx_setfont(1, "Arial", _f, 'b');
+  rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+  gfx_x = cx + 5*rkth_scale; gfx_y = cy + (ch - _f) * 0.5; gfx_drawstr(lbl_str);
+  gfx_x = cx + cw - 10*rkth_scale; gfx_y = cy + ch * 0.5 - 2*rkth_scale;
+  gfx_lineto(cx + cw - 6*rkth_scale, cy + ch * 0.5 + 2*rkth_scale, 0); gfx_lineto(cx + cw - 2*rkth_scale, cy + ch * 0.5 - 2*rkth_scale, 0);
+);
+RKTH_PG_IDS = 32;
+function rkth_pg_rowof(id) (
+  id == 0 ? ( rkth_pg_look ? 0 : -1 ) : id == 1 ? ( rkth_pg_look ? 1 : -1 ) :
+  id == 2 ? ( rkth_pg_look && rkth_clp_vu ? 2 : -1 ) : id == 3 ? ( rkth_pg_look && rkth_clp_vu ? 3 : -1 ) :
+  id == 4 ? rkth_clp_nbrow : id == 5 ? rkth_clp_svrow : id == 6 ? rkth_clp_nurow : id == 7 ? rkth_clp_nsrow :
+  id == 8 ? rkth_clp_nfrow : id >= 10 && id <= 14 ? rkth_x_row(id - 10) : id == 15 ? rkth_clp_emrow :
+  id == 16 ? rkth_clp_lockrow : id >= 20 && id <= 31 ? rkth_x_row(id - 15) : -1;
+);
+function rkth_pg_hint(id) (
+  id == 0  ? ( strcpy(#rkth_h1, "The colours of every ReaKit"); strcpy(#rkth_h2, "plugin; NATIVE: their own"); ) :
+  id == 1  ? ( strcpy(#rkth_h1, "The knob style of every"); strcpy(#rkth_h2, "ReaKit plugin"); ) :
+  id == 2  ? ( strcpy(#rkth_h1, "This meter's face"); strcpy(#rkth_h2, ""); ) :
+  id == 3  ? ( strcpy(#rkth_h1, ">ALL: every meter takes"); strcpy(#rkth_h2, "this face"); ) :
+  id == 4  ? ( strcpy(#rkth_h1, "REAPER's name bar over"); strcpy(#rkth_h2, "the strip"); ) :
+  id == 5  ? ( strcpy(#rkth_h1, "METER and knob, the VU"); strcpy(#rkth_h2, "alone, or the knob alone"); ) :
+  id == 6  ? ( strcpy(#rkth_h1, "The strip meter's numbers,"); strcpy(#rkth_h2, "or its ticks only"); ) :
+  id == 7  ? ( strcpy(#rkth_h1, "The name: a row, a band in"); strcpy(#rkth_h2, "the track's colour, or none"); ) :
+  id == 8  ? ( strcpy(#rkth_h1, "The name's typeface"); strcpy(#rkth_h2, ""); ) :
+  id >= 10 && id <= 14 ? (
+    rkth_x_hok(id - 10) ? ( strcpy(#rkth_h1, rkth_x_h1(id - 10)); strcpy(#rkth_h2, rkth_x_h2(id - 10)); )
+                        : ( strcpy(#rkth_h1, ""); strcpy(#rkth_h2, ""); );
+  ) :
+  id >= 20 && id <= 31 ? (
+    rkth_x_hok(id - 15) ? ( strcpy(#rkth_h1, rkth_x_h1(id - 15)); strcpy(#rkth_h2, rkth_x_h2(id - 15)); )
+                        : ( strcpy(#rkth_h1, ""); strcpy(#rkth_h2, ""); );
+  ) :
+  id == 19 ? ( strcpy(#rkth_h1, "How the meter reads: 0 VU,"); strcpy(#rkth_h2, "speed, hold and the peak"); ) :
+  id == 15 ? ( strcpy(#rkth_h1, "Where it shows: the mixer"); strcpy(#rkth_h2, "(MCP), track panel, or off"); ) :
+  id == 16 ? ( strcpy(#rkth_h1, "LOCKED: keep this look when"); strcpy(#rkth_h2, "the suite's theme changes"); ) :
+  id == 17 ? ( strcpy(#rkth_h1, "How it looks: the theme,");
+               strcpy(#rkth_h2, rkth_clp_vu ? "the knobs and the meter" : "the knobs and the lock"); ) :
+  id == 18 ? ( strcpy(#rkth_h1, "How it shows in the mixer"); strcpy(#rkth_h2, "and the track panel"); ) :
+             ( strcpy(#rkth_h1, "Point at a row to see"); strcpy(#rkth_h2, "what it does"); );
+);

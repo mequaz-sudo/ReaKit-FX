@@ -1,0 +1,251 @@
+// rk_theme_p2.jsfx-inc -- part 2 of rk_theme.jsfx-inc. The library is under the MIT Licence.
+
+@init
+function rkth_font(i, sz, fl) (
+  gfx_setfont(i, rkth_txt_face == 1 ? "Segoe UI" : rkth_txt_face == 2 ? "Tahoma" : "Arial",
+    rkth_txt_k > 0 && rkth_txt_k != 1 ? floor(sz * rkth_txt_k + 0.5) : sz, fl);
+);
+function rkth_text_rows(sa, sb, dw, dh) local(p, f) (
+  (p = rkth_xpick(sa)) >= 0 ? rkth_txt_sz = p;
+  (p = rkth_xpick(sb)) >= 0 ? rkth_txt_face = p;
+  rkth_txt_sz = min(max(rkth_txt_sz | 0, 0), 2); rkth_txt_face = min(max(rkth_txt_face | 0, 0), 2);
+  f = min(gfx_w / max(dw, 1), gfx_h / max(dh, 1)) / max(1, gfx_ext_retina);
+  f = min(max((f - 0.7) / 0.2, 0), 1);
+  rkth_txt_k = (gfx_ext_flags & 1) ? 1 : 1 + ((rkth_txt_sz == 1 ? 1.15 : rkth_txt_sz == 2 ? 1.3 : 1) - 1) * f;
+  rkth_xrow(sa, "TEXT", rkth_txt_sz, 3, "NORMAL", "LARGE", "LARGER");
+  rkth_xrow(sb, "TYPEFACE", rkth_txt_face, 3, "ARIAL", "SEGOE", "TAHOMA");
+  rkth_xhint(sa, "The size of the words in", "this window (not a strip)");
+  rkth_xhint(sb, "The typeface of the words", "on this plugin");
+);
+function rkth_text_serialize() (
+  file_avail(0) != 0 ? ( file_var(0, rkth_txt_sz); file_var(0, rkth_txt_face); );
+);
+function rkth_pg_count(has_vu) local(xi, pg) (
+  rkth_pg_nl = (has_vu ? 4 : 2) + (rkth_lk_ok ? 1 : 0);
+  rkth_pg_ns = (rkth_em_ok ? 1 : 0) + (rkth_nb_ok ? 1 : 0) + (rkth_sv_ok ? 1 : 0) + (rkth_nu_ok ? 1 : 0)
+             + (rkth_ns_ok ? 1 : 0) + (rkth_nf_ok ? 1 : 0);
+  rkth_pg_nm = 0;
+  xi = 0;
+  loop(RKTH_X_N,
+    rkth_x_ok(xi) ? (
+      pg = rkth_x_pg(xi);
+      pg == 2 ? rkth_pg_nm += 1 : pg == 1 ? rkth_pg_ns += 1 : rkth_pg_nl += 1;
+    );
+    xi += 1;
+  );
+  rkth_pg_nt = rkth_pg_nm > 0 ? 3 : 2;
+  rkth_pg_ok && rkth_pg_nl > 0 && rkth_pg_ns > 0;
+);
+function rkth_need1(has_vu) local(on) (
+  on = rkth_pg_count(has_vu);
+  8 + (on ? max(max(rkth_pg_nl, rkth_pg_ns), rkth_pg_nm) : rkth_pg_nl + rkth_pg_ns + rkth_pg_nm) * RKTH_H_CHIP
+    + (on ? RKTH_H_CHIP + 2 * (RKTH_F_CAP + 2) + 4 : 0);
+);
+RKTH_EM_BASE = 31365504;
+function rkth_em_alive() ( gmem[RKTH_EM_BASE] > 0 && abs(time() - gmem[RKTH_EM_BASE]) <= 3; );
+function rkth_em_shown() (
+  rkth_em_pend > 0 && gmem[RKTH_EM_BASE + 2] < rkth_em_pgen && time_precise() - rkth_em_pt < 3
+    ? rkth_em_pend : gmem[RKTH_EM_BASE + 1] | 0;
+);
+function rkth_em_label() local(_s) (
+  _s = rkth_em_shown();
+  rkth_em_relay == 2 ? "NEEDS HELPER" :
+  !rkth_em_alive() ? "NEEDS PLUS" : _s == 1 ? "MCP" : _s == 2 ? "TCP" : _s == 3 ? "OFF" : "...";
+);
+function rkth_em_request(mode) local(_t, _p, _f, _g) (
+  _p = 0; _f = 0;
+  _t = get_host_placement(_p, _f);
+  gmem[RKTH_EM_BASE + 8] = mode;
+  gmem[RKTH_EM_BASE + 9] = _t;
+  gmem[RKTH_EM_BASE + 10] = _p;
+  gmem[RKTH_EM_BASE + 11] = _f;
+  _g = (gmem[RKTH_EM_BASE + 12] | 0) + 1;
+  gmem[RKTH_EM_BASE + 12] = _g;
+  rkth_em_pend = mode; rkth_em_pgen = _g; rkth_em_pt = time_precise();
+);
+RKTH_DOCK_DBL = 0.5;
+function rkth_dock_name(x, y, w, h) local(_in, _now, _p, _f, _t, _g) (
+  !(gfx_ext_flags & 1) ? (
+    (mouse_cap & 1) && !(rkth_dk_cap & 1) ? (
+      _in = mouse_x >= x && mouse_x < x + w && mouse_y >= y && mouse_y < y + h;
+      _now = time_precise();
+      _in && rkth_dk_t > 0 && _now - rkth_dk_t < RKTH_DOCK_DBL ? (
+        rkth_dk_t = 0;
+        rkth_em_alive() ? (
+          _p = 0; _f = 0;
+          _t = get_host_placement(_p, _f);
+          gmem[RKTH_EM_BASE + 8] = 4;
+          gmem[RKTH_EM_BASE + 9] = _t;
+          gmem[RKTH_EM_BASE + 10] = _p;
+          gmem[RKTH_EM_BASE + 11] = _f;
+          _g = (gmem[RKTH_EM_BASE + 12] | 0) + 1;
+          gmem[RKTH_EM_BASE + 12] = _g;
+        );
+      ) : (
+        rkth_dk_t = _in ? _now : 0;
+      );
+    );
+    rkth_dk_cap = mouse_cap;
+  );
+);
+RKTH_TN_GAP = 0.75;
+function rkth_lock_serialize() (
+  rkth_lk_ok ? (
+    file_avail(0) != 0 ? (
+      file_var(0, rkth_locked);
+      file_mem(0, rkth_lk_buf, RKTH_LK_N);
+    );
+  );
+);
+function rkth_setcol(slot, fr, fg, fb, a) (
+  rkth_locked && rkth_lk_ok ? (
+    gfx_r = rkth_lk_buf[slot*3]; gfx_g = rkth_lk_buf[slot*3 + 1]; gfx_b = rkth_lk_buf[slot*3 + 2];
+  ) : gmem[GS_THEME_ID] > 0 && !rkth_local_off ? (
+    gfx_r = gmem[GS_THEME_BASE + slot*3]; gfx_g = gmem[GS_THEME_BASE + slot*3 + 1]; gfx_b = gmem[GS_THEME_BASE + slot*3 + 2];
+  ) : ( gfx_r = fr; gfx_g = fg; gfx_b = fb; );
+  gfx_a = a;
+);
+function rkth_cur() local(_t) (
+  _t = (rkth_locked && rkth_lk_ok) ? rkth_lk_buf[RKTH_LK_TID] : gmem[GS_THEME_CUR];
+  (_t >= 1 && _t <= RKTH_N) ? (_t | 0) : 1;
+);
+function rkth_active() ( (rkth_locked && rkth_lk_ok) || (gmem[GS_THEME_ID] > 0 && !rkth_local_off); );
+RK_IDLE_HOLD = 2.0;
+function rk_embed_idle(extra) local(_h, _i, _in, _now, _act, _skip) (
+  _now = time_precise();
+  _h = 0; _i = 1;
+  loop(128, _h += slider(_i) * sqrt(_i + 1.618) * 73.1; _i += 1; );
+  _h += gmem[GS_THEME_ID] * 3.7 + gmem[GS_THEME_KNOB_P] * 11.3 + gfx_w * 13.1 + gfx_h * 17.9
+      + rk_ps_active * 23.3 + extra * 19.1 + rkth_local_off * 29.7 + rkth_locked * 31.3;
+  _in = mouse_x >= 0 && mouse_x < gfx_w && mouse_y >= 0 && mouse_y < gfx_h;
+  _act = !(gfx_ext_flags & 1) || !rk_idle_seen || _in || mouse_cap != 0 || _h != rk_idle_h
+      || (gmem[GS_THEME_KNOB_P] | 0) == 9;
+  _act ? rk_idle_t = _now;
+  rk_idle_h = _h; rk_idle_seen = 1;
+  _skip = rk_idle_armed && !_act;
+  rk_idle_armed = (gfx_ext_flags & 1) && (_now - rk_idle_t) > RK_IDLE_HOLD;
+  rk_idle_armed ? gfx_clear = -1;
+  _skip;
+);
+function rkth_input(x, y, w, h, mx, my, lmb, rmb, whl, rowh)
+local(hit, k, ry, consumed, _n) (
+  rkth_cv = rkth_cur();
+  _n = rkth_n_avail(); k = gmem[GS_THEME_REQ] | 0;
+  rkth_cvp = (k >= 1 && k <= _n) ? k : rkth_cv;
+  rkth_x = x; rkth_y = y; rkth_w = w; rkth_h = h;
+  rkth_dd_items = rkth_n_avail() + 1;
+  rkth_dd_rows = min(RKTH_VIS, rkth_dd_items);
+  rkth_ddx = x; rkth_ddw = max(w, 72*rkth_scale); rkth_ddy = y + h + 2*rkth_scale; rkth_rh = rowh; rkth_ddh = rkth_dd_rows * rowh;
+  rkth_mx = mx; rkth_my = my;
+  rkth_sc = max(0, min(rkth_sc, rkth_dd_items - rkth_dd_rows));
+  consumed = 0;
+  hit = mx >= x && mx < x + w && my >= y && my < y + h;
+  hit ? (
+    lmb ? ( rkth_native_pick(0); gmem[GS_THEME_REQ] = (rkth_cvp % _n) + 1; rkth_open = 0; consumed = 1; );
+    rmb ? ( rkth_open = 1 - rkth_open; rkth_sc = 0; consumed = 1; );
+    whl != 0 ? ( rkth_native_pick(0); gmem[GS_THEME_REQ] = ((rkth_cvp - 1 + (whl > 0 ? 1 : -1) + _n) % _n) + 1; consumed = 1; );
+  );
+  rkth_open && !consumed ? (
+    (mx >= rkth_ddx && mx < rkth_ddx + rkth_ddw && my >= rkth_ddy && my < rkth_ddy + rkth_ddh && whl != 0) ? (
+      k = ((rkth_cvp - 1 + (whl < 0 ? 1 : -1) + _n) % _n) + 1;
+      rkth_native_pick(0); gmem[GS_THEME_REQ] = k;
+      k < rkth_sc ? rkth_sc = k;
+      k > rkth_sc + rkth_dd_rows - 1 ? rkth_sc = k - rkth_dd_rows + 1;
+      consumed = 1;
+    );
+    lmb ? (
+      k = 0;
+      loop(rkth_dd_rows,
+        ry = rkth_ddy + k * rowh;
+        (mx >= rkth_ddx && mx < rkth_ddx + rkth_ddw && my >= ry && my < ry + rowh) ? (
+          (rkth_sc + k) == 0 ? ( rkth_native_pick(1); rkth_locked = 0; )
+                             : ( rkth_native_pick(0); rkth_locked = 0; gmem[GS_THEME_REQ] = rkth_sc + k; );
+        );
+        k += 1;
+      );
+      rkth_open = 0; consumed = 1;
+    );
+  );
+  consumed;
+);
+function rkth_draw_chip(fontsz) local(_k) (
+  _k = fontsz / 9;
+  rkth_setcol(1, 0.16, 0.18, 0.22, 1); gfx_rect(rkth_x, rkth_y, rkth_w, rkth_h);
+  rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_x, rkth_y, rkth_w, rkth_h, 0);
+  gfx_setfont(1, "Arial", fontsz|0, 'b');
+  rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+  gfx_x = rkth_x + 5*_k; gfx_y = rkth_y + (rkth_h - fontsz) * 0.5;
+  gfx_drawstr(rkth_local_off ? "NATIVE" : rkth_name(rkth_cv - 1));
+  gfx_x = rkth_x + rkth_w - 10*_k; gfx_y = rkth_y + rkth_h * 0.5 - 2*_k;
+  gfx_lineto(rkth_x + rkth_w - 6*_k, rkth_y + rkth_h * 0.5 + 2*_k, 0); gfx_lineto(rkth_x + rkth_w - 2*_k, rkth_y + rkth_h * 0.5 - 2*_k, 0);
+);
+function rkth_overlay_draw()
+local(k, idx, ry) (
+  rkth_open ? (
+    gfx_set(0, 0, 0, 0.35); gfx_rect(rkth_ddx + 2*rkth_scale, rkth_ddy + 3*rkth_scale, rkth_ddw, rkth_ddh);
+    rkth_setcol(1, 0.14, 0.16, 0.20, 1); gfx_rect(rkth_ddx, rkth_ddy, rkth_ddw, rkth_ddh);
+    rkth_setcol(7, 0.34, 0.37, 0.44, 1); gfx_rect(rkth_ddx, rkth_ddy, rkth_ddw, rkth_ddh, 0);
+    gfx_setfont(1, "Arial", (RKTH_F_LIST*rkth_scale)|0, 'b');
+    k = 0;
+    loop(rkth_dd_rows,
+      idx = rkth_sc + k; ry = rkth_ddy + k * rkth_rh;
+      (rkth_mx >= rkth_ddx && rkth_mx < rkth_ddx + rkth_ddw && rkth_my >= ry && rkth_my < ry + rkth_rh) ? (
+        gfx_set(0.10, 0.30, 0.40, 1); gfx_rect(rkth_ddx + 1, ry, rkth_ddw - 2, rkth_rh);
+        gfx_set(0.95, 0.97, 1.0, 1);
+      ) : (
+        (rkth_local_off ? idx == 0 : idx == rkth_cv) ? gfx_set(0.30, 0.72, 0.92, 1) : rkth_setcol(3, 0.72, 0.74, 0.78, 1);
+      );
+      gfx_x = rkth_ddx + 10*rkth_scale; gfx_y = ry + 3*rkth_scale;
+      gfx_drawstr(idx == 0 ? "NATIVE" : rkth_name(idx - 1));
+      (rkth_local_off ? idx == 0 : idx == rkth_cv) ? (
+        gfx_set(0.30, 0.72, 0.92, 1); gfx_circle(rkth_ddx + 5*rkth_scale, (ry + rkth_rh * 0.5) | 0, 2*rkth_scale, 1, 1);
+      );
+      k += 1;
+    );
+    rkth_dd_items > rkth_dd_rows ? (
+      gfx_set(0.45, 0.70, 0.90, 0.8);
+      gfx_rect(rkth_ddx + rkth_ddw - 3*rkth_scale, rkth_ddy + (rkth_ddh * rkth_sc / rkth_dd_items) | 0, 2*rkth_scale, max(6*rkth_scale, (rkth_ddh * rkth_dd_rows / rkth_dd_items) | 0));
+    );
+    gfx_setfont(0);
+  );
+);
+function rkth_vu_n() ( RKVU_THEMES > 0 ? RKVU_THEMES : 11; );
+function rkth_vu_face_migrate(old) (
+  old = old | 0;
+  old == 0 ? 0 : old == 1 ? 1 : old == 2 ? 5 : old == 3 ? 7 : old == 4 ? 3 :
+  old == 5 ? 6 : old == 6 ? 8 : old == 7 ? 9 : old == 8 ? 13 : old == 9 ? 2 :
+  old == 10 ? 12 : old;
+);
+function rkth_cl_lbl(kind, r) (
+  kind == 2 ? (
+    RKVU_THEMES > 0 ? strcpy(#rkth_ddl,
+      r == 0  ? "Cream"         : r == 1  ? "Dark Studio"   : r == 2  ? "Black & Gold" :
+      r == 3  ? "Modern White"  : r == 4  ? "Broadcast"     : r == 5  ? "Midnight"     :
+      r == 6  ? "Vintage Amber" : r == 7  ? "Olive"         : r == 8  ? "Ivory"        :
+      r == 9  ? "Blackface"     : r == 10 ? "SSL"           : r == 11 ? "Neve"         :
+      r == 12 ? "API"           : r == 13 ? "Ableton"       : r == 14 ? "FL Studio"    :
+      r == 15 ? "Red"           : r == 16 ? "Yellow"        : r == 17 ? "Orange"       :
+      r == 18 ? "Emerald"       : "Cobalt")
+    : strcpy(#rkth_ddl,
+      r == 0 ? "Classic" : r == 1 ? "Knight"   : r == 2 ? "Purple"   :
+      r == 3 ? "Moss"    : r == 4 ? "Moo"      : r == 5 ? "Warm"     :
+      r == 6 ? "Ivory"   : r == 7 ? "Trooper"  : r == 8 ? "Ultimate" :
+      r == 9 ? "Mooncake" : "Black");
+  ) : (
+    strcpy(#rkth_ddl,
+      r == 0  ? "Default"   : r == 1  ? "SSL"     : r == 2  ? "Vari-Mu"   :
+      r == 3  ? "API"       : r == 4  ? "Witti"   : r == 5  ? "Neve"      :
+      r == 6  ? "Joanny"    : r == 7  ? "MPC"     : r == 8  ? "Jog"       :
+      r == 9  ? "Rainbow"   : r == 10 ? "Spice"   : r == 11 ? "Encoder"   :
+      r == 12 ? "Pultec"    : r == 13 ? "Ableton" : r == 14 ? "FL"        :
+      r == 15 ? "Pro Tools" : r == 16 ? "FabFilter" : r == 17 ? "Serum"   :
+      r == 18 ? "Roland"    : r == 19 ? "Pultec Cream" : r == 20 ? "Neve Alt" : "SSL-G");
+  );
+);
+function rkth_cl_currow() (
+  rkth_dd_kind == 2 ? rkth_cl_vu
+                    : (gmem[GS_THEME_KNOB_P] | 0);
+);
+function rkth_knob_shown() (
+  (rkth_locked && rkth_lk_ok) ? (rkth_lk_buf[RKTH_LK_KP] | 0) : (gmem[GS_THEME_KNOB_P] | 0);
+);

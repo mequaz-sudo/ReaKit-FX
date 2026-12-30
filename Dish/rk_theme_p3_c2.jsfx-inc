@@ -1,0 +1,393 @@
+@init
+function rkth_cluster(x, y, has_vu, cur_vu)
+local(thw, knw, vuw, syw, thx, thy, knx, kny, vux, vuy, syx, syy, _tw, _th, kid, _ch, _rh,
+      _capw, _pad, _gap, _cw, _lkw, _nbw, _svw, _nuw, _nfw, _nfi, _nsw, _xw, _xi, _xj, _xr,
+      _vp, _av, _es) (
+  _ch = (RKTH_H_CHIP*rkth_scale)|0;
+  _rh = (RKTH_H_ROW*rkth_scale)|0;
+  !(gfx_ext_flags & 1) ? (
+    rkth_cl_vu = cur_vu | 0;
+    rkth_consumed = 0;
+    rkth_cl_paint = 1;
+    rkth_dd_open ? (
+      rkth_dd_vis = max(3, min(rkth_dd_n, ((gfx_h - 6) / rkth_dd_rh) | 0));
+      rkth_dd_h = rkth_dd_vis * rkth_dd_rh + 2;
+      rkth_dd_x + rkth_dd_w > gfx_w - 2 ? rkth_dd_x = max(0, gfx_w - 2 - rkth_dd_w);
+      rkth_dd_y + rkth_dd_h > gfx_h - 2 ? rkth_dd_y = max(0, gfx_h - 2 - rkth_dd_h);
+      rkth_dd_sc = max(0, min(rkth_dd_sc, rkth_dd_n - rkth_dd_vis));
+      rkth_dd_in = mx >= rkth_dd_x && mx < rkth_dd_x + rkth_dd_w && my >= rkth_dd_y && my < rkth_dd_y + rkth_dd_h;
+      rkth_dd_hrow = rkth_dd_in ? rkth_dd_sc + (((my - rkth_dd_y - 1) / rkth_dd_rh) | 0) : -1;
+      (rkth_dd_hrow >= rkth_dd_n || rkth_dd_hrow >= rkth_dd_sc + rkth_dd_vis) ? rkth_dd_hrow = -1;
+      rkth_dd_in && frame_wheel != 0 ? (
+        rkth_dd_kind == 3 && !rkth_locked ? (
+          kid = gmem[GS_THEME_KNOB_REQ] > 0 ? (gmem[GS_THEME_KNOB_REQ] | 0) - 1 : gmem[GS_THEME_KNOB_P] | 0;
+          kid = frame_wheel < 0
+            ? (kid >= rkth_dd_n - 1 ? 0 : kid + 1)
+            : (kid <= 0 ? rkth_dd_n - 1 : kid - 1);
+          gmem[GS_THEME_KNOB_REQ] = kid + 1;
+          kid < rkth_dd_sc ? rkth_dd_sc = kid;
+          kid > rkth_dd_sc + rkth_dd_vis - 1 ? rkth_dd_sc = kid - rkth_dd_vis + 1;
+        ) : (
+          rkth_dd_sc = max(0, min(rkth_dd_sc - (frame_wheel > 0 ? 1 : -1), rkth_dd_n - rkth_dd_vis));
+        );
+        frame_wheel = 0; rkth_consumed = 1;
+      );
+      lmb_down ? (
+        rkth_dd_in && rkth_dd_hrow >= 0 ? (
+          rkth_dd_kind == 2 ? (
+            rkth_vu_pick = rkth_dd_hrow; rkth_cl_vu = rkth_dd_hrow;
+            rkth_sync_on ? ( gmem[GS_THEME_VU_REQ] = rkth_dd_hrow + 1; );
+          ) : (
+            gmem[GS_THEME_KNOB_REQ] = rkth_dd_hrow + 1;
+          );
+        );
+        rkth_dd_open = 0; lmb_down = 0; rkth_consumed = 1;
+      );
+    );
+    gfx_setfont(1, "Arial", (RKTH_F_CHIP*rkth_scale)|0, 'b');
+    strcpy(#rkth_clt, rkth_local_off ? "NATIVE" : rkth_name(rkth_cur() - 1));
+    gfx_measurestr(#rkth_clt, _tw, _th);
+    thw = _tw + 18*rkth_scale;
+    rkth_cl_lbl(3, rkth_knob_shown());
+    gfx_measurestr(#rkth_ddl, _tw, _th);
+    knw = _tw + 14*rkth_scale;
+    vuw = 0; syw = 0;
+    has_vu ? (
+      rkth_cl_lbl(2, rkth_cl_vu);
+      gfx_measurestr(#rkth_ddl, _tw, _th);
+      vuw = _tw + 14*rkth_scale;
+      gfx_measurestr(">ALL", _tw, _th);
+      syw = _tw + 14*rkth_scale;
+    );
+    _lkw = 0;
+    rkth_lk_ok ? (
+      gfx_measurestr("LOCKED", _tw, _th); _lkw = _tw;
+      gfx_measurestr("FOLLOW", _tw, _th); _lkw = max(_lkw, _tw) + 14*rkth_scale;
+    );
+    _nbw = 0;
+    rkth_nb_ok ? (
+      gfx_measurestr("HIDDEN", _tw, _th); _nbw = _tw;
+      gfx_measurestr("SHOWN", _tw, _th); _nbw = max(_nbw, _tw) + 14*rkth_scale;
+    );
+    _svw = 0;
+    rkth_sv_ok ? (
+      gfx_measurestr("METER", _tw, _th); _svw = _tw;
+      gfx_measurestr("VU", _tw, _th); _svw = max(_svw, _tw);
+      gfx_measurestr("KNOB", _tw, _th); _svw = max(_svw, _tw) + 14*rkth_scale;
+    );
+    _nuw = 0;
+    rkth_nu_ok ? (
+      gfx_measurestr("HIDDEN", _tw, _th); _nuw = _tw;
+      gfx_measurestr("SHOWN", _tw, _th); _nuw = max(_nuw, _tw) + 14*rkth_scale;
+    );
+    _nsw = 0;
+    rkth_ns_ok ? (
+      gfx_measurestr("BAND", _tw, _th); _nsw = _tw;
+      gfx_measurestr("ROW", _tw, _th); _nsw = max(_nsw, _tw);
+      gfx_measurestr("OFF", _tw, _th); _nsw = max(_nsw, _tw) + 14*rkth_scale;
+    );
+    _nfw = 0;
+    rkth_nf_ok ? (
+      rkth_nf_wsc != rkth_scale ? (
+        rkth_nf_w = 0; _nfi = 0;
+        loop(RKTH_NF_N,
+          gfx_setfont(1, rkth_nf_family(_nfi), (RKTH_F_CHIP*rkth_scale)|0, 'b');
+          gfx_measurestr(rkth_nf_label(_nfi), _tw, _th); rkth_nf_w = max(rkth_nf_w, _tw);
+          _nfi += 1;
+        );
+        rkth_nf_wsc = rkth_scale;
+        gfx_setfont(1, "Arial", (RKTH_F_CHIP*rkth_scale)|0, 'b');
+      );
+      _nfw = rkth_nf_w + 14*rkth_scale;
+    );
+    _xw = 0; _xi = 0;
+    loop(RKTH_X_N,
+      rkth_x_ok(_xi) ? (
+        _xj = 0;
+        loop(rkth_x_n(_xi),
+          gfx_measurestr(rkth_x_lab(_xi, _xj), _tw, _th); _xw = max(_xw, _tw);
+          _xj += 1;
+        );
+      );
+      _xi += 1;
+    );
+    _xw > 0 ? _xw += 14*rkth_scale;
+    rkth_em_ok ? ( gfx_measurestr(rkth_em_relay ? "NEEDS HELPER" : "NEEDS PLUS", _tw, _th); _xw = max(_xw, _tw + 14*rkth_scale); );
+    gfx_setfont(1, "Arial", (RKTH_F_CAP*rkth_scale)|0, 'b');
+    gfx_measurestr("VU SYNC", _tw, _th);
+    _capw = _tw;
+    rkth_nb_ok ? ( gfx_measurestr("NAME BAR", _tw, _th); _capw = max(_capw, _tw); );
+    rkth_sv_ok ? ( gfx_measurestr("STRIP", _tw, _th); _capw = max(_capw, _tw); );
+    rkth_nu_ok ? ( gfx_measurestr("NUMBERS", _tw, _th); _capw = max(_capw, _tw); );
+    rkth_em_ok ? ( gfx_measurestr("EMBED", _tw, _th); _capw = max(_capw, _tw); );
+    _xi = 0;
+    loop(RKTH_X_N,
+      rkth_x_ok(_xi) ? ( gfx_measurestr(rkth_x_cap(_xi), _tw, _th); _capw = max(_capw, _tw); );
+      _xi += 1;
+    );
+    _capw = _capw + 6*rkth_scale;
+    _pad  = 6*rkth_scale;
+    _gap  = 4*rkth_scale;
+    _cw = max(thw, knw); has_vu ? ( _cw = max(_cw, max(vuw, syw)); ); _cw = max(_cw, _lkw); _cw = max(_cw, _nbw);
+    _cw = max(_cw, _svw); _cw = max(_cw, _nuw); _cw = max(_cw, _nfw); _cw = max(_cw, _nsw); _cw = max(_cw, _xw);
+    rkth_clp_nbrow   = rkth_nb_ok ? (has_vu ? 4 : 2) : -1;
+    rkth_clp_svrow   = rkth_sv_ok ? (has_vu ? 4 : 2) + (rkth_nb_ok ? 1 : 0) : -1;
+    rkth_clp_nurow   = rkth_nu_ok ? (has_vu ? 4 : 2) + (rkth_nb_ok ? 1 : 0) + (rkth_sv_ok ? 1 : 0) : -1;
+    rkth_clp_nsrow   = rkth_ns_ok ? (has_vu ? 4 : 2) + (rkth_nb_ok ? 1 : 0) + (rkth_sv_ok ? 1 : 0)
+                                  + (rkth_nu_ok ? 1 : 0) : -1;
+    rkth_clp_nfrow   = rkth_nf_ok ? (has_vu ? 4 : 2) + (rkth_nb_ok ? 1 : 0) + (rkth_sv_ok ? 1 : 0)
+                                  + (rkth_nu_ok ? 1 : 0) + (rkth_ns_ok ? 1 : 0) : -1;
+    _xr = (has_vu ? 4 : 2) + (rkth_nb_ok ? 1 : 0) + (rkth_sv_ok ? 1 : 0) + (rkth_nu_ok ? 1 : 0)
+        + (rkth_ns_ok ? 1 : 0) + (rkth_nf_ok ? 1 : 0);
+    rkth_clp_x0row = rkth_x0_ok ? _xr : -1; rkth_x0_ok ? _xr += 1;
+    rkth_clp_x1row = rkth_x1_ok ? _xr : -1; rkth_x1_ok ? _xr += 1;
+    rkth_clp_x2row = rkth_x2_ok ? _xr : -1; rkth_x2_ok ? _xr += 1;
+    rkth_clp_x3row = rkth_x3_ok ? _xr : -1; rkth_x3_ok ? _xr += 1;
+    rkth_clp_x4row = rkth_x4_ok ? _xr : -1; rkth_x4_ok ? _xr += 1;
+    rkth_clp_x5row = rkth_x5_ok ? _xr : -1; rkth_x5_ok ? _xr += 1;
+    rkth_clp_x6row = rkth_x6_ok ? _xr : -1; rkth_x6_ok ? _xr += 1;
+    rkth_clp_x7row = rkth_x7_ok ? _xr : -1; rkth_x7_ok ? _xr += 1;
+    rkth_clp_x8row = rkth_x8_ok ? _xr : -1; rkth_x8_ok ? _xr += 1;
+    rkth_clp_x9row = rkth_x9_ok ? _xr : -1; rkth_x9_ok ? _xr += 1;
+    rkth_clp_x10row = rkth_x10_ok ? _xr : -1; rkth_x10_ok ? _xr += 1;
+    rkth_clp_x11row = rkth_x11_ok ? _xr : -1; rkth_x11_ok ? _xr += 1;
+    rkth_clp_x12row = rkth_x12_ok ? _xr : -1; rkth_x12_ok ? _xr += 1;
+    rkth_clp_x13row = rkth_x13_ok ? _xr : -1; rkth_x13_ok ? _xr += 1;
+    rkth_clp_x14row = rkth_x14_ok ? _xr : -1; rkth_x14_ok ? _xr += 1;
+    rkth_clp_x15row = rkth_x15_ok ? _xr : -1; rkth_x15_ok ? _xr += 1;
+    rkth_clp_x16row = rkth_x16_ok ? _xr : -1; rkth_x16_ok ? _xr += 1;
+    rkth_clp_emrow = rkth_em_ok ? _xr : -1; rkth_em_ok ? _xr += 1;
+    rkth_clp_lockrow = rkth_lk_ok ? _xr : -1;
+    rkth_clp_rows  = _xr + (rkth_lk_ok ? 1 : 0);
+    rkth_pg_on = rkth_pg_count(has_vu);
+    rkth_pg = rkth_pg_req ? rkth_pg_req - 1 : rkth_pg; rkth_pg_req = 0;
+    rkth_pg = rkth_pg == 2 && rkth_pg_nm > 0 ? 2 : rkth_pg == 1 ? 1 : 0;
+    rkth_pg_on ? (
+      rkth_pg == 0 ? (
+        _xr = has_vu ? 4 : 2;
+        rkth_clp_x0row = rkth_x0_ok && rkth_x0_pg == 0 ? _xr : -1; rkth_clp_x0row >= 0 ? _xr += 1;
+        rkth_clp_x1row = rkth_x1_ok && rkth_x1_pg == 0 ? _xr : -1; rkth_clp_x1row >= 0 ? _xr += 1;
+        rkth_clp_x2row = rkth_x2_ok && rkth_x2_pg == 0 ? _xr : -1; rkth_clp_x2row >= 0 ? _xr += 1;
+        rkth_clp_x3row = rkth_x3_ok && rkth_x3_pg == 0 ? _xr : -1; rkth_clp_x3row >= 0 ? _xr += 1;
+        rkth_clp_x4row = rkth_x4_ok && rkth_x4_pg == 0 ? _xr : -1; rkth_clp_x4row >= 0 ? _xr += 1;
+        rkth_clp_x5row = rkth_x5_ok && rkth_x5_pg == 0 ? _xr : -1; rkth_clp_x5row >= 0 ? _xr += 1;
+        rkth_clp_x6row = rkth_x6_ok && rkth_x6_pg == 0 ? _xr : -1; rkth_clp_x6row >= 0 ? _xr += 1;
+        rkth_clp_x7row = rkth_x7_ok && rkth_x7_pg == 0 ? _xr : -1; rkth_clp_x7row >= 0 ? _xr += 1;
+        rkth_clp_x8row = rkth_x8_ok && rkth_x8_pg == 0 ? _xr : -1; rkth_clp_x8row >= 0 ? _xr += 1;
+        rkth_clp_x9row = rkth_x9_ok && rkth_x9_pg == 0 ? _xr : -1; rkth_clp_x9row >= 0 ? _xr += 1;
+        rkth_clp_x10row = rkth_x10_ok && rkth_x10_pg == 0 ? _xr : -1; rkth_clp_x10row >= 0 ? _xr += 1;
+        rkth_clp_x11row = rkth_x11_ok && rkth_x11_pg == 0 ? _xr : -1; rkth_clp_x11row >= 0 ? _xr += 1;
+        rkth_clp_x12row = rkth_x12_ok && rkth_x12_pg == 0 ? _xr : -1; rkth_clp_x12row >= 0 ? _xr += 1;
+        rkth_clp_x13row = rkth_x13_ok && rkth_x13_pg == 0 ? _xr : -1; rkth_clp_x13row >= 0 ? _xr += 1;
+        rkth_clp_x14row = rkth_x14_ok && rkth_x14_pg == 0 ? _xr : -1; rkth_clp_x14row >= 0 ? _xr += 1;
+        rkth_clp_x15row = rkth_x15_ok && rkth_x15_pg == 0 ? _xr : -1; rkth_clp_x15row >= 0 ? _xr += 1;
+        rkth_clp_x16row = rkth_x16_ok && rkth_x16_pg == 0 ? _xr : -1; rkth_clp_x16row >= 0 ? _xr += 1;
+        rkth_clp_lockrow = rkth_lk_ok ? _xr : -1;
+        rkth_clp_emrow = -1; rkth_clp_nbrow = -1; rkth_clp_svrow = -1;
+        rkth_clp_nurow = -1; rkth_clp_nsrow = -1; rkth_clp_nfrow = -1;
+      ) : rkth_pg == 1 ? (
+        _xr = 0;
+        rkth_clp_emrow = rkth_em_ok ? _xr : -1; rkth_em_ok ? _xr += 1;
+        rkth_clp_nbrow = rkth_nb_ok ? _xr : -1; rkth_nb_ok ? _xr += 1;
+        rkth_clp_svrow = rkth_sv_ok ? _xr : -1; rkth_sv_ok ? _xr += 1;
+        rkth_clp_nurow = rkth_nu_ok ? _xr : -1; rkth_nu_ok ? _xr += 1;
+        rkth_clp_x0row = rkth_x0_ok && rkth_x0_pg == 1 ? _xr : -1; rkth_clp_x0row >= 0 ? _xr += 1;
+        rkth_clp_x1row = rkth_x1_ok && rkth_x1_pg == 1 ? _xr : -1; rkth_clp_x1row >= 0 ? _xr += 1;
+        rkth_clp_x2row = rkth_x2_ok && rkth_x2_pg == 1 ? _xr : -1; rkth_clp_x2row >= 0 ? _xr += 1;
+        rkth_clp_x3row = rkth_x3_ok && rkth_x3_pg == 1 ? _xr : -1; rkth_clp_x3row >= 0 ? _xr += 1;
+        rkth_clp_x4row = rkth_x4_ok && rkth_x4_pg == 1 ? _xr : -1; rkth_clp_x4row >= 0 ? _xr += 1;
+        rkth_clp_x5row = rkth_x5_ok && rkth_x5_pg == 1 ? _xr : -1; rkth_clp_x5row >= 0 ? _xr += 1;
+        rkth_clp_x6row = rkth_x6_ok && rkth_x6_pg == 1 ? _xr : -1; rkth_clp_x6row >= 0 ? _xr += 1;
+        rkth_clp_x7row = rkth_x7_ok && rkth_x7_pg == 1 ? _xr : -1; rkth_clp_x7row >= 0 ? _xr += 1;
+        rkth_clp_x8row = rkth_x8_ok && rkth_x8_pg == 1 ? _xr : -1; rkth_clp_x8row >= 0 ? _xr += 1;
+        rkth_clp_x9row = rkth_x9_ok && rkth_x9_pg == 1 ? _xr : -1; rkth_clp_x9row >= 0 ? _xr += 1;
+        rkth_clp_x10row = rkth_x10_ok && rkth_x10_pg == 1 ? _xr : -1; rkth_clp_x10row >= 0 ? _xr += 1;
+        rkth_clp_x11row = rkth_x11_ok && rkth_x11_pg == 1 ? _xr : -1; rkth_clp_x11row >= 0 ? _xr += 1;
+        rkth_clp_x12row = rkth_x12_ok && rkth_x12_pg == 1 ? _xr : -1; rkth_clp_x12row >= 0 ? _xr += 1;
+        rkth_clp_x13row = rkth_x13_ok && rkth_x13_pg == 1 ? _xr : -1; rkth_clp_x13row >= 0 ? _xr += 1;
+        rkth_clp_x14row = rkth_x14_ok && rkth_x14_pg == 1 ? _xr : -1; rkth_clp_x14row >= 0 ? _xr += 1;
+        rkth_clp_x15row = rkth_x15_ok && rkth_x15_pg == 1 ? _xr : -1; rkth_clp_x15row >= 0 ? _xr += 1;
+        rkth_clp_x16row = rkth_x16_ok && rkth_x16_pg == 1 ? _xr : -1; rkth_clp_x16row >= 0 ? _xr += 1;
+        rkth_clp_nsrow = rkth_ns_ok ? _xr : -1; rkth_ns_ok ? _xr += 1;
+        rkth_clp_nfrow = rkth_nf_ok ? _xr : -1; rkth_nf_ok ? _xr += 1;
+        rkth_clp_lockrow = -1;
+      ) : (
+        _xr = 0;
+        rkth_clp_x0row = rkth_x0_ok && rkth_x0_pg == 2 ? _xr : -1; rkth_clp_x0row >= 0 ? _xr += 1;
+        rkth_clp_x1row = rkth_x1_ok && rkth_x1_pg == 2 ? _xr : -1; rkth_clp_x1row >= 0 ? _xr += 1;
+        rkth_clp_x2row = rkth_x2_ok && rkth_x2_pg == 2 ? _xr : -1; rkth_clp_x2row >= 0 ? _xr += 1;
+        rkth_clp_x3row = rkth_x3_ok && rkth_x3_pg == 2 ? _xr : -1; rkth_clp_x3row >= 0 ? _xr += 1;
+        rkth_clp_x4row = rkth_x4_ok && rkth_x4_pg == 2 ? _xr : -1; rkth_clp_x4row >= 0 ? _xr += 1;
+        rkth_clp_x5row = rkth_x5_ok && rkth_x5_pg == 2 ? _xr : -1; rkth_clp_x5row >= 0 ? _xr += 1;
+        rkth_clp_x6row = rkth_x6_ok && rkth_x6_pg == 2 ? _xr : -1; rkth_clp_x6row >= 0 ? _xr += 1;
+        rkth_clp_x7row = rkth_x7_ok && rkth_x7_pg == 2 ? _xr : -1; rkth_clp_x7row >= 0 ? _xr += 1;
+        rkth_clp_x8row = rkth_x8_ok && rkth_x8_pg == 2 ? _xr : -1; rkth_clp_x8row >= 0 ? _xr += 1;
+        rkth_clp_x9row = rkth_x9_ok && rkth_x9_pg == 2 ? _xr : -1; rkth_clp_x9row >= 0 ? _xr += 1;
+        rkth_clp_x10row = rkth_x10_ok && rkth_x10_pg == 2 ? _xr : -1; rkth_clp_x10row >= 0 ? _xr += 1;
+        rkth_clp_x11row = rkth_x11_ok && rkth_x11_pg == 2 ? _xr : -1; rkth_clp_x11row >= 0 ? _xr += 1;
+        rkth_clp_x12row = rkth_x12_ok && rkth_x12_pg == 2 ? _xr : -1; rkth_clp_x12row >= 0 ? _xr += 1;
+        rkth_clp_x13row = rkth_x13_ok && rkth_x13_pg == 2 ? _xr : -1; rkth_clp_x13row >= 0 ? _xr += 1;
+        rkth_clp_x14row = rkth_x14_ok && rkth_x14_pg == 2 ? _xr : -1; rkth_clp_x14row >= 0 ? _xr += 1;
+        rkth_clp_x15row = rkth_x15_ok && rkth_x15_pg == 2 ? _xr : -1; rkth_clp_x15row >= 0 ? _xr += 1;
+        rkth_clp_x16row = rkth_x16_ok && rkth_x16_pg == 2 ? _xr : -1; rkth_clp_x16row >= 0 ? _xr += 1;
+        rkth_clp_emrow = -1; rkth_clp_nbrow = -1; rkth_clp_svrow = -1;
+        rkth_clp_nurow = -1; rkth_clp_nsrow = -1; rkth_clp_nfrow = -1;
+        rkth_clp_lockrow = -1;
+      );
+      rkth_clp_rows = max(max(rkth_pg_nl, rkth_pg_ns), rkth_pg_nm);
+    );
+    rkth_pg_look = !rkth_pg_on || rkth_pg == 0;
+    rkth_pg_th = rkth_pg_on ? _ch : 0;
+    rkth_pg_hh = rkth_pg_on ? 2 * (((RKTH_F_CAP*rkth_scale)|0) + 2*rkth_scale) + 4*rkth_scale : 0;
+    rkth_pg_ex = rkth_pg_th + rkth_pg_hh;
+    rkth_pg_ng = rkth_clp_rows - 1 + (rkth_pg_on ? 2 : 0);
+    _vp = _pad;
+    _av = gfx_h - 2*rkth_scale - (rkth_pg_on ? y : 0);
+    _vp + rkth_pg_ex + rkth_clp_rows*_ch + rkth_pg_ng*_gap + _vp > _av ? (
+      _vp = min(_vp, 3*rkth_scale);
+      _gap = max(0, min(_gap, (_av - 2*_vp - rkth_pg_ex - rkth_clp_rows*_ch) / max(1, rkth_pg_ng)));
+    );
+    rkth_clp_pitch = _ch + _gap;
+    rkth_clp_w = _pad + _capw + _cw + _pad;
+    rkth_clp_h = _vp + rkth_pg_ex + rkth_clp_rows*_ch + rkth_pg_ng*_gap + _vp;
+    rkth_clp_x = x; rkth_clp_y = y;
+    rkth_clp_x + rkth_clp_w > gfx_w - 2*rkth_scale ? rkth_clp_x = max(0, gfx_w - 2*rkth_scale - rkth_clp_w);
+    rkth_clp_y + rkth_clp_h > gfx_h - 2*rkth_scale ? rkth_clp_y = max(0, gfx_h - 2*rkth_scale - rkth_clp_h);
+    rkth_clp_capx = rkth_clp_x + _pad;
+    rkth_clp_cx   = rkth_clp_x + _pad + _capw;
+    rkth_clp_cw   = _cw;
+    rkth_clp_r0   = rkth_clp_y + _vp + (rkth_pg_on ? rkth_pg_th + _gap : 0);
+    rkth_pg_tab_y = rkth_clp_y + _vp; rkth_pg_hint_y = rkth_clp_y + rkth_clp_h - _vp - rkth_pg_hh;
+    rkth_clp_ch   = _ch;
+    rkth_clp_vu   = has_vu;
+    thx = rkth_clp_cx; thy = rkth_clp_r0;
+    knx = rkth_clp_cx; kny = rkth_clp_r0 + rkth_clp_pitch;
+    vux = rkth_clp_cx; vuy = rkth_clp_r0 + 2*rkth_clp_pitch;
+    syx = rkth_clp_cx; syy = rkth_clp_r0 + 3*rkth_clp_pitch;
+    thw = _cw; knw = _cw; vuw = _cw; syw = _cw;
+    rkth_cl_h = _ch;
+    rkth_pg_on && (lmb_down || rmb_down) && mx >= rkth_clp_x && mx < rkth_clp_x + rkth_clp_w &&
+      my >= rkth_pg_tab_y && my < rkth_pg_tab_y + rkth_pg_th ? (
+      rkth_pg_req = min(((mx - rkth_clp_x) / rkth_clp_w * rkth_pg_nt) | 0, rkth_pg_nt - 1) + 1;
+      rkth_dd_open = 0; rkth_open = 0;
+      lmb_down = 0; rmb_down = 0; rkth_consumed = 1;
+    );
+    rkth_hid = -1;
+    rkth_pg_on && !rkth_dd_open && !rkth_open &&
+      mx >= rkth_clp_x && mx < rkth_clp_x + rkth_clp_w && my >= rkth_pg_tab_y && my < rkth_pg_hint_y ? (
+      my < rkth_pg_tab_y + rkth_pg_th ? (
+        rkth_hid = 17 + min(((mx - rkth_clp_x) / rkth_clp_w * rkth_pg_nt) | 0, rkth_pg_nt - 1);
+      ) : my >= rkth_clp_r0 ? (
+        _xr = ((my - rkth_clp_r0) / rkth_clp_pitch) | 0; _xi = 0;
+        loop(RKTH_PG_IDS, rkth_pg_rowof(_xi) == _xr ? rkth_hid = _xi; _xi += 1; );
+      );
+    );
+    rkth_input(thx, thy, thw, _ch, mx, my,
+               rkth_locked || !rkth_pg_look ? 0 : lmb_down, rkth_locked || !rkth_pg_look ? 0 : rmb_down,
+               rkth_locked || !rkth_pg_look ? 0 : frame_wheel, _rh) ? (
+      lmb_down = 0; frame_wheel = 0; rkth_consumed = 1;
+    );
+    rkth_pg_look && !rkth_locked && lmb_down && mx >= knx && mx < knx + knw && my >= kny && my < kny + _ch ? (
+      rkth_cl_openat(3, 21, knx, kny + _ch + 2*rkth_scale, _rh); lmb_down = 0; rkth_consumed = 1;
+    );
+    rkth_pg_look && !rkth_locked && frame_wheel != 0 && mx >= knx && mx < knx + knw && my >= kny && my < kny + _ch ? (
+      kid = gmem[GS_THEME_KNOB_REQ] > 0 ? (gmem[GS_THEME_KNOB_REQ] | 0) - 1 : gmem[GS_THEME_KNOB_P] | 0;
+      kid = frame_wheel > 0
+        ? (kid >= 20 ? 0 : kid + 1)
+        : (kid <= 0 ? 20 : kid - 1);
+      gmem[GS_THEME_KNOB_REQ] = kid + 1;
+      frame_wheel = 0; rkth_consumed = 1;
+    );
+    has_vu && rkth_pg_look ? (
+      lmb_down && mx >= vux && mx < vux + vuw && my >= vuy && my < vuy + _ch ? (
+        rkth_cl_openat(2, rkth_vu_n(), vux, vuy + _ch + 2*rkth_scale, _rh); lmb_down = 0; rkth_consumed = 1;
+      );
+      frame_wheel != 0 && mx >= vux && mx < vux + vuw && my >= vuy && my < vuy + _ch ? (
+        rkth_vu_pick = (rkth_cl_vu + (frame_wheel > 0 ? 1 : -1) + rkth_vu_n()) % rkth_vu_n();
+        rkth_cl_vu = rkth_vu_pick;
+        rkth_sync_on ? ( gmem[GS_THEME_VU_REQ] = rkth_vu_pick + 1; );
+        frame_wheel = 0; rkth_consumed = 1;
+      );
+      lmb_down && mx >= syx && mx < syx + syw && my >= syy && my < syy + _ch ? (
+        rkth_sync_on = rkth_sync_on ? 0 : 1;
+        rkth_sync_on ? ( gmem[GS_THEME_VU_REQ] = rkth_cl_vu + 1; );
+        lmb_down = 0; rkth_consumed = 1;
+      );
+    );
+    rkth_clp_nbrow >= 0 && lmb_down &&
+      mx >= rkth_clp_cx && mx < rkth_clp_cx + rkth_clp_cw &&
+      my >= rkth_clp_r0 + rkth_clp_nbrow*rkth_clp_pitch &&
+      my <  rkth_clp_r0 + rkth_clp_nbrow*rkth_clp_pitch + _ch ? (
+      rkth_nb_pick = rkth_nb_cur ? 0 : 1;
+      rkth_nb_cur  = rkth_nb_pick;
+      lmb_down = 0; rkth_consumed = 1;
+    );
+    rkth_clp_svrow >= 0 && lmb_down &&
+      mx >= rkth_clp_cx && mx < rkth_clp_cx + rkth_clp_cw &&
+      my >= rkth_clp_r0 + rkth_clp_svrow*rkth_clp_pitch &&
+      my <  rkth_clp_r0 + rkth_clp_svrow*rkth_clp_pitch + _ch ? (
+      rkth_sv_pick = rkth_sv_cur == 0 ? 2 : rkth_sv_cur == 2 ? 1 : 0;
+      rkth_sv_cur  = rkth_sv_pick;
+      lmb_down = 0; rkth_consumed = 1;
+    );
+    rkth_clp_nurow >= 0 && lmb_down &&
+      mx >= rkth_clp_cx && mx < rkth_clp_cx + rkth_clp_cw &&
+      my >= rkth_clp_r0 + rkth_clp_nurow*rkth_clp_pitch &&
+      my <  rkth_clp_r0 + rkth_clp_nurow*rkth_clp_pitch + _ch ? (
+      rkth_nu_pick = rkth_nu_cur ? 0 : 1;
+      rkth_nu_cur  = rkth_nu_pick;
+      lmb_down = 0; rkth_consumed = 1;
+    );
+    rkth_clp_nsrow >= 0 && (lmb_down || rmb_down) &&
+      mx >= rkth_clp_cx && mx < rkth_clp_cx + rkth_clp_cw &&
+      my >= rkth_clp_r0 + rkth_clp_nsrow*rkth_clp_pitch &&
+      my <  rkth_clp_r0 + rkth_clp_nsrow*rkth_clp_pitch + _ch ? (
+      rkth_ns_pick = (rkth_ns_cur + (lmb_down ? 1 : 2)) % 3;
+      rkth_ns_cur  = rkth_ns_pick;
+      lmb_down = 0; rmb_down = 0; rkth_consumed = 1;
+    );
+    rkth_clp_nfrow >= 0 && (lmb_down || rmb_down || frame_wheel != 0) &&
+      mx >= rkth_clp_cx && mx < rkth_clp_cx + rkth_clp_cw &&
+      my >= rkth_clp_r0 + rkth_clp_nfrow*rkth_clp_pitch &&
+      my <  rkth_clp_r0 + rkth_clp_nfrow*rkth_clp_pitch + _ch ? (
+      rkth_nf_pick = (rkth_nf_cur + (lmb_down ? 1 : (rmb_down || frame_wheel > 0) ? RKTH_NF_N - 1 : 1)) % RKTH_NF_N;
+      rkth_nf_cur  = rkth_nf_pick;
+      lmb_down = 0; rmb_down = 0; frame_wheel = 0; rkth_consumed = 1;
+    );
+    _xi = 0;
+    loop(RKTH_X_N,
+      _xr = rkth_x_row(_xi);
+      _xr >= 0 && (lmb_down || rmb_down) &&
+        mx >= rkth_clp_cx && mx < rkth_clp_cx + rkth_clp_cw &&
+        my >= rkth_clp_r0 + _xr*rkth_clp_pitch &&
+        my <  rkth_clp_r0 + _xr*rkth_clp_pitch + _ch ? (
+        rkth_x_put(_xi, (rkth_x_cur(_xi) + (lmb_down ? 1 : rkth_x_n(_xi) - 1)) % rkth_x_n(_xi));
+        lmb_down = 0; rmb_down = 0; rkth_consumed = 1;
+      );
+      _xi += 1;
+    );
+    rkth_clp_emrow >= 0 && (lmb_down || rmb_down) &&
+      mx >= rkth_clp_cx && mx < rkth_clp_cx + rkth_clp_cw &&
+      my >= rkth_clp_r0 + rkth_clp_emrow*rkth_clp_pitch &&
+      my <  rkth_clp_r0 + rkth_clp_emrow*rkth_clp_pitch + _ch ? (
+      rkth_em_alive() ? (
+        _es = rkth_em_shown(); _es < 1 ? _es = 3;
+        rkth_em_request(lmb_down ? _es % 3 + 1 : (_es + 1) % 3 + 1);
+      );
+      lmb_down = 0; rmb_down = 0; rkth_consumed = 1;
+    );
+    rkth_clp_lockrow >= 0 && lmb_down &&
+      mx >= rkth_clp_cx && mx < rkth_clp_cx + rkth_clp_cw &&
+      my >= rkth_clp_r0 + rkth_clp_lockrow*rkth_clp_pitch &&
+      my <  rkth_clp_r0 + rkth_clp_lockrow*rkth_clp_pitch + _ch ? (
+      rkth_locked ? ( rkth_locked = 0; )
+                  : ( rkth_lock_snap(); rkth_locked = 1; rkth_local_off = 0; );
+      lmb_down = 0; rkth_consumed = 1;
+    );
+    (lmb_down || rmb_down || frame_wheel != 0) &&
+      mx >= rkth_clp_x && mx < rkth_clp_x + rkth_clp_w &&
+      my >= rkth_clp_y && my < rkth_clp_y + rkth_clp_h ? (
+      lmb_down = 0; rmb_down = 0; frame_wheel = 0; rkth_consumed = 1;
+    );
+  );
+);

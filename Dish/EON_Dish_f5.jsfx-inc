@@ -1,0 +1,180 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function dsf_db2p(db) local(i, a, b) (
+  db >= 12 ? 1 : db <= -150 ? 0 : (
+    i = 0;
+    while (i < DSF_TN - 2 && db < dsf_tb[(i + 1) * 2]) ( i += 1; );
+    a = dsf_tb[i * 2]; b = dsf_tb[(i + 1) * 2];
+    dsf_tb[i * 2 + 1] + (db - a) / (b - a) * (dsf_tb[(i + 1) * 2 + 1] - dsf_tb[i * 2 + 1]);
+  );
+);
+function dsf_p2db(p) local(i, a, b) (
+  p >= 1 ? 12 : p <= 0 ? -150 : (
+    i = 0;
+    while (i < DSF_TN - 2 && p < dsf_tb[(i + 1) * 2 + 1]) ( i += 1; );
+    a = dsf_tb[i * 2 + 1]; b = dsf_tb[(i + 1) * 2 + 1];
+    dsf_tb[i * 2] + (p - a) / (b - a) * (dsf_tb[(i + 1) * 2] - dsf_tb[i * 2]);
+  );
+);
+function dsw_serve_b(at, p0, p1, pi) local(b, i, k, n, o) (
+  n = gmem[dsf_box + at]; b = DSF_WN + n * DSF_WNW;
+  n <= DSF_WNN && gmem[b] === dsf_id ? (
+    p0 > gmem[b + 16] ? gmem[b + 16] = p0; p1 > gmem[b + 17] ? gmem[b + 17] = p1; pi > gmem[b + 18] ? gmem[b + 18] = pi;
+    k = 'b' == 'b' || gmem[b + 2] == gmem[b + 15];
+    k ? (
+      o = b + 384; k = gmem[b + 8];
+      k !== gmem[b + 9] ? (
+        zm_theme = gmem[o]; rkth_self_theme = gmem[o + 2]; rkth_self_knob = gmem[o + 3]; rkth_txt_sz = gmem[o + 4]; rkth_txt_face = gmem[o + 5];
+        rk_ps_en_play = gmem[o + 6]; rk_ps_en_rec = gmem[o + 7]; rk_ps_en_stop = gmem[o + 8]; rk_ps_inited = gmem[o + 9];
+        rkth_lk_ok ? ( i = 0; loop(RKTH_LK_N, rkth_lk_buf[i] = gmem[o + 16 + i]; i += 1; ); rkth_locked = gmem[o + 1]; );
+        n = max(0, min(DSW_NAMEN, gmem[o + 10])); i = 0;
+        strcpy(#dsw_nm_b, ""); loop(n, str_setchar(#dsw_nm_b, i, gmem[o + 64 + i], 'cu'); i += 1; ); str_setlen(#dsw_nm_b, n);
+        strcpy(#gk_name, #dsw_nm_b);
+        gmem[b + 9] = k; gmem[b + 14] = 0;
+      );
+      gmem[b + 14] -= 1;
+      gmem[b + 10] < 1 || gmem[b + 14] < 0 ? (
+        gmem[b + 14] = 24; o = b + 256;
+        gmem[o] = zm_theme; gmem[o + 1] = rkth_locked; gmem[o + 2] = rkth_self_theme; gmem[o + 3] = rkth_self_knob; gmem[o + 4] = rkth_txt_sz; gmem[o + 5] = rkth_txt_face;
+        gmem[o + 6] = rk_ps_en_play; gmem[o + 7] = rk_ps_en_rec; gmem[o + 8] = rk_ps_en_stop; gmem[o + 9] = rk_ps_inited;
+        rkth_lk_ok ? ( i = 0; loop(RKTH_LK_N, gmem[o + 16 + i] = rkth_lk_buf[i]; i += 1; ); );
+        n = min(DSW_NAMEN, strlen(#gk_name)); gmem[o + 10] = n; i = 0; loop(n, gmem[o + 64 + i] = str_getchar(#gk_name, i, 'cu'); i += 1; );
+        gmem[b + 10] += 1;
+      );
+      gmem[b + 12] > 0 ? ( gmem[b + 12] = 0; atomic_set(gk_pk_clear, 1); );
+      gmem[b + 13] > 0 ? ( gmem[b + 13] = 0; mt_clear = 1; );
+      gmem[b + 19] = mt_lufs; gmem[b + 20] = mt_peak;
+      gmem[b + 21] = vu_ct.pos_l; gmem[b + 22] = vu_ct.pos_r; gmem[b + 23] = vu_ct.hold_l; gmem[b + 24] = vu_ct.hold_r; gmem[b + 25] = vu_ct.over_l; gmem[b + 26] = vu_ct.over_r;
+      gmem[b + 27] = vu_ct.pos; gmem[b + 28] = vu_ct.hold; gmem[b + 29] = vu_ct.over; gmem[b + 30] = vu_ct.pk_cur; gmem[b + 31] = vu_ct.pk_max;
+      gmem[b + 44] = gk_sw_last; gmem[b + 45] = gk_sh_last; gmem[b + 46] = gk_sr_last;
+      i = 0; loop(DSW_N, gmem[b + 64 + i] = slider(dsw_row[i]); i += 1; );
+      gmem[b + 2] += 1;
+    );
+    'b' == 'g' ? gmem[b + 15] = gmem[b + 2];
+  );
+);
+function dsw_serve_g(at, p0, p1, pi) local(b, i, k, n, o) (
+  n = gmem[dsf_box + at]; b = DSF_WN + n * DSF_WNW;
+  n <= DSF_WNN && gmem[b] === dsf_id ? (
+    p0 > gmem[b + 16] ? gmem[b + 16] = p0; p1 > gmem[b + 17] ? gmem[b + 17] = p1; pi > gmem[b + 18] ? gmem[b + 18] = pi;
+    k = 'g' == 'b' || gmem[b + 2] == gmem[b + 15];
+    k ? (
+      o = b + 384; k = gmem[b + 8];
+      k !== gmem[b + 9] ? (
+        zm_theme = gmem[o]; rkth_self_theme = gmem[o + 2]; rkth_self_knob = gmem[o + 3]; rkth_txt_sz = gmem[o + 4]; rkth_txt_face = gmem[o + 5];
+        rk_ps_en_play = gmem[o + 6]; rk_ps_en_rec = gmem[o + 7]; rk_ps_en_stop = gmem[o + 8]; rk_ps_inited = gmem[o + 9];
+        rkth_lk_ok ? ( i = 0; loop(RKTH_LK_N, rkth_lk_buf[i] = gmem[o + 16 + i]; i += 1; ); rkth_locked = gmem[o + 1]; );
+        n = max(0, min(DSW_NAMEN, gmem[o + 10])); i = 0;
+        strcpy(#dsw_nm_g, ""); loop(n, str_setchar(#dsw_nm_g, i, gmem[o + 64 + i], 'cu'); i += 1; ); str_setlen(#dsw_nm_g, n);
+        strcpy(#gk_name, #dsw_nm_g);
+        gmem[b + 9] = k; gmem[b + 14] = 0;
+      );
+      gmem[b + 14] -= 1;
+      gmem[b + 10] < 1 || gmem[b + 14] < 0 ? (
+        gmem[b + 14] = 24; o = b + 256;
+        gmem[o] = zm_theme; gmem[o + 1] = rkth_locked; gmem[o + 2] = rkth_self_theme; gmem[o + 3] = rkth_self_knob; gmem[o + 4] = rkth_txt_sz; gmem[o + 5] = rkth_txt_face;
+        gmem[o + 6] = rk_ps_en_play; gmem[o + 7] = rk_ps_en_rec; gmem[o + 8] = rk_ps_en_stop; gmem[o + 9] = rk_ps_inited;
+        rkth_lk_ok ? ( i = 0; loop(RKTH_LK_N, gmem[o + 16 + i] = rkth_lk_buf[i]; i += 1; ); );
+        n = min(DSW_NAMEN, strlen(#gk_name)); gmem[o + 10] = n; i = 0; loop(n, gmem[o + 64 + i] = str_getchar(#gk_name, i, 'cu'); i += 1; );
+        gmem[b + 10] += 1;
+      );
+      gmem[b + 12] > 0 ? ( gmem[b + 12] = 0; atomic_set(gk_pk_clear, 1); );
+      gmem[b + 13] > 0 ? ( gmem[b + 13] = 0; mt_clear = 1; );
+      gmem[b + 19] = mt_lufs; gmem[b + 20] = mt_peak;
+      gmem[b + 21] = vu_ct.pos_l; gmem[b + 22] = vu_ct.pos_r; gmem[b + 23] = vu_ct.hold_l; gmem[b + 24] = vu_ct.hold_r; gmem[b + 25] = vu_ct.over_l; gmem[b + 26] = vu_ct.over_r;
+      gmem[b + 27] = vu_ct.pos; gmem[b + 28] = vu_ct.hold; gmem[b + 29] = vu_ct.over; gmem[b + 30] = vu_ct.pk_cur; gmem[b + 31] = vu_ct.pk_max;
+      gmem[b + 44] = gk_sw_last; gmem[b + 45] = gk_sh_last; gmem[b + 46] = gk_sr_last;
+      i = 0; loop(DSW_N, gmem[b + 64 + i] = slider(dsw_row[i]); i += 1; );
+      gmem[b + 2] += 1;
+    );
+    'g' == 'g' ? gmem[b + 15] = gmem[b + 2];
+  );
+);
+function dsw_click() (
+  rk_srf_in() && !emb_widget_active ? (
+    gmem[DSF_WQ + 1] > 0 && dsf_hbt > 0 && time_precise() - dsf_hbt < 1.5 ? (
+      lmb_down ? ( gmem[DSF_WQ + 8 + (gmem[DSF_WQ] % 32)] = dsf_id * 8; gmem[DSF_WQ] += 1; lmb_down = 0; );
+    ) : ( gfx_ext_flags |= 0x200; );
+  );
+);
+function dsf_lit(w) (
+  gmem[dsf_box + 9] + (dsf_r != 1) * gmem[dsf_box + 10] > 0 ? (
+    dsf_col > 0 ? gfx_set(0.35 + 0.65 * (((dsf_col - 1) >> 16) & 255) / 255, 0.35 + 0.65 * (((dsf_col - 1) >> 8) & 255) / 255, 0.35 + 0.65 * ((dsf_col - 1) & 255) / 255, 1) : gfx_set(0.95, 0.58, 0.20, 1);
+    gfx_rect(0, 0, w, max(2, floor(2 * max(1, gfx_ext_retina))));
+  );
+);
+function dsf_frame() local(a, b, k, i) (
+  dsf_r = max(0, min(3, floor(d_role + 0.5)));
+  dsf_cl = df_clean > 0.5 && dsf_r <= 1;
+  dsf_hp = d_hp > 0.5 && (dsf_r == 1 || dsf_r == 2);
+  dsf_wm = d_warm > 0.5 && !dsf_cl;
+  a = df_pk0; df_pk0 = 0; b = df_pk1; df_pk1 = 0;
+  gmem[dsf_box + 9] > 0 ? dsw_serve_g(9, a, b, di_pk);
+  gmem[dsf_box + 10] > 0 ? dsw_serve_g(10, a, b, di_pk);
+  k = exp(-dt * 3);
+  dsf_m0 = max(a, dsf_m0 * k); dsf_m1 = max(b, dsf_m1 * k);
+  dsf_m0 < 0.0000001 ? dsf_m0 = 0; dsf_m1 < 0.0000001 ? dsf_m1 = 0;
+  a = di_pk; di_pk = 0;
+  dsf_push = max(a, dsf_push * exp(-dt * 6));
+  a = (dsf_r == 0 ? dsf_push : max(dsf_m0, dsf_m1)) * 2 ^ floor(d_cset + 0.5);
+  dsf_cold = dsf_r == 3 ? dm_all > 0.5 : d_moff;
+  dsf_glow = dsf_wm && !dsf_cold ? min(1, max(0, (20 * log10(max(a, 0.0000001)) + 36) / 36)) : 0;
+  dsf_wm ? ( dsf_kr = knb_o_r; dsf_kg = knb_o_g; dsf_kb = knb_o_b; ) : ( dsf_kr = 0.56; dsf_kg = 0.58; dsf_kb = 0.63; );
+  dsf_sl = dsf_r == 1 || dsf_r == 2 ? max(0, min(DSF_SLOTS, floor(df_slot + 0.5))) : 0;
+  a = gmem[DSF_LK]; b = time_precise();
+  dsf_hb < 0 ? dsf_hb = a : a !== dsf_hb ? ( dsf_hb = a; dsf_hbt = b; );
+  a = dsf_sl > 0 && dsf_hbt > 0 && b - dsf_hbt < 1.5 ? floor(gmem[DSF_ST + dsf_sl] + 0.5) : 0;
+  dsf_lnk = a & 1;
+  dsf_sv = dsf_lnk ? a : 0;
+  dsf_snb = DSF_SB + dsf_sl * DSF_SBW;
+  dsf_lnk ? ( dsf_sn = min(32, gmem[dsf_snb + 1]); dsf_rn = min(95, gmem[dsf_snb + 2]); dsf_so = gmem[dsf_snb + 3] | 0; )
+          : ( dsf_sn = dsf_rn = dsf_so = 0; );
+  dsf_lnk && dsf_los ? gmem[dsf_snb + 10] = gmem[DSF_LK];
+  dsf_lnk && dsf_lor ? gmem[dsf_snb + 11] = gmem[DSF_LK];
+  !dsf_lnk ? dsf_dg = 0;
+  dsf_cn = 0; dsf_csg = 0;
+  dsf_lnk && dsf_r == 1 && df_bars > 1.5 ? (
+    k = DSF_CM + dsf_sl * 32; gmem[k + 17] = gmem[DSF_LK]; i = min(DSF_CMX, gmem[k] | 0);
+    i > 2 ? (
+      dsf_cn = i; dsf_cv[0] = dsf_m0; dsf_cv[1] = dsf_m1; a = exp(-dt * 3); i = 2;
+      loop(dsf_cn - 2,
+        dsf_cv[i] = max(gmem[k + 1 + i], dsf_cv[i] * a); dsf_cv[i] < 0.0000001 ? dsf_cv[i] = 0;
+        dsf_csg += floor(max(20 * log10(max(dsf_cv[i], 0.0000001)), -70) * 4 + 0.5) * (0.0137 + i * 0.0029); i += 1;
+      );
+      dsf_csg += dsf_cn * 0.19;
+    );
+  );
+);
+function dsf_after() ( gmem[DSF_LK] > 0 ? gmem[DSF_SB + 4 + max(1, min(4, floor(d_song + 0.5)))] : 0; );
+function dsf_num(k, x, y, w, h, live) local(f, tw, th, lw, lh, v) (
+  v = k ? mt_peak : mt_lufs;
+  k ? (v <= -149 ? strcpy(#dsf_ns, "--") : sprintf(#dsf_ns, "%+.1f dB", v)) : (v <= -69.9 ? strcpy(#dsf_ns, "--") : sprintf(#dsf_ns, "%.1f LUFS", v));
+  f = max(9 * max(1, gfx_ext_retina), floor(h * 0.62)); rkth_font(1, f, 'b'); gfx_measurestr(#dsf_ns, tw, th);
+  while (f > 7 * max(1, gfx_ext_retina) && tw > w - 2) ( f -= 1; rkth_font(1, f, 'b'); gfx_measurestr(#dsf_ns, tw, th); );
+  k && v > -0.05 ? gfx_set(0.90, 0.26, 0.20, 1) : gk_ink(2, 1, 0.85, 0.88, 0.90);
+  gfx_x = x + w - tw; gfx_y = y + (h - th) * 0.5; gfx_drawstr(#dsf_ns);
+  f = max(9 * max(1, gfx_ext_retina), floor(f * 0.78)); rkth_font(1, f, 'b'); gk_ink(3, 1, 0.50, 0.53, 0.58);
+  strcpy(#dsf_ln, k ? "PEAK" : "LOUDNESS"); gfx_measurestr(#dsf_ln, lw, lh);
+  !k && lw + tw + 6 > w ? ( strcpy(#dsf_ln, "LOUD"); gfx_measurestr(#dsf_ln, lw, lh); );
+  lw + tw + 6 <= w ? ( gfx_x = x; gfx_y = y + (h - lh) * 0.5; gfx_drawstr(#dsf_ln); );
+  live && lmb_down && mx >= x && mx < x + w && my >= y && my < y + h ? ( mt_clear = 1; lmb_down = 0; );
+);
+function dsf_idle() (
+  dsf_col * 0.0137 + (dsf_cold > 0) * 0.217 + (gmem[dsf_box + 9] > 0 || gmem[dsf_box + 10] > 0) * 0.913 + (dsf_r == 1 && dsf_row && (gfx_ext_flags & 1) ? floor(dsf_glow * 12 + 0.5) * 0.47 + dsf_sv * 0.013 + d_hide * 0.0173
+             : dsf_r == 1 ? floor(max(20 * log10(max(dsf_m0, 0.0000001)), -70) * 4 + 0.5) * 3.1 + floor(max(20 * log10(max(dsf_m1, 0.0000001)), -70) * 4 + 0.5) * 2.7
+               + floor(dsf_glow * 12 + 0.5) * 0.47 + dsf_sv * 0.013 + df_bars * 0.71 + dsf_csg + d_hide * 0.0173
+             : dsf_r == 0 ? floor(dsf_glow * 12 + 0.5) * 0.47
+             : dsf_r == 3 ? dm_say * 0.59 + mt_lufs * 0.0313 + mt_peak * 0.0171 + dsf_after() * 0.77 + floor(max(20 * log10(max(vu_ct.pos_l, 0.0000001)), -60) * 4 + 0.5) * 1.7
+                            + floor(max(20 * log10(max(vu_ct.pos_r, 0.0000001)), -60) * 4 + 0.5) * 2.3
+                            + floor(vu_ct.hold_l * 200 + 0.5) * 0.41 + floor(vu_ct.hold_r * 200 + 0.5) * 0.43
+                            + (vu_ct.over_l > 0) * 0.61 + (vu_ct.over_r > 0) * 0.67
+             : 0)
+  + (dsf_lnk ? (dsf_r == 1 || dsf_rn > 0 ? gmem[dsf_snb] * 0.0317 : 0) + (gmem[DSF_SB] > 0.5) * 0.83 + gmem[DSF_SB + 2] * 0.0411 + gmem[DSF_SB + 3] * 0.29 + gmem[DSF_SB + 9] * 0.173 + gmem[DSF_SB + 10] * 0.191 + (dsf_l0s + dsf_l0r) * 0.37 : dsf_r == 2 ? 0.53 : 0);
+);
+function dsf_lock(x, y, hh) local(w, r) (
+  w = max(5, floor(hh * 0.78)); r = w * 0.5 - max(1, hh * 0.12);
+  gfx_rect(x, y + floor(hh * 0.45), w, hh - floor(hh * 0.45));
+  gfx_arc(x + w * 0.5 - 0.5, y + hh * 0.46, r, -1.5708, 1.5708, 1);
+  gfx_arc(x + w * 0.5 - 0.5, y + hh * 0.46, max(1, r - 1), -1.5708, 1.5708, 1);
+  hh >= 12 ? gfx_arc(x + w * 0.5 - 0.5, y + hh * 0.46, max(1, r - 2), -1.5708, 1.5708, 1);
+);

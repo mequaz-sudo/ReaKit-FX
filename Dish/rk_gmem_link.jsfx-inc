@@ -1,0 +1,464 @@
+// rk_gmem_link.jsfx-inc — Parameter Group Linking + UI for ReaKit Plugins
+// Part of the ReaKit framework by EON Studios
+// ═══════════════════════════════════════════════════════════════════
+// Sync parameters across multiple instances of the same plugin via
+// REAPER's gmem shared memory.
+//
+// Sync model (v3): Tukan-style old-value comparison (ref: tk_lib.jsfx-inc
+// by Tukan / demian d). No counter or snapshot array for slider sync.
+// Each instance compares slider(i) against rk_link_prev[i] every @block
+// to decide whether to push or pull. Play-state still uses a
+// counter since it is UI-driven and not a REAPER slider.
+//
+// GMem layout (per-group, base = (g-1)*B, g = 1..16; B = the block, 64 unless the
+// plugin asks rk_link_init_blk for a larger one; the cells below are at B = 64, and in
+// a larger block the seed count and the heartbeat sit at its last two cells, B-2 / B-1):
+//   [base+1 .. base+32]  — slider values 1..32 (slot = slider index)
+//   [base+33]            — used flag (1 = a member has written here since this
+//                          gmem was created; never cleared, so it does NOT mean
+//                          a member is still running -- see LIVENESS)
+//   [base+34]            — en_play
+//   [base+35]            — en_rec
+//   [base+36]            — en_stop
+//   [base+37]            — play-state change counter
+//   [base+38 ..]         — slider values 33+ (slot = index + 5, see
+//                          rk_link_slot; metadata above predates >31-slider
+//                          sync and stays put so old/new builds interoperate)
+//   [base+62]            — seed count: +1 each time an instance seeds the
+//                          group with its own values (see LIVENESS)
+//   [base+63]            — member heartbeat: time_precise() stamped by every
+//                          member's rk_link_pull (the plugins call it from
+//                          @block, so while audio runs); the menu's occupancy
+//                          dots and a joining instance's watch read it
+//
+// LIVENESS (2026-10-01): gmem lives as long as anything uses it (GainKit Plus
+// holds Swing_Media_Transfer open all session), so a group's block outlives its
+// members: plugins deleted, a project closed. A later instance in that group took
+// their leftover values (outside audits; measured, .dev_tests/rk_vu_audit/
+// linkstale_run.ps1). So an instance ENTERING a group (loaded with one saved, or
+// joined from the menu, automation or the API) trusts nothing in the block until
+// it has watched the heartbeat for rk_link_watch_s (of real time, or of audio it
+// processed, whichever comes first, so an offline render does not outrun it): if
+// it moved, a member is running and the instance adopts the group's values; if
+// not, the instance seeds the group with its own. A member that finds the seed
+// count changed under it (a project in another tab seeded the same group while
+// its own did not run) watches again, so each tab keeps its own values. Two tabs
+// that run at the same time share their groups (gmem is per process, wiki 5.7).
+// [1024..1027] (global, outside the group blocks): RESERVED, unused. They held the "quick-link"
+// scratch, a reset-to-default broadcast no plugin ever called; it went on 2026-10-19 (the user:
+// "delete it") because its message carried no group, so every group would have taken it. The four
+// cells stay inside the region so no band declared around it moves.
+//
+// Local memory footprint: 64 slots consumed from mem_base
+//   [0..35]  — rk_link_prev : previous slider values (push/pull detector)
+//   [36..63] — rk_link_excl : exclusion flags (1 = don't sync slider i)
+// Caps: sync covers sliders 1..35 (prev[] partition); rk_link_exclude
+// covers sliders 1..27 (excl[] partition). A plugin past either calls
+// rk_link_init_blk instead (below): its own block size and partitions.
+//
+// LARGE PLUGINS (2026-10-30, Quezy's 218 linked sliders): rk_link_init_blk(group_slider,
+// num_sliders, mem_base, blk) = rk_link_init with a group block of blk cells (64 or more)
+// and partitions sized from the slider count: prev[0..n], excl[0..n], so the caller
+// reserves freemem += rk_link_mem_n(num_sliders) instead of 64. Sync covers sliders
+// 1..min(n, blk - 8) (slots i + 5 past 32 must stay under the seed count at blk - 2);
+// exclude covers 1..n. Its gmem region is 16 * blk cells (+4 reserved) from the base.
+// A plugin that keeps rk_link_init is unchanged: blk 64, the same cells, the same caps.
+//
+// EXTRAS (2026-11-05, ReaKit FX 1.6.3; outside audit: two linked Quezys showed the same bands but their detectors
+// differed): rk_link_xtra(arr, n, mem, gbase, stride) lets a plugin link n values that are not sliders (Quezy's 64
+// dynamics extras). They follow the group exactly as the sliders do (seeded, adopted, old-value push / pull) in a
+// region of their own: group g at gbase + (g-1) * stride, cells 0..n-1 the values, cell n the seed count they were
+// written under (a member that seeded without extras -- an older build -- leaves it stale, so a joiner writes its own
+// instead of taking leftovers). A pulled or adopted value sets rk_link_xgot = 1 (the plugin clears it; it tells its
+// host to save). The caller reserves freemem += n for mem (their previous values). Not called: nothing changes.
+//
+// REQUIREMENTS:
+//   Plugin header : options:gmem=ReaKitYourPluginName
+//   One slider    : sliderN:0<0,16,1{Off,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}>Link Group
+//
+// USAGE:
+//   @init:
+//     rk_link_init(group_slider_num, total_sliders, freemem);
+//     freemem += 64;
+//     rk_link_exclude(n);        // optional: skip slider n from sync
+//
+//   @slider:
+//     rk_link_on_slider();
+//
+//   @block:
+//     rk_link_pull() ? ( recalc_dsp(); );   // here only, once per block (see SYNC)
+//
+//   @gfx:
+//     rk_link_key = gfx_getchar();  // feeds Esc-to-close (replaces bare call)
+//     // ... mouse globals: mx,my,LMB,lmb_down[,rmb_down] ...
+//     rk_link_menu_gate();       // AFTER edge computation, BEFORE widgets
+//     // ... knob interact, slider changes ...
+//     rk_link_on_gfx_change();   // call after any GUI-driven slider change
+//     rk_link_draw_gear(x, y, r, ar, ag, ab, mx, my, lmb_down);
+//     rk_link_draw_badge(x, y, sz, ar, ag, ab, mx, my, lmb_down);
+//     rk_link_draw_menu(mx, my, sc, ar, ag, ab, mx, my, lmb_down); // LAST
+//
+//   @serialize:
+//     (nothing — group membership lives in the group slider; host saves it)
+//
+// ═══════════════════════════════════════════════════════════════════
+
+@init
+function rk_link_init(group_slider_, num_sliders_, mem_base)
+(
+  rk_link_group_slider = group_slider_;
+  rk_link_num_sliders  = num_sliders_;
+  rk_link_base         = 0;
+  rk_link_group        = 0;
+  rk_link_blk          = 64;
+  rk_link_excl_max     = 27;
+  rk_link_xn           = 0;
+  rk_link_xgot         = 0;
+  rk_link_prev = mem_base;
+  rk_link_excl = mem_base + 36;
+  memset(mem_base, 0, 64);
+  rk_link_sync_max = min(rk_link_num_sliders, 35);
+  rk_link_last_ps_counter = 0;
+  rk_link_watch_s = 1.5;
+  rk_link_watch_last = 0;
+  i = 1;
+  loop(rk_link_sync_max,
+    rk_link_prev[i] = slider(i);
+    i += 1;
+  );
+  rk_menu_open = 0;
+  rk_menu_just_opened = 0;
+  rk_menu_from_badge = 0;
+  rk_badge_menu_x = 0;
+  rk_badge_menu_y = 0;
+  rk_gear_ht = 0;
+  rk_badge_ht = 0;
+  rk_menu_anim = 0;
+  rk_link_gate_on = 0;
+  rk_link_raw_lmb = 0;
+  rk_link_raw_rmb = 0;
+  rk_link_key = 0;
+  rk_link_dt = 0;
+  rk_link_dt_t = time_precise();
+);
+function rk_link_exclude(slider_num)
+(
+  slider_num >= 1 && slider_num <= rk_link_excl_max ? (
+    rk_link_excl[slider_num] = 1;
+  );
+);
+function rk_link_slot(i) ( i <= 32 ? i : i + 5 );
+function rk_link_menu_gate()
+  local(t)
+(
+  t = time_precise();
+  rk_link_dt = min(max(t - rk_link_dt_t, 0.001), 0.05);
+  rk_link_dt_t = t;
+  (gfx_ext_flags & 1) ? (
+    rk_menu_open = 0;
+    rk_link_gate_on = 0;
+  ) : (
+    rk_menu_open && rk_link_key == 27 ? (
+      rk_menu_open = 0;
+      rk_menu_from_badge = 0;
+    );
+    rk_menu_open ? (
+      rk_link_gate_on = 1;
+      rk_link_raw_lmb = lmb_down;
+      rk_link_raw_rmb = rmb_down;
+      lmb_down = 0;
+      rmb_down = 0;
+      frame_wheel = 0;
+    ) : (
+      rk_link_gate_on = 0;
+      rk_link_raw_lmb = lmb_down;
+      rk_link_raw_rmb = rmb_down;
+    );
+  );
+);
+function rk_link_fill_rrect(x, y, w, h, r)
+(
+  r <= 0.75 ? (
+    gfx_rect(x, y, w, h);
+  ) : (
+    gfx_rect(x + r, y, w - 2*r, h);
+    gfx_rect(x, y + r, r, h - 2*r);
+    gfx_rect(x + w - r, y + r, r, h - 2*r);
+    gfx_circle(x + r, y + r, r, 1, 1);
+    gfx_circle(x + w - r - 1, y + r, r, 1, 1);
+    gfx_circle(x + r, y + h - r - 1, r, 1, 1);
+    gfx_circle(x + w - r - 1, y + h - r - 1, r, 1, 1);
+  );
+);
+function rk_link_set_base(gmem_base)
+(
+  rk_link_base = gmem_base;
+);
+function _rk_link_xseed(g) local(xb, i)
+(
+  rk_link_xn > 0 ? (
+    xb = rk_link_xb + (g - 1) * rk_link_xs;
+    i = 0; loop(rk_link_xn, gmem[xb + i] = rk_link_xa[i]; i += 1; );
+    memcpy(rk_link_xp, rk_link_xa, rk_link_xn);
+    gmem[xb + rk_link_xn] = rk_link_seeds;
+  );
+);
+function _rk_link_xkeep() ( rk_link_xn > 0 ? memcpy(rk_link_xp, rk_link_xa, rk_link_xn); );
+function _rk_link_seed(g, base)
+  local(i)
+(
+  i = 1;
+  loop(rk_link_sync_max,
+    i != rk_link_group_slider && !rk_link_excl[i] ? (
+      gmem[base + rk_link_slot(i)] = slider(i);
+      rk_link_prev[i] = slider(i);
+    );
+    i += 1;
+  );
+  gmem[base + 34] = rk_ps_en_play; gmem[base + 35] = rk_ps_en_rec; gmem[base + 36] = rk_ps_en_stop;
+  gmem[base + 37] = 0; rk_link_last_ps_counter = 0;
+  gmem[base + rk_link_blk - 2] += 1; rk_link_seeds = gmem[base + rk_link_blk - 2];
+  _rk_link_xseed(g);
+  gmem[base + 33] = 1;
+  gmem[base + rk_link_blk - 1] = time_precise();
+  rk_link_in = g; rk_link_watch_g = 0;
+);
+function _rk_link_adopt(g, base)
+  local(i, changed, xb)
+(
+  changed = 0;
+  i = 1;
+  loop(rk_link_sync_max,
+    i != rk_link_group_slider && !rk_link_excl[i] ? (
+      slider(i) != gmem[base + rk_link_slot(i)] ? (
+        slider(i) = gmem[base + rk_link_slot(i)];
+        slider_automate(slider(i));
+        changed = 1;
+      );
+      rk_link_prev[i] = slider(i);
+    );
+    i += 1;
+  );
+  rk_ps_en_play = gmem[base + 34]; rk_ps_en_rec = gmem[base + 35]; rk_ps_en_stop = gmem[base + 36];
+  rk_link_last_ps_counter = gmem[base + 37];
+  rk_link_seeds = gmem[base + rk_link_blk - 2];
+  rk_link_xn > 0 ? (
+    xb = rk_link_xb + (g - 1) * rk_link_xs;
+    gmem[xb + rk_link_xn] == rk_link_seeds ? (
+      i = 0;
+      loop(rk_link_xn,
+        rk_link_xa[i] != gmem[xb + i] ? ( rk_link_xa[i] = gmem[xb + i]; rk_link_xgot = 1; );
+        i += 1;
+      );
+      _rk_link_xkeep();
+    ) : _rk_link_xseed(g);
+  );
+  rk_link_in = g; rk_link_watch_g = 0;
+  changed;
+);
+function _rk_link_push()
+  local(g, base, i, xb)
+(
+  g = slider(rk_link_group_slider) | 0;
+  g >= 1 && g <= 16 && g == rk_link_in ? (
+    base = rk_link_base + (g - 1) * rk_link_blk;
+    gmem[base + rk_link_blk - 2] == rk_link_seeds ? (
+      i = 1;
+      loop(rk_link_sync_max,
+        i != rk_link_group_slider && !rk_link_excl[i] ? (
+          slider(i) != rk_link_prev[i] ? (
+            gmem[base + rk_link_slot(i)] = slider(i);
+            rk_link_prev[i] = slider(i);
+          );
+        );
+        i += 1;
+      );
+      rk_link_xn > 0 ? (
+        xb = rk_link_xb + (g - 1) * rk_link_xs;
+        i = 0;
+        loop(rk_link_xn,
+          rk_link_xa[i] != rk_link_xp[i] ? ( gmem[xb + i] = rk_link_xa[i]; rk_link_xp[i] = rk_link_xa[i]; );
+          i += 1;
+        );
+      );
+      gmem[base + 33] = 1;
+    );
+  );
+);
+function rk_link_on_slider()
+(
+  _rk_link_push();
+);
+function rk_link_on_gfx_change()
+(
+  _rk_link_push();
+);
+function rk_link_pull()
+  local(g, base, i, updated, ps_counter, now, xb)
+(
+  g = slider(rk_link_group_slider) | 0;
+  rk_link_group = g;
+  updated = 0;
+  g >= 1 && g <= 16 ? (
+    base = rk_link_base + (g - 1) * rk_link_blk;
+    g == rk_link_in && gmem[base + rk_link_blk - 2] != rk_link_seeds ? rk_link_in = 0;
+  );
+  g >= 1 && g <= 16 && g != rk_link_in ? (
+    now = time_precise();
+    rk_link_watch_g != g || now - rk_link_watch_last > max(0.5, 4 * samplesblock / max(srate, 1)) ? (
+      rk_link_watch_g = g;
+      rk_link_watch_t = now;
+      rk_link_watch_hb = gmem[base + rk_link_blk - 1];
+      rk_link_watch_n = 0;
+      rk_link_watch_a = 0;
+    ) : gmem[base + rk_link_blk - 1] != rk_link_watch_hb ? (
+      updated = _rk_link_adopt(g, base);
+    ) : (
+      rk_link_watch_n += 1;
+      rk_link_watch_n >= 4 && ((time_precise() - rk_link_watch_t >= rk_link_watch_s) ||
+                               (rk_link_watch_a >= rk_link_watch_s && now - gmem[base + rk_link_blk - 1] > 0.25)) ?
+        _rk_link_seed(g, base);
+    );
+    rk_link_watch_a += samplesblock / max(srate, 1);
+    rk_link_watch_last = now;
+    g != rk_link_in ? (
+      i = 1;
+      loop(rk_link_sync_max,
+        rk_link_prev[i] = slider(i);
+        i += 1;
+      );
+      _rk_link_xkeep();
+    );
+  ) : g >= 1 && g <= 16 ? (
+    rk_link_watch_g = 0;
+    gmem[base + 33] = 1;
+    gmem[base + rk_link_blk - 1] = time_precise();
+    i = 1;
+    loop(rk_link_sync_max,
+      i != rk_link_group_slider && !rk_link_excl[i] ? (
+        rk_link_prev[i] == slider(i) ? (
+          gmem[base + rk_link_slot(i)] != slider(i) ? (
+            slider(i) = gmem[base + rk_link_slot(i)];
+            rk_link_prev[i] = slider(i);
+            slider_automate(slider(i));
+            updated = 1;
+          );
+        ) : (
+          gmem[base + rk_link_slot(i)] = slider(i);
+          rk_link_prev[i] = slider(i);
+        );
+      );
+      i += 1;
+    );
+    rk_link_xn > 0 ? (
+      xb = rk_link_xb + (g - 1) * rk_link_xs;
+      i = 0;
+      loop(rk_link_xn,
+        rk_link_xp[i] == rk_link_xa[i] ? (
+          gmem[xb + i] != rk_link_xa[i] ? ( rk_link_xa[i] = rk_link_xp[i] = gmem[xb + i]; rk_link_xgot = 1; );
+        ) : (
+          gmem[xb + i] = rk_link_xp[i] = rk_link_xa[i];
+        );
+        i += 1;
+      );
+    );
+    ps_counter = gmem[base + 37];
+    ps_counter != rk_link_last_ps_counter ? (
+      rk_ps_en_play = gmem[base + 34];
+      rk_ps_en_rec  = gmem[base + 35];
+      rk_ps_en_stop = gmem[base + 36];
+      rk_link_last_ps_counter = ps_counter;
+    );
+  ) : (
+    rk_link_in = 0; rk_link_watch_g = 0;
+    i = 1;
+    loop(rk_link_sync_max,
+      rk_link_prev[i] = slider(i);
+      i += 1;
+    );
+    _rk_link_xkeep();
+  );
+  updated;
+);
+function rk_link_join_group()
+(
+  0;
+);
+function rk_link_group_color(g)
+(
+  g == 1  ? ( rk_gc_r = 0.92; rk_gc_g = 0.30; rk_gc_b = 0.30; ) :
+  g == 2  ? ( rk_gc_r = 0.96; rk_gc_g = 0.60; rk_gc_b = 0.18; ) :
+  g == 3  ? ( rk_gc_r = 0.92; rk_gc_g = 0.86; rk_gc_b = 0.23; ) :
+  g == 4  ? ( rk_gc_r = 0.38; rk_gc_g = 0.86; rk_gc_b = 0.36; ) :
+  g == 5  ? ( rk_gc_r = 0.22; rk_gc_g = 0.82; rk_gc_b = 0.70; ) :
+  g == 6  ? ( rk_gc_r = 0.30; rk_gc_g = 0.66; rk_gc_b = 0.96; ) :
+  g == 7  ? ( rk_gc_r = 0.68; rk_gc_g = 0.44; rk_gc_b = 0.96; ) :
+  g == 8  ? ( rk_gc_r = 0.83; rk_gc_g = 0.37; rk_gc_b = 0.67; ) :
+  g == 9  ? ( rk_gc_r = 0.95; rk_gc_g = 0.59; rk_gc_b = 0.59; ) :
+  g == 10 ? ( rk_gc_r = 0.98; rk_gc_g = 0.77; rk_gc_b = 0.52; ) :
+  g == 11 ? ( rk_gc_r = 0.95; rk_gc_g = 0.92; rk_gc_b = 0.55; ) :
+  g == 12 ? ( rk_gc_r = 0.64; rk_gc_g = 0.92; rk_gc_b = 0.63; ) :
+  g == 13 ? ( rk_gc_r = 0.55; rk_gc_g = 0.90; rk_gc_b = 0.83; ) :
+  g == 14 ? ( rk_gc_r = 0.59; rk_gc_g = 0.80; rk_gc_b = 0.98; ) :
+  g == 15 ? ( rk_gc_r = 0.81; rk_gc_g = 0.68; rk_gc_b = 0.98; ) :
+  g == 16 ? ( rk_gc_r = 0.90; rk_gc_g = 0.63; rk_gc_b = 0.81; ) :
+  (          rk_gc_r = 0.350; rk_gc_g = 0.350; rk_gc_b = 0.380; );
+);
+function rk_link_draw_gear_glyph(cx, cy, r, ht, ar, ag, ab)
+  local(i, a, inner, outer, tw, t1a, t2a, t1x, t1y, t2x, t2y,
+        ox, oy, ix, iy, base_a)
+(
+  inner = r * 0.52;
+  outer = r * 0.92;
+  tw = 0.28;
+  base_a = ht > 0.01 ? 0.85 : 0.45;
+  gfx_set(ar * 0.7, ag * 0.7, ab * 0.7, base_a);
+  i = 0;
+  loop(6,
+    a = i * $pi / 3;
+    t1a = a - tw; t2a = a + tw;
+    t1x = cx + cos(t1a) * outer; t1y = cy + sin(t1a) * outer;
+    t2x = cx + cos(t2a) * outer; t2y = cy + sin(t2a) * outer;
+    ox = cx + cos(t1a) * inner;  oy = cy + sin(t1a) * inner;
+    ix = cx + cos(t2a) * inner;  iy = cy + sin(t2a) * inner;
+    gfx_triangle(t1x, t1y, t2x, t2y, ox, oy);
+    gfx_triangle(t2x, t2y, ox, oy, ix, iy);
+    i += 1;
+  );
+  gfx_set(ar * 0.6, ag * 0.6, ab * 0.6, base_a);
+  gfx_circle(cx, cy, inner + 1, 1, 1);
+  gfx_set(0.08, 0.08, 0.10, 1);
+  gfx_circle(cx, cy, r * 0.24, 1, 1);
+  ht > 0.01 ? (
+    gfx_set(ar, ag, ab, 0.15 * ht);
+    gfx_circle(cx, cy, r + 2, 0, 1);
+    gfx_circle(cx, cy, r + 3, 0, 1);
+  );
+);
+function rk_link_draw_gear(gx, gy, gr, ar, ag, ab, _mx, _my, _lmb)
+  local(hov, clicked, g, cr, cg, cb)
+(
+  hov = ((_mx - gx) * (_mx - gx) + (_my - gy) * (_my - gy)) <= (gr + 3) * (gr + 3);
+  rk_gear_ht = hov ? min(rk_gear_ht + (rk_link_dt > 0 ? rk_link_dt : 1/60) * 11, 1)
+                   : max(rk_gear_ht - (rk_link_dt > 0 ? rk_link_dt : 1/60) * 11, 0);
+  clicked = 0;
+  _lmb && hov ? (
+    rk_menu_open = !rk_menu_open;
+    rk_menu_from_badge = 0;
+    rk_menu_open ? rk_menu_just_opened = 1;
+    clicked = 1;
+  );
+  g = slider(rk_link_group_slider) | 0;
+  g >= 1 ? (
+    rk_link_group_color(g);
+    cr = rk_gc_r; cg = rk_gc_g; cb = rk_gc_b;
+  ) : (
+    cr = ar; cg = ag; cb = ab;
+  );
+  rk_menu_open ? (
+    rk_link_draw_gear_glyph(gx, gy, gr, 1.0, cr, cg, cb);
+  ) : (
+    rk_link_draw_gear_glyph(gx, gy, gr, rk_gear_ht, cr, cg, cb);
+  );
+  clicked;
+);

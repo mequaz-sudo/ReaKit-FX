@@ -1,0 +1,263 @@
+// EON Dish: a shared part of the plugin. (C) 2026 EON Audio. EON Free Licence 1.0; notices in NOTICES.txt.
+
+@init
+DSH_BIAS = 0.22;
+DSH_TUBE_DRV = 0.85;
+DSH_IRON_DRV = 0.55;
+DSH_IRON_LIFT = 5;
+DSH_TINY = 0.000000000000001;
+DSH_SAME = 0.00000000000001;
+DSH_QUIET = 0.0000000000001;
+DSH_REST = 0.000000000001;
+DSM_BASE   = 0;
+DSM_SONGS  = 4;
+DSM_SLOTS  = 128;
+DSM_RING   = 16384;
+DSM_CHUNK  = 64;
+DSM_NCHUNK = DSM_RING / DSM_CHUNK;
+DSM_HB = 0;
+DSM_SEQ = 1;
+DSM_A0 = 2; DSM_S0 = 3;
+DSM_A1 = 4; DSM_S1 = 5;
+DSM_AT = 6;
+DSM_COLOR = 7;
+DSM_LEAKON = 8; DSM_LEAKDB = 9;
+DSM_WA = 10; DSM_WS = 11;
+DSM_MID = 12;
+DSM_LEAKFOL = 13;
+DSM_OHEAD = 128;
+DSM_OSHUT = 256;
+DSM_OSTART = 384;
+DSM_OSTAMP = 640;
+DSM_OINFO = 1024; DSM_INFOW = 8;
+DSM_OPART = 2304;
+DSM_OSUM = 4096;
+DSM_ORING = DSM_OSUM + DSM_RING * 2;
+DSM_SPAN = DSM_ORING + DSM_SLOTS * DSM_RING * 2;
+DSM_NOW = -1000000000;
+function dsh_song_base(n) global(DSM_BASE DSM_SONGS DSM_SPAN) ( DSM_BASE + (max(1, min(DSM_SONGS, floor(n + 0.5))) - 1) * DSM_SPAN; );
+function dsh_flush(x) global(DSH_TINY) ( abs(x) < DSH_TINY ? 0 : x; );
+function dsh_db(db) ( 10 ^ (db / 20) );
+function dsh_ramp_to(want, n) instance(v goal left step)
+(
+  want !== goal ? ( goal = want; left = n; step = (goal - v) / n; );
+);
+function dsh_ramp_snap(want) instance(v goal left step) ( v = goal = want; left = 0; step = 0; );
+function dsh_ramp() instance(v goal left step)
+(
+  left > 0 ? ( left -= 1; left == 0 ? v = goal : v += step; );
+  v;
+);
+function dsh_tanh(x) local(y)
+(
+  y = 2 / (1 + exp(-2 * abs(x))) - 1;
+  x < 0 ? -y : y;
+);
+function dsh_lcosh(ax) ( ax - log(2 / (1 + exp(-2 * ax))); );
+function dsh_aat(x) local(f d y) instance(x1 f1)
+(
+  f = dsh_lcosh(abs(x)); d = x - x1;
+  y = abs(d) > 0.00001 ? (f - f1) / d : dsh_tanh(0.5 * (x + x1));
+  f1 = f; x1 = x;
+  y;
+);
+function dsh_aat_rest(x) instance(x1 f1) ( x1 = x; f1 = dsh_lcosh(abs(x)); );
+function dsh_tilt_set(db, rate) local(g amp m1 m2 q) instance(b0 b1 b2 a1 a2)
+(
+  amp = 10 ^ (db / 20);
+  g = tan(0.5 * $pi * 200 / rate) / sqrt(amp);
+  m1 = 2 * (amp - 1); m2 = amp * amp - 1;
+  q = 1 / ((1 + g) * (1 + g));
+  b0 = 1 + (m1 * g + m2 * g * g) * q;
+  b1 = (2 * (g * g - 1) + 2 * m2 * g * g) * q;
+  b2 = ((1 - g) * (1 - g) - m1 * g + m2 * g * g) * q;
+  a1 = 2 * (g * g - 1) * q; a2 = (1 - g) * (1 - g) * q;
+);
+function dsh_tilt(v0) local(y) instance(c1 c2 b0 b1 b2 a1 a2)
+(
+  y = b0 * v0 + c1;
+  c1 = b1 * v0 - a1 * y + c2;
+  c2 = b2 * v0 - a2 * y;
+  y;
+);
+function dsh_top_set() local(al be th tw q bb) instance(a1 b0 b1)
+(
+  th = 1 - cos($pi * 2.5); tw = 2; q = 1 / (2.5 * 2.5);
+  al = tw * (q + q / 2.2) - th; be = tw * (q + 2.2 * q) - th;
+  a1 = -al / (1 + al + sqrt(abs(1 + 2 * al)));
+  bb = -be / (1 + be + sqrt(abs(1 + 2 * be)));
+  b0 = (1 + a1) / (1 + bb); b1 = bb * b0;
+);
+function dsh_top(x) instance(y0 d0 a1 b0 b1)
+(
+  y0 = dsh_flush(b0 * x + b1 * d0 - a1 * y0); d0 = x;
+  y0;
+);
+function dsh_tube_set(rate) global(DSH_BIAS) instance(sh th0 ith dcr)
+(
+  sh.dsh_top_set();
+  th0 = dsh_tanh(DSH_BIAS); ith = 1 / (1 - th0 * th0);
+  dcr = exp(-2 * $pi * 3 / rate);
+);
+function dsh_tube_rest() global(DSH_BIAS) instance(aa sh dx dy)
+(
+  aa.dsh_aat_rest(DSH_BIAS); sh.y0 = sh.d0 = 0; dx = dy = 0;
+);
+function dsh_tube(x, drv) local(y) global(DSH_BIAS) instance(aa sh th0 ith dcr dx dy)
+(
+  y = sh.dsh_top(aa.dsh_aat(drv * x + DSH_BIAS) - th0) * ith / drv;
+  dy = dsh_flush(y - dx + dcr * dy); dx = y;
+  dy;
+);
+function dsh_iron_set(rate) global(DSH_IRON_LIFT) instance(sh up dn)
+(
+  sh.dsh_top_set();
+  up.dsh_tilt_set(DSH_IRON_LIFT, rate); dn.dsh_tilt_set(-DSH_IRON_LIFT, rate);
+);
+function dsh_iron_rest() instance(aa sh up dn)
+(
+  aa.dsh_aat_rest(0); sh.y0 = sh.d0 = up.c1 = up.c2 = dn.c1 = dn.c2 = 0;
+);
+function dsh_iron(x, drv) instance(aa sh up dn)
+(
+  dn.dsh_tilt(sh.dsh_top(aa.dsh_aat(drv * up.dsh_tilt(x))) / drv);
+);
+function dsh_raw(x) ( x; );
+function dsh_tube2(l*, r*, x0, x1, drv) local(u0 u1 f0 f1 d0 d1 y0 y1 t0 t1 z0 z1) global(DSH_BIAS)
+(
+  u0 = dsh_raw(drv * x0 + DSH_BIAS);           u1 = dsh_raw(drv * x1 + DSH_BIAS);
+  f0 = dsh_lcosh(abs(u0));                     f1 = dsh_lcosh(abs(u1));
+  d0 = u0 - l.aa.x1;                           d1 = u1 - r.aa.x1;
+  y0 = abs(d0) > 0.00001 ? (f0 - l.aa.f1) / d0 : dsh_tanh(0.5 * (u0 + l.aa.x1));
+  y1 = abs(d1) > 0.00001 ? (f1 - r.aa.f1) / d1 : dsh_tanh(0.5 * (u1 + r.aa.x1));
+  t0 = y0 - l.th0;                             t1 = y1 - r.th0;
+  l.aa.f1 = f0; l.aa.x1 = u0;                  r.aa.f1 = f1; r.aa.x1 = u1;
+  l.sh.y0 = dsh_flush(l.sh.b0 * t0 + l.sh.b1 * l.sh.d0 - l.sh.a1 * l.sh.y0);
+  r.sh.y0 = dsh_flush(r.sh.b0 * t1 + r.sh.b1 * r.sh.d0 - r.sh.a1 * r.sh.y0);
+  l.sh.d0 = t0;                                r.sh.d0 = t1;
+  z0 = l.sh.y0 * l.ith / drv;                  z1 = r.sh.y0 * r.ith / drv;
+  l.dy = dsh_flush(z0 - l.dx + l.dcr * l.dy);  r.dy = dsh_flush(z1 - r.dx + r.dcr * r.dy);
+  l.dx = z0;                                   r.dx = z1;
+  l.o = l.dy;                                  r.o = r.dy;
+);
+function dsh_iron2(l*, r*, x0, x1, drv) local(u0 u1 f0 f1 d0 d1 y0 y1)
+(
+  y0 = l.up.b0 * x0 + l.up.c1;                                y1 = r.up.b0 * x1 + r.up.c1;
+  l.up.c1 = l.up.b1 * x0 - l.up.a1 * y0 + l.up.c2;            r.up.c1 = r.up.b1 * x1 - r.up.a1 * y1 + r.up.c2;
+  l.up.c2 = l.up.b2 * x0 - l.up.a2 * y0;                      r.up.c2 = r.up.b2 * x1 - r.up.a2 * y1;
+  u0 = dsh_raw(drv * y0);                                     u1 = dsh_raw(drv * y1);
+  f0 = dsh_lcosh(abs(u0));                                    f1 = dsh_lcosh(abs(u1));
+  d0 = u0 - l.aa.x1;                                          d1 = u1 - r.aa.x1;
+  y0 = abs(d0) > 0.00001 ? (f0 - l.aa.f1) / d0 : dsh_tanh(0.5 * (u0 + l.aa.x1));
+  y1 = abs(d1) > 0.00001 ? (f1 - r.aa.f1) / d1 : dsh_tanh(0.5 * (u1 + r.aa.x1));
+  l.aa.f1 = f0; l.aa.x1 = u0;                                 r.aa.f1 = f1; r.aa.x1 = u1;
+  l.sh.y0 = dsh_flush(l.sh.b0 * y0 + l.sh.b1 * l.sh.d0 - l.sh.a1 * l.sh.y0);
+  r.sh.y0 = dsh_flush(r.sh.b0 * y1 + r.sh.b1 * r.sh.d0 - r.sh.a1 * r.sh.y0);
+  l.sh.d0 = y0;                                               r.sh.d0 = y1;
+  u0 = l.sh.y0 / drv;                                         u1 = r.sh.y0 / drv;
+  y0 = l.dn.b0 * u0 + l.dn.c1;                                y1 = r.dn.b0 * u1 + r.dn.c1;
+  l.dn.c1 = l.dn.b1 * u0 - l.dn.a1 * y0 + l.dn.c2;            r.dn.c1 = r.dn.b1 * u1 - r.dn.a1 * y1 + r.dn.c2;
+  l.dn.c2 = l.dn.b2 * u0 - l.dn.a2 * y0;                      r.dn.c2 = r.dn.b2 * u1 - r.dn.a2 * y1;
+  l.o = y0;                                                   r.o = y1;
+);
+function dsh_tube_atrest() global(DSH_BIAS DSH_REST) instance(aa sh dx dy)
+(
+  abs(aa.x1 - DSH_BIAS) < DSH_REST && abs(sh.y0) < DSH_REST && abs(sh.d0) < DSH_REST && abs(dx) < DSH_REST && abs(dy) < DSH_REST;
+);
+function dsh_iron_atrest() global(DSH_REST) instance(aa sh up dn)
+(
+  abs(aa.x1) < DSH_REST && abs(sh.y0) < DSH_REST && abs(sh.d0) < DSH_REST
+    && abs(up.c1) < DSH_REST && abs(up.c2) < DSH_REST && abs(dn.c1) < DSH_REST && abs(dn.c2) < DSH_REST;
+);
+function dsh_bend_set(a_ s_) instance(a s x0 y0 rs)
+(
+  a = a_; s = s_; rs = 1 / s; x0 = acos(rs); y0 = sqrt(1 - rs * rs);
+);
+function dsh_bend(x) local(u y) instance(a x0 y0 rs)
+(
+  a > 0 ? (
+    u = a * abs(x);
+    y = (u <= x0 ? sin(u) : y0 + (u - x0) * rs) / a;
+    x < 0 ? -y : y;
+  ) : x;
+);
+function dsh_unbend(x) local(u y) instance(a s x0 y0)
+(
+  a > 0 ? (
+    u = a * abs(x);
+    y = (u <= y0 ? asin(u) : x0 + (u - y0) * s) / a;
+    x < 0 ? -y : y;
+  ) : x;
+);
+function dsh_mk_track(c) ( c > 3 ? 2.4 : c > 1.5 ? 0.84 : 0.24; );
+function dsh_mk_bus(c) ( c > 3 ? 1.72 : c > 1.5 ? 0.57 : 0.16; );
+dl_sv_a = 0; dl_sv_s = 1.6; dl_sv_color = 0; dl_sv_leakon = 0; dl_sv_leakdb = -65; dl_sv_mid = 0; dl_sv_leakfol = 0;
+dl_first = 1; dl_seen = DSM_NOW; dl_mode = 0; dl_fresh = 0; dl_t = 0;
+DSL_PAUSE = 0.05;
+function dsh_link_steady() global(tk* dl_mode dl_ta dl_ts) ( tk.dsh_bend_set(dl_ta, dl_ts); dl_mode = 0; );
+function dsh_link_take() global(gmem dl_base dl_a0 dl_s0 dl_ta dl_ts dl_at dl_mode dl_seen dl_play dl_jump dl_p dl_len dl_sv_a dl_sv_s
+                                DSM_SEQ DSM_A0 DSM_S0 DSM_A1 DSM_S1 DSM_AT)
+(
+  dl_seen = gmem[dl_base + DSM_SEQ];
+  dl_a0 = gmem[dl_base + DSM_A0]; dl_s0 = gmem[dl_base + DSM_S0];
+  dl_ta = gmem[dl_base + DSM_A1]; dl_ts = gmem[dl_base + DSM_S1];
+  dl_at = gmem[dl_base + DSM_AT];
+  dl_sv_a = dl_ta; dl_sv_s = dl_ts;
+  dl_mode = dl_play && !dl_jump && dl_p < dl_at + dl_len ? 1 : 2;
+);
+function dsh_link_block() local(hb t gap mid half) global(gmem dl_base dl_first dl_fresh dl_play dl_was dl_start dl_jump dl_p dl_next dl_hb
+    dl_left dl_alive dl_was_alive dl_t dl_seen dl_mode dl_ta dl_ts dl_len dl_pi dl_sv_a dl_sv_s dl_sv_color dl_sv_leakon dl_sv_leakdb
+    dl_sv_mid dl_sv_leakfol dl_color dl_leakon dl_leakfol tk* DSL_PAUSE DSM_HB DSM_SEQ DSM_COLOR DSM_LEAKON DSM_LEAKDB DSM_WA DSM_WS
+    DSM_MID DSM_LEAKFOL
+    srate samplesblock play_state play_position)
+(
+  dl_len = floor(0.03 * srate);
+  dl_play = (play_state & 1) != 0;
+  dl_p = floor(play_position * srate + 0.5);
+  t = time_precise(); gap = t - dl_t; dl_t = t;
+  dl_jump = dl_play && (!dl_was || abs(dl_p - dl_next) > samplesblock * 0.9 + 2);
+  dl_start = dl_play && (!dl_was || (dl_jump && gap > DSL_PAUSE + 2 * samplesblock / srate));
+  dl_fresh = dl_first || dl_start;
+  dl_next = dl_p + samplesblock; dl_was = dl_play;
+  hb = gmem[dl_base + DSM_HB]; mid = gmem[dl_base + DSM_MID]; half = floor(0.5 * srate);
+  dl_fresh && mid != 0 && (dl_sv_mid == 0 || mid == dl_sv_mid) && (dl_first || dl_alive) ? (
+    dl_hb = hb; dl_left = half; dl_alive = 1; dl_sv_mid = mid;
+    dl_sv_color = gmem[dl_base + DSM_COLOR];
+    dl_sv_leakon = gmem[dl_base + DSM_LEAKON]; dl_sv_leakdb = gmem[dl_base + DSM_LEAKDB]; dl_sv_leakfol = gmem[dl_base + DSM_LEAKFOL];
+    dl_ta = dl_sv_a = gmem[dl_base + DSM_WA]; dl_ts = dl_sv_s = max(1.05, gmem[dl_base + DSM_WS]);
+    dl_seen = gmem[dl_base + DSM_SEQ];
+    dsh_link_steady();
+    dl_first = 0;
+  ) : dl_first ? (
+    dl_hb = hb; dl_left = half; dl_alive = 1;
+    dl_ta = dl_sv_a; dl_ts = max(1.05, dl_sv_s); dsh_link_steady();
+    dl_first = 0;
+  ) : (
+    dl_was_alive = dl_alive;
+    hb !== dl_hb ? ( dl_hb = hb; dl_left = half; dl_alive = 1; ) : ( dl_left -= samplesblock; dl_alive = dl_left > 0; );
+    dl_left === half ? (
+      dl_sv_color = gmem[dl_base + DSM_COLOR];
+      dl_sv_leakon = gmem[dl_base + DSM_LEAKON]; dl_sv_leakdb = gmem[dl_base + DSM_LEAKDB]; dl_sv_leakfol = gmem[dl_base + DSM_LEAKFOL];
+      mid != 0 ? dl_sv_mid = mid;
+      gmem[dl_base + DSM_SEQ] !== dl_seen || !dl_was_alive ? dsh_link_take();
+    );
+    !dl_alive && dl_was_alive ? ( dl_ta = 0; dl_mode = 2; );
+  );
+  dl_color = dl_alive ? dl_sv_color : 0;
+  dl_leakon = dl_alive ? dl_sv_leakon : 0;
+  dl_leakfol = dl_alive ? dl_sv_leakfol : 0;
+  dl_mode == 1 && (!dl_play || dl_jump) ? dl_mode = 2;
+  dl_mode == 2 && (dl_jump || dl_fresh) ? dsh_link_steady();
+  dl_pi = dl_p;
+);
+function dsh_link_sample() local(m) global(dl_mode dl_pi dl_at dl_len dl_a0 dl_s0 dl_ta dl_ts tk* srate)
+(
+  dl_mode == 1 ? (
+    m = (dl_pi - dl_at) / dl_len; dl_pi += 1;
+    m >= 1 ? dsh_link_steady() : m > 0 ? tk.dsh_bend_set(dl_a0 + (dl_ta - dl_a0) * m, dl_s0 + (dl_ts - dl_s0) * m);
+  ) : dl_mode == 2 ? (
+    m = 100 / srate;
+    abs(dl_ta - tk.a) <= m && abs(dl_ts - tk.s) <= m ? dsh_link_steady() :
+      tk.dsh_bend_set(tk.a + max(-m, min(m, dl_ta - tk.a)), tk.s + max(-m, min(m, dl_ts - tk.s)));
+  );
+);

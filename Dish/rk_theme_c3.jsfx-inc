@@ -1,0 +1,122 @@
+@init
+function rkth_xrow(slot, cap, cur, n, l0, l1, l2) (
+  n = min(max(n | 0, 2), 3); cur = min(max(cur | 0, 0), n - 1);
+  slot == 0 ? ( rkth_x0_ok = 1; rkth_x0_cap = cap; rkth_x0_cur = cur; rkth_x0_n = n; rkth_x0_l0 = l0; rkth_x0_l1 = l1; rkth_x0_l2 = l2; ) :
+  slot == 1 ? ( rkth_x1_ok = 1; rkth_x1_cap = cap; rkth_x1_cur = cur; rkth_x1_n = n; rkth_x1_l0 = l0; rkth_x1_l1 = l1; rkth_x1_l2 = l2; ) :
+  slot == 2 ? ( rkth_x2_ok = 1; rkth_x2_cap = cap; rkth_x2_cur = cur; rkth_x2_n = n; rkth_x2_l0 = l0; rkth_x2_l1 = l1; rkth_x2_l2 = l2; ) :
+  slot == 3 ? ( rkth_x3_ok = 1; rkth_x3_cap = cap; rkth_x3_cur = cur; rkth_x3_n = n; rkth_x3_l0 = l0; rkth_x3_l1 = l1; rkth_x3_l2 = l2; ) :
+  slot == 4 ? ( rkth_x4_ok = 1; rkth_x4_cap = cap; rkth_x4_cur = cur; rkth_x4_n = n; rkth_x4_l0 = l0; rkth_x4_l1 = l1; rkth_x4_l2 = l2; ) :
+  slot == 5 ? ( rkth_x5_ok = 1; rkth_x5_cap = cap; rkth_x5_cur = cur; rkth_x5_n = n; rkth_x5_l0 = l0; rkth_x5_l1 = l1; rkth_x5_l2 = l2; ) :
+  slot == 6 ? ( rkth_x6_ok = 1; rkth_x6_cap = cap; rkth_x6_cur = cur; rkth_x6_n = n; rkth_x6_l0 = l0; rkth_x6_l1 = l1; rkth_x6_l2 = l2; ) :
+  slot == 7 ? ( rkth_x7_ok = 1; rkth_x7_cap = cap; rkth_x7_cur = cur; rkth_x7_n = n; rkth_x7_l0 = l0; rkth_x7_l1 = l1; rkth_x7_l2 = l2; ) :
+  slot == 8 ? ( rkth_x8_ok = 1; rkth_x8_cap = cap; rkth_x8_cur = cur; rkth_x8_n = n; rkth_x8_l0 = l0; rkth_x8_l1 = l1; rkth_x8_l2 = l2; ) :
+  slot == 9 ? ( rkth_x9_ok = 1; rkth_x9_cap = cap; rkth_x9_cur = cur; rkth_x9_n = n; rkth_x9_l0 = l0; rkth_x9_l1 = l1; rkth_x9_l2 = l2; ) :
+  slot == 10 ? ( rkth_x10_ok = 1; rkth_x10_cap = cap; rkth_x10_cur = cur; rkth_x10_n = n; rkth_x10_l0 = l0; rkth_x10_l1 = l1; rkth_x10_l2 = l2; ) :
+  slot == 11 ? ( rkth_x11_ok = 1; rkth_x11_cap = cap; rkth_x11_cur = cur; rkth_x11_n = n; rkth_x11_l0 = l0; rkth_x11_l1 = l1; rkth_x11_l2 = l2; ) :
+  slot == 12 ? ( rkth_x12_ok = 1; rkth_x12_cap = cap; rkth_x12_cur = cur; rkth_x12_n = n; rkth_x12_l0 = l0; rkth_x12_l1 = l1; rkth_x12_l2 = l2; ) :
+  slot == 13 ? ( rkth_x13_ok = 1; rkth_x13_cap = cap; rkth_x13_cur = cur; rkth_x13_n = n; rkth_x13_l0 = l0; rkth_x13_l1 = l1; rkth_x13_l2 = l2; ) :
+  slot == 14 ? ( rkth_x14_ok = 1; rkth_x14_cap = cap; rkth_x14_cur = cur; rkth_x14_n = n; rkth_x14_l0 = l0; rkth_x14_l1 = l1; rkth_x14_l2 = l2; ) :
+  slot == 15 ? ( rkth_x15_ok = 1; rkth_x15_cap = cap; rkth_x15_cur = cur; rkth_x15_n = n; rkth_x15_l0 = l0; rkth_x15_l1 = l1; rkth_x15_l2 = l2; ) :
+  slot == 16 ? ( rkth_x16_ok = 1; rkth_x16_cap = cap; rkth_x16_cur = cur; rkth_x16_n = n; rkth_x16_l0 = l0; rkth_x16_l1 = l1; rkth_x16_l2 = l2; );
+);
+function rkth_x_ok(s)  ( s == 0 ? rkth_x0_ok  : s == 1 ? rkth_x1_ok  : s == 2 ? rkth_x2_ok : s == 3 ? rkth_x3_ok : s == 4 ? rkth_x4_ok :
+                         s == 5 ? rkth_x5_ok  : s == 6 ? rkth_x6_ok  : s == 7 ? rkth_x7_ok : s == 8 ? rkth_x8_ok : s == 9 ? rkth_x9_ok :
+                         s == 10 ? rkth_x10_ok : s == 11 ? rkth_x11_ok : s == 12 ? rkth_x12_ok : s == 13 ? rkth_x13_ok :
+                         s == 14 ? rkth_x14_ok : s == 15 ? rkth_x15_ok : s == 16 ? rkth_x16_ok : 0; );
+function rkth_x_cap(s) ( s == 0 ? rkth_x0_cap : s == 1 ? rkth_x1_cap : s == 2 ? rkth_x2_cap : s == 3 ? rkth_x3_cap : s == 4 ? rkth_x4_cap :
+                         s == 5 ? rkth_x5_cap : s == 6 ? rkth_x6_cap : s == 7 ? rkth_x7_cap : s == 8 ? rkth_x8_cap : s == 9 ? rkth_x9_cap :
+                         s == 10 ? rkth_x10_cap : s == 11 ? rkth_x11_cap : s == 12 ? rkth_x12_cap : s == 13 ? rkth_x13_cap :
+                         s == 14 ? rkth_x14_cap : s == 15 ? rkth_x15_cap : rkth_x16_cap; );
+function rkth_x_cur(s) ( s == 0 ? rkth_x0_cur : s == 1 ? rkth_x1_cur : s == 2 ? rkth_x2_cur : s == 3 ? rkth_x3_cur : s == 4 ? rkth_x4_cur :
+                         s == 5 ? rkth_x5_cur : s == 6 ? rkth_x6_cur : s == 7 ? rkth_x7_cur : s == 8 ? rkth_x8_cur : s == 9 ? rkth_x9_cur :
+                         s == 10 ? rkth_x10_cur : s == 11 ? rkth_x11_cur : s == 12 ? rkth_x12_cur : s == 13 ? rkth_x13_cur :
+                         s == 14 ? rkth_x14_cur : s == 15 ? rkth_x15_cur : rkth_x16_cur; );
+function rkth_x_n(s)   ( s == 0 ? rkth_x0_n   : s == 1 ? rkth_x1_n   : s == 2 ? rkth_x2_n   : s == 3 ? rkth_x3_n   : s == 4 ? rkth_x4_n :
+                         s == 5 ? rkth_x5_n   : s == 6 ? rkth_x6_n   : s == 7 ? rkth_x7_n   : s == 8 ? rkth_x8_n   : s == 9 ? rkth_x9_n :
+                         s == 10 ? rkth_x10_n : s == 11 ? rkth_x11_n : s == 12 ? rkth_x12_n : s == 13 ? rkth_x13_n :
+                         s == 14 ? rkth_x14_n : s == 15 ? rkth_x15_n : rkth_x16_n; );
+function rkth_x_row(s) ( s == 0 ? rkth_clp_x0row : s == 1 ? rkth_clp_x1row : s == 2 ? rkth_clp_x2row : s == 3 ? rkth_clp_x3row : s == 4 ? rkth_clp_x4row :
+                         s == 5 ? rkth_clp_x5row : s == 6 ? rkth_clp_x6row : s == 7 ? rkth_clp_x7row : s == 8 ? rkth_clp_x8row :
+                         s == 9 ? rkth_clp_x9row : s == 10 ? rkth_clp_x10row : s == 11 ? rkth_clp_x11row : s == 12 ? rkth_clp_x12row :
+                         s == 13 ? rkth_clp_x13row : s == 14 ? rkth_clp_x14row : s == 15 ? rkth_clp_x15row :
+                         s == 16 ? rkth_clp_x16row : -1; );
+function rkth_x_lab(s, i) (
+  s == 0 ? ( i == 1 ? rkth_x0_l1 : i == 2 ? rkth_x0_l2 : rkth_x0_l0 ) :
+  s == 1 ? ( i == 1 ? rkth_x1_l1 : i == 2 ? rkth_x1_l2 : rkth_x1_l0 ) :
+  s == 2 ? ( i == 1 ? rkth_x2_l1 : i == 2 ? rkth_x2_l2 : rkth_x2_l0 ) :
+  s == 3 ? ( i == 1 ? rkth_x3_l1 : i == 2 ? rkth_x3_l2 : rkth_x3_l0 ) :
+  s == 4 ? ( i == 1 ? rkth_x4_l1 : i == 2 ? rkth_x4_l2 : rkth_x4_l0 ) :
+  s == 5 ? ( i == 1 ? rkth_x5_l1 : i == 2 ? rkth_x5_l2 : rkth_x5_l0 ) :
+  s == 6 ? ( i == 1 ? rkth_x6_l1 : i == 2 ? rkth_x6_l2 : rkth_x6_l0 ) :
+  s == 7 ? ( i == 1 ? rkth_x7_l1 : i == 2 ? rkth_x7_l2 : rkth_x7_l0 ) :
+  s == 8 ? ( i == 1 ? rkth_x8_l1 : i == 2 ? rkth_x8_l2 : rkth_x8_l0 ) :
+  s == 9 ? ( i == 1 ? rkth_x9_l1 : i == 2 ? rkth_x9_l2 : rkth_x9_l0 ) :
+  s == 10 ? ( i == 1 ? rkth_x10_l1 : i == 2 ? rkth_x10_l2 : rkth_x10_l0 ) :
+  s == 11 ? ( i == 1 ? rkth_x11_l1 : i == 2 ? rkth_x11_l2 : rkth_x11_l0 ) :
+  s == 12 ? ( i == 1 ? rkth_x12_l1 : i == 2 ? rkth_x12_l2 : rkth_x12_l0 ) :
+  s == 13 ? ( i == 1 ? rkth_x13_l1 : i == 2 ? rkth_x13_l2 : rkth_x13_l0 ) :
+  s == 14 ? ( i == 1 ? rkth_x14_l1 : i == 2 ? rkth_x14_l2 : rkth_x14_l0 ) :
+  s == 15 ? ( i == 1 ? rkth_x15_l1 : i == 2 ? rkth_x15_l2 : rkth_x15_l0 ) :
+            ( i == 1 ? rkth_x16_l1 : i == 2 ? rkth_x16_l2 : rkth_x16_l0 );
+);
+function rkth_x_put(s, v) (
+  s == 0 ? ( rkth_x0_cur = v; rkth_x0_pick = v; ) :
+  s == 1 ? ( rkth_x1_cur = v; rkth_x1_pick = v; ) :
+  s == 2 ? ( rkth_x2_cur = v; rkth_x2_pick = v; ) :
+  s == 3 ? ( rkth_x3_cur = v; rkth_x3_pick = v; ) :
+  s == 4 ? ( rkth_x4_cur = v; rkth_x4_pick = v; ) :
+  s == 5 ? ( rkth_x5_cur = v; rkth_x5_pick = v; ) :
+  s == 6 ? ( rkth_x6_cur = v; rkth_x6_pick = v; ) :
+  s == 7 ? ( rkth_x7_cur = v; rkth_x7_pick = v; ) :
+  s == 8 ? ( rkth_x8_cur = v; rkth_x8_pick = v; ) :
+  s == 9 ? ( rkth_x9_cur = v; rkth_x9_pick = v; ) :
+  s == 10 ? ( rkth_x10_cur = v; rkth_x10_pick = v; ) :
+  s == 11 ? ( rkth_x11_cur = v; rkth_x11_pick = v; ) :
+  s == 12 ? ( rkth_x12_cur = v; rkth_x12_pick = v; ) :
+  s == 13 ? ( rkth_x13_cur = v; rkth_x13_pick = v; ) :
+  s == 14 ? ( rkth_x14_cur = v; rkth_x14_pick = v; ) :
+  s == 15 ? ( rkth_x15_cur = v; rkth_x15_pick = v; ) :
+  s == 16 ? ( rkth_x16_cur = v; rkth_x16_pick = v; );
+);
+// The pick of one slot, once: -1 when the row was not clicked since the last call.
+function rkth_xpick(slot) local(p) (
+  p = slot == 0 ? rkth_x0_pick : slot == 1 ? rkth_x1_pick : slot == 2 ? rkth_x2_pick : slot == 3 ? rkth_x3_pick : slot == 4 ? rkth_x4_pick :
+      slot == 5 ? rkth_x5_pick : slot == 6 ? rkth_x6_pick : slot == 7 ? rkth_x7_pick : slot == 8 ? rkth_x8_pick : slot == 9 ? rkth_x9_pick :
+      slot == 10 ? rkth_x10_pick : slot == 11 ? rkth_x11_pick : slot == 12 ? rkth_x12_pick : slot == 13 ? rkth_x13_pick :
+      slot == 14 ? rkth_x14_pick : slot == 15 ? rkth_x15_pick : slot == 16 ? rkth_x16_pick : -1;
+  slot == 0 ? rkth_x0_pick = -1 : slot == 1 ? rkth_x1_pick = -1 : slot == 2 ? rkth_x2_pick = -1 : slot == 3 ? rkth_x3_pick = -1 : slot == 4 ? rkth_x4_pick = -1 :
+  slot == 5 ? rkth_x5_pick = -1 : slot == 6 ? rkth_x6_pick = -1 : slot == 7 ? rkth_x7_pick = -1 : slot == 8 ? rkth_x8_pick = -1 :
+  slot == 9 ? rkth_x9_pick = -1 : slot == 10 ? rkth_x10_pick = -1 : slot == 11 ? rkth_x11_pick = -1 : slot == 12 ? rkth_x12_pick = -1 :
+  slot == 13 ? rkth_x13_pick = -1 : slot == 14 ? rkth_x14_pick = -1 : slot == 15 ? rkth_x15_pick = -1 : slot == 16 ? rkth_x16_pick = -1;
+  p;
+);
+
+// ── PAGES (opt-in): the panel in two, LOOK and STRIP ─────────────────────
+// (The user, 2026-10-01: "i think our theme menu could use some polish maybe even reorganzing", the
+// mock-up, then "yes build it".) A host with many rows calls rkth_pages() every frame before
+// rkth_cluster / rkth_cluster_hdr; the panel then shows two tabs across its top and one page at a time:
+//   LOOK   THEME, KNOB, VU, VU SYNC, the host's LOOK rows (EXTRA slots, by default), LOCK
+//   STRIP  EMBED, NAME BAR, STRIP, NUMBERS, the host's STRIP rows, NAME, FONT
+// One height serves both pages, so the panel never jumps between them, and a hint line at its foot
+// says what the row under the mouse does. Per EXTRA slot, every frame like rkth_xrow:
+//   rkth_xpage(slot, 1);                        // the row goes on STRIP (0, the default, = LOOK)
+//   rkth_xhint(slot, "line one", "line two");   // string literals, about 28 characters a line
+// The open page is the instance's while it runs, not saved. A host whose rows are all on one page keeps
+// the one list. ⛔OPT-IN: a host that never calls rkth_pages() has exactly the panel it had.
+// rkth_need1(has_vu) is the panel's height at scale 1 with its gaps closed, from the rows the host asked
+// for (its last frame's calls). A paged panel fits only the space under its toggle (it must never cover
+// it), so a host fitting a short window divides THAT space by it: GainKit,
+// rkth_scale = min(ret, (WIN_H - hdr_h * 0.5) / (rkth_need1(1) + 11)), its toggle centred in hdr_h.
+// METER (2026-10-03, the user: "a whole new tab in the theme menu" for the meter's options): a third
+// page, opt-in like the rest. rkth_xpage(slot, 2) puts an EXTRA row there; the METER tab shows only
+// while at least one row is on it, so a host without one keeps the two tabs it had.
+function rkth_pages() ( rkth_pg_ok = 1; );
+function rkth_xpage(slot, page) (
+  page = min(max(page | 0, 0), 2);
+  slot == 0 ? rkth_x0_pg = page : slot == 1 ? rkth_x1_pg = page : slot == 2 ? rkth_x2_pg = page :
+  slot == 3 ? rkth_x3_pg = page : slot == 4 ? rkth_x4_pg = page : slot == 5 ? rkth_x5_pg = page :
+  slot == 6 ? rkth_x6_pg = page : slot == 7 ? rkth_x7_pg = page : slot == 8 ? rkth_x8_pg = page :
+  slot == 9 ? rkth_x9_pg = page : slot == 10 ? rkth_x10_pg = page : slot == 11 ? rkth_x11_pg = page :
+  slot == 12 ? rkth_x12_pg = page : slot == 13 ? rkth_x13_pg = page :
+  slot == 14 ? rkth_x14_pg = page : slot == 15 ? rkth_x15_pg = page : slot == 16 ? rkth_x16_pg = page;
+);

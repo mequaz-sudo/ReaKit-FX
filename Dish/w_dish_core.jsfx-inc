@@ -1,0 +1,40 @@
+// EON Dish: a shared part of the plugin. (C) 2026 EON Audio. EON Free Licence 1.0; notices in NOTICES.txt.
+
+@init
+DSH_BIAS = 0.22;
+DSH_TUBE_DRV = 0.85;
+DSH_IRON_DRV = 0.55;
+DSH_IRON_LIFT = 5;
+DSH_TINY = 0.000000000000001;
+DSH_SAME = 0.00000000000001;
+DSH_QUIET = 0.0000000000001;
+DSH_REST = 0.000000000001;
+DSM_BASE   = 0;
+DSM_SONGS  = 4;
+DSM_SLOTS  = 128;
+DSM_RING   = 16384;
+DSM_CHUNK  = 64;
+DSM_NCHUNK = DSM_RING / DSM_CHUNK;
+DSM_HB = 0;
+DSM_SEQ = 1;
+DSM_A0 = 2; DSM_S0 = 3;
+DSM_A1 = 4; DSM_S1 = 5;
+DSM_AT = 6;
+DSM_COLOR = 7;
+DSM_LEAKON = 8; DSM_LEAKDB = 9;
+DSM_WA = 10; DSM_WS = 11;
+DSM_MID = 12;
+DSM_LEAKFOL = 13;
+DSM_OHEAD = 128;
+DSM_OSHUT = 256;
+DSM_OSTART = 384;
+DSM_OSTAMP = 640;
+DSM_OINFO = 1024; DSM_INFOW = 8;
+DSM_OPART = 2304;
+DSM_OSUM = 4096;
+DSM_ORING = DSM_OSUM + DSM_RING * 2;
+DSM_SPAN = DSM_ORING + DSM_SLOTS * DSM_RING * 2;
+DSM_NOW = -1000000000;
+dl_sv_a = 0; dl_sv_s = 1.6; dl_sv_color = 0; dl_sv_leakon = 0; dl_sv_leakdb = -65; dl_sv_mid = 0; dl_sv_leakfol = 0;
+dl_first = 1; dl_seen = DSM_NOW; dl_mode = 0; dl_fresh = 0; dl_t = 0;
+DSL_PAUSE = 0.05;

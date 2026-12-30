@@ -1,0 +1,271 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function gk_strim(m, cx, cy, rp, side) local(v, nv, f, tw, th) (
+  v = side ? slider4 : slider3;
+  nv = ssl_knob_interact(m, cx, cy, rp + 3 * max(1, gfx_ext_retina), v, -12, 12, 0, 0);
+  nv != v ? (
+    side ? ( slider4 = nv; slider_automate(slider4); ) : ( slider3 = nv; slider_automate(slider3); );
+    atomic_set(dsp_dirty, 1);
+  );
+  nv != v || m[1] ? ( sprintf(#gk_kv, side ? "R %+.1f" : "L %+.1f", nv); gk_kv_t = timer; );
+  emb_widget_active |= m[6];
+  rk_knob_draw(sk_kp, cx, cy, rp, nv, -12, 12, 1, m[0], 0.62, 0.64, 0.68, 0, _th_bg_r, _th_bg_g, _th_bg_b);
+  f = floor(rp * 0.9);
+  f >= 6 * max(1, gfx_ext_retina) ? (
+    rkth_font(1, f, 'b'); gk_ink(3, 1, 0.50, 0.53, 0.58);
+    gfx_measurestr(side ? "R" : "L", tw, th);
+    gfx_x = cx - tw * 0.5; gfx_y = cy + rp + 1; gfx_drawstr(side ? "R" : "L");
+  );
+);
+function gk_kv_hz(i) local(f, on) (
+  f = i == 0 ? slider1 : slider2; on = i == 0 ? slider1 > 21 : slider2 < 19999;
+  !on ? strcpy(#gk_kv, i == 0 ? "LC OFF" : "HC OFF")
+      : f < 1000 ? sprintf(#gk_kv, i == 0 ? "LC %d" : "HC %d", f)
+                 : sprintf(#gk_kv, i == 0 ? "LC %.1fk" : "HC %.1fk", f / 1000);
+  gk_kv_t = timer;
+);
+function gk_legacy_strip() (
+  (!(gk_sfb || gk_lv) && (slider1 > 21 || slider2 < 19999)) || (!gk_strims && (slider3 != 0 || slider4 != 0)) || slider12 >= 2;
+);
+function gk_face_fill() local(x0, x1, ym, hh, yl, lite, t) (
+  t = max(1, floor(rkvu_sc + 0.5));
+  x0 = rkvu_ox + 2 * rkvu_sc; x1 = rkvu_ox + rkvu_ow - 2 * rkvu_sc;
+  ym = floor(rkvu_oy + rkvu_oh * 0.5); hh = rkvu_oh * 0.5 - 3 * rkvu_sc;
+  lite = 0.2126 * rkvu_pl_r + 0.7152 * rkvu_pl_g + 0.0722 * rkvu_pl_b < 0.47;
+  yl = floor(ym - hh * min(1, max(-1, slider7 / 24)) + 0.5);
+  abs(slider7) >= 0.05 ? (
+    lite ? gfx_set(1, 1, 1, 0.26) : gfx_set(0, 0, 0, 0.22);
+    gfx_rect(x0, min(ym, yl), x1 - x0, abs(yl - ym));
+    lite ? gfx_set(1, 1, 1, 0.92) : gfx_set(0.08, 0.09, 0.10, 0.88);
+    gfx_rect(x0, yl, x1 - x0, t);
+  );
+  lite ? gfx_set(1, 1, 1, 0.92) : gfx_set(0.08, 0.09, 0.10, 0.88);
+  gfx_rect(x0, ym, 5 * rkvu_sc, t);
+  gfx_rect(x1 - 5 * rkvu_sc, ym, 5 * rkvu_sc, t);
+  gfx_a = 1;
+);
+function gk_name_row(h, show_gain) local(bar) (
+  bar = max(1, floor(2 * max(1, gfx_ext_retina) + 0.5));
+  gk_row_dark = 0;
+  ct_name_style == 1 ? (
+    gk_pl_col > 0 ? (
+      gk_plus_col();
+      gk_row_dark = 0.2126 * gfx_r + 0.7152 * gfx_g + 0.0722 * gfx_b > 0.55 ? 1 : 2;
+    ) : gk_bg(1, 1, 0.26, 0.28, 0.31);
+    gfx_rect(0, 0, gk_w, h);
+    show_gain ? gk_gain_strip(0, h) : gk_name_strip(0, h);
+  ) : (
+    gk_pl_col > 0 ? ( gk_plus_col(); gfx_rect(0, 0, gk_w, bar); );
+    show_gain ? gk_gain_strip(bar, h) : gk_name_strip(bar, h);
+  );
+  gk_row_dark = 0;
+);
+function gk_round_hz(f) (
+  f < 1000 ? floor(f + 0.5) : f < 10000 ? floor(f / 10 + 0.5) * 10 : floor(f / 100 + 0.5) * 100;
+);
+function gk_hz_fmt(f, on, s) local(k) (
+  !on ? strcpy(s, "OFF") : (
+    f = gk_round_hz(f);
+    f < 1000 ? sprintf(s, "%d Hz", f) : (
+      k = f / 1000;
+      abs(k - floor(k + 0.5)) < 0.001 ? sprintf(s, "%d kHz", floor(k + 0.5)) : sprintf(s, "%.1f kHz", k);
+    );
+  );
+);
+function gk_set_hz(i, f) local(v) (
+  v = gk_round_hz(f);
+  i == 0 ? (
+    v = v <= 21 ? 20 : min(v, 20000);
+    v != slider1 ? ( slider1 = v; slider_automate(slider1); atomic_set(dsp_dirty, 1); );
+  ) : (
+    v = v >= 19999 ? 20000 : max(v, 20);
+    v != slider2 ? ( slider2 = v; slider_automate(slider2); atomic_set(dsp_dirty, 1); );
+  );
+);
+function gk_rgb(slot, fr, fg, fb) (
+  theme_on ? ( gk_cr = rkth_band(slot * 3); gk_cg = rkth_band(slot * 3 + 1); gk_cb = rkth_band(slot * 3 + 2); )
+           : ( gk_cr = fr; gk_cg = fg; gk_cb = fb; );
+);
+function gk_stage_db(om, g, k, hp) local(x2, d) (
+  x2 = sqr(om / g); d = sqr(1 - x2) + k * k * x2;
+  10 * log10(max(hp ? x2 * x2 / d : 1 / d, 10^-20));
+);
+function gk_resp(f) local(sr, om, g, d) (
+  sr = max(srate, 8000);
+  om = tan($pi * min(f, sr * 0.49) / sr);
+  d = 0;
+  slider1 > 21 ? (
+    g = tan($pi * min(max(slider1, 20), sr * 0.45) / sr);
+    d += gk_stage_db(om, g, GK_K24A, 1) + gk_stage_db(om, g, GK_K24B, 1);
+  );
+  slider2 < 19999 ? (
+    g = tan($pi * min(max(slider2, 20), sr * 0.45) / sr);
+    d += gk_stage_db(om, g, GK_K24A, 0) + gk_stage_db(om, g, GK_K24B, 0);
+  );
+  d;
+);
+function gk_curves() local(i, ch) (
+  ch = !gk_cv_ok;
+  gk_ckm[0] !== slider1 ? ( gk_ckm[0] = slider1; ch = 1; );
+  gk_ckm[1] !== slider2 ? ( gk_ckm[1] = slider2; ch = 1; );
+  gk_ckm[2] !== srate   ? ( gk_ckm[2] = srate;   ch = 1; );
+  ch ? (
+    gk_cv_ok = 1; i = 0;
+    loop(GK_CVN, gk_cv[i] = gk_resp(RKCV_FMIN * (RKCV_FMAX / RKCV_FMIN) ^ (i / (GK_CVN - 1))); i += 1; );
+  );
+);
+function gk_dby(db, y, h) ( rk_curve_a2y(db, y, h, GK_CV_TOP, GK_CV_BOT); );
+function gk_draw_curve(x, y, w, h, s) local(i, f, gx_, gy_, tw, th, db, c, t, y0, y1, yb, fs) (
+  gk_curves();
+  gfx_set(0.07, 0.08, 0.10, 1); gfx_rect(x, y, w, h);
+  yb = y + h;
+  i = 0;
+  loop(9,
+    f = rk_curve_grid_f(i);
+    gx_ = rk_curve_f2x(f, x, w);
+    gfx_set(1, 1, 1, (f == 100 || f == 1000 || f == 10000) ? 0.14 : 0.07);
+    gfx_rect(gx_, y, 1, h);
+    i += 1;
+  );
+  db = 0;
+  loop(4,
+    gy_ = gk_dby(db, y, h);
+    gfx_set(1, 1, 1, db == 0 ? 0.22 : 0.09); gfx_rect(x, gy_, w, 1);
+    db -= 12;
+  );
+  fs = max(7 * max(1, gfx_ext_retina), floor(9 * s));
+  rkth_font(1, fs, 0);
+  gfx_measurestr("100", tw, th);
+  h >= th * 4 ? (
+    gfx_set(1, 1, 1, 0.40);
+    gfx_x = rk_curve_f2x(100, x, w) + 2 * s; gfx_y = yb - th - 2 * s; gfx_drawstr("100");
+    gfx_x = rk_curve_f2x(1000, x, w) + 2 * s; gfx_drawstr("1k");
+    gfx_x = rk_curve_f2x(10000, x, w) + 2 * s; gfx_drawstr("10k");
+    db = -12;
+    loop(3,
+      sprintf(#gk_cs, "%d", db);
+      gfx_measurestr(#gk_cs, tw, th);
+      gfx_x = x + w - tw - 3 * s; gfx_y = gk_dby(db, y, h) - th - 1; gfx_drawstr(#gk_cs);
+      db -= 12;
+    );
+  );
+  c = 0;
+  loop(floor(w),
+    t = c / max(w - 1, 1);
+    y0 = min(max(gk_dby(gk_cv[min(floor(t * (GK_CVN - 1) + 0.5), GK_CVN - 1)], y, h), y + 1), yb - 1);
+    gfx_set(GK_HP_R + (GK_LP_R - GK_HP_R) * t, GK_HP_G + (GK_LP_G - GK_HP_G) * t, GK_HP_B + (GK_LP_B - GK_HP_B) * t, 0.16);
+    gfx_rect(x + c, y0, 1, yb - y0);
+    c += 1;
+  );
+  i = 0;
+  loop(2,
+    i == 0 ? gfx_set(0, 0, 0, 0.45) : gfx_set(0.95, 0.95, 0.92, 1);
+    c = 0;
+    y0 = min(max(gk_dby(gk_cv[0], y, h), y + 1), yb - 2);
+    loop(floor(w) - 1,
+      t = (c + 1) / max(w - 1, 1);
+      y1 = min(max(gk_dby(gk_cv[min(floor(t * (GK_CVN - 1) + 0.5), GK_CVN - 1)], y, h), y + 1), yb - 2);
+      gfx_line(x + c, y0 + (i == 0 ? 1 : 0), x + c + 1, y1 + (i == 0 ? 1 : 0));
+      y0 = y1; c += 1;
+    );
+    i += 1;
+  );
+  gfx_set(0.20, 0.22, 0.27, 1);
+  gfx_rect(x, y, w, 1); gfx_rect(x, yb - 1, w, 1);
+  gfx_rect(x, y, 1, h); gfx_rect(x + w - 1, y, 1, h);
+);
+function gk_fbar(x0, x1, cy, th, hh, hw, f0, f1, ev)
+  local(on0, on1, lw, xa, xb, rt, grab, inrow, da, db, hov, now, cur, nv, k, hx, ht, ew, eh, al)
+(
+  on0 = slider1 > 21; on1 = slider2 < 19999;
+  lw = log(f1 / f0);
+  xa = on0 ? x0 + (x1 - x0) * log(min(max(slider1, f0), f1) / f0) / lw : x0;
+  xb = on1 ? x0 + (x1 - x0) * log(min(max(slider2, f0), f1) / f0) / lw : x1;
+  rt = max(1, gfx_ext_retina);
+  grab = max(hw, 6 * rt);
+  inrow = mx >= x0 - grab && mx <= x1 + grab && my >= max(cy - hh - 3 * rt, gk_fb_ytop) && my <= cy + hh + 3 * rt;
+  da = abs(mx - xa); db = abs(mx - xb);
+  hov = !inrow ? 0 : (da > grab && db > grab) ? 0 : da < db ? 1 : db < da ? 2 : mx < xa ? 1 : 2;
+  gk_fb_drag ? hov = gk_fb_drag;
+  ev && lmb_down && hov && !gk_fb_drag ? (
+    now = time_precise();
+    now - gk_fb_dct < RK_DBLCLICK_T && gk_fb_dck == hov ? (
+      gk_set_hz(hov - 1, hov == 1 ? 20 : 20000);
+      gk_fb_dck = 0;
+    ) : (
+      gk_fb_drag = hov; gk_fb_srf = _srf; gk_fb_mx = mx;
+      gk_fb_f = hov == 1 ? (on0 ? slider1 : f0) : (on1 ? slider2 : f1);
+      gk_fb_dck = hov; gk_fb_dct = now;
+    );
+    gk_kv_hz(hov - 1);
+    lmb_down = 0;
+  );
+  gk_fb_drag ? (
+    !LMB ? gk_fb_drag = 0 : !_srf_foreign && _srf == gk_fb_srf ? (
+      gk_fb_f = min(max(gk_fb_f * (f1 / f0) ^ ((mx - gk_fb_mx) / max(x1 - x0, 1) * (CTRL ? 0.1 : 1)), f0), f1);
+      gk_fb_mx = mx;
+      gk_fb_drag == 1 ? gk_set_hz(0, min(gk_fb_f, on1 ? slider2 : 20000))
+                      : gk_set_hz(1, max(gk_fb_f, on0 ? slider1 : 20));
+      gk_kv_hz(gk_fb_drag - 1);
+    );
+  );
+  ev && frame_wheel != 0 && hov && !gk_fb_drag ? (
+    hov == 1 ? (
+      cur = on0 ? slider1 : 20;
+      nv = !on0 ? (frame_wheel > 0 ? 22 : 20) : gk_round_hz(cur * GK_SEMI ^ frame_wheel);
+      on0 && nv == cur ? nv = cur + (frame_wheel > 0 ? 1 : -1);
+      gk_set_hz(0, min(nv, on1 ? slider2 : 20000));
+    ) : (
+      cur = on1 ? slider2 : 20000;
+      nv = !on1 ? (frame_wheel < 0 ? 19998 : 20000) : gk_round_hz(cur * GK_SEMI ^ frame_wheel);
+      on1 && nv == cur ? nv = cur + (frame_wheel > 0 ? 1 : -1);
+      gk_set_hz(1, max(nv, on0 ? slider1 : 20));
+    );
+    gk_kv_hz(hov - 1);
+    frame_wheel = 0;
+  );
+  gk_fbh1 = hov == 1 ? min(1, gk_fbh1 + dt * hv_speed) : max(0, gk_fbh1 - dt * hv_speed);
+  gk_fbh2 = hov == 2 ? min(1, gk_fbh2 + dt * hv_speed) : max(0, gk_fbh2 - dt * hv_speed);
+  gfx_set(0.09, 0.10, 0.12, 1); gk_pill(x0, cy - th * 0.5, x1 - x0, th);
+  gk_bg_lum > 0.55 ? gfx_set(0.98, 0.97, 0.93, 1) : gfx_set(0.89, 0.87, 0.77, 1);
+  xb - xa >= th ? gk_pill(xa, cy - th * 0.5, xb - xa, th) : gfx_rect(xa, cy - th * 0.5, max(1, xb - xa), th);
+  k = 0;
+  loop(2,
+    hx = k == 0 ? xa : xb;
+    ht = k == 0 ? gk_fbh1 : gk_fbh2;
+    al = (k == 0 ? on0 : on1) ? 1 : 0.45;
+    ew = hw * 0.5 + ht * rt; eh = hh + ht * rt;
+    gk_fb_drag == k + 1 ? ( gfx_set(0.98, 0.98, 0.98, 1); gfx_rect(hx - ew - rt, cy - eh - rt, 2 * ew + 2 * rt, 2 * eh + 2 * rt); );
+    k == 0 ? gfx_set(GK_HP_R, GK_HP_G, GK_HP_B, al) : gfx_set(GK_LP_R, GK_LP_G, GK_LP_B, al);
+    gfx_rect(hx - ew, cy - eh, 2 * ew, 2 * eh);
+    k += 1;
+  );
+  gfx_a = 1;
+  hov != 0 || gk_fb_drag != 0;
+);
+function gk_drawer_body(x, y, w, h, s, ev) local(rt, pad, fs, fv, hh, ry, by, ph, x1, tw, th, tw2, th2) (
+  rt = max(1, gfx_ext_retina);
+  pad = max(6 * rt, floor(10 * s));
+  fs = max(8 * rt, floor(10 * s)); fv = max(8 * rt, floor(11 * s));
+  hh = max(5 * rt, floor(8 * s));
+  ry = y + h - pad * 0.8 - fv * 1.2;
+  by = ry - 4 * s - hh;
+  ph = by - hh - 6 * s - (y + pad);
+  ph >= 24 * rt ? gk_draw_curve(x + pad, y + pad, w - 2 * pad, ph, s);
+  gk_fbar(x + pad, x + w - pad, by, max(3 * rt, floor(5 * s)), hh, max(3 * rt, floor(5 * s)), RKCV_FMIN, RKCV_FMAX, ev);
+  x1 = x + w - pad;
+  gk_hz_fmt(slider1, slider1 > 21, #gk_hpv);
+  gk_hz_fmt(slider2, slider2 < 19999, #gk_lpv);
+  rkth_font(1, fs, 'b');
+  gfx_measurestr("LOW CUT", tw, th);
+  gfx_set(GK_HP_R, GK_HP_G, GK_HP_B, 1);
+  gfx_x = x + pad; gfx_y = ry + (fv - fs) * 0.5; gfx_drawstr("LOW CUT");
+  rkth_font(1, fv, gk_wt(fv)); gk_ink(2, 1, 0.85, 0.88, 0.90);
+  gfx_x = x + pad + tw + 6 * s; gfx_y = ry; gfx_drawstr(#gk_hpv);
+  gfx_measurestr(#gk_lpv, tw2, th2);
+  gfx_x = x1 - tw2; gfx_y = ry; gfx_drawstr(#gk_lpv);
+  rkth_font(1, fs, 'b');
+  gfx_measurestr("HIGH CUT", tw, th);
+  gfx_set(GK_LP_R, GK_LP_G, GK_LP_B, 1);
+  gfx_x = x1 - tw2 - 6 * s - tw; gfx_y = ry + (fv - fs) * 0.5; gfx_drawstr("HIGH CUT");
+);

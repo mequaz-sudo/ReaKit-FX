@@ -1,0 +1,144 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function dsf_body_fader(wn_w, wn_h, live) local(m, f, tw, th, dy, lh, op, bh) (
+  dy = 0; dsf_los = 0;
+  dsf_lnk ? (
+    bh = 0;
+    op = !(dsf_so & 2); dsf_lgeo(1, ret); lh = op ? dsf_lfit(0, (162 - bh) * ret) : 0;
+    dsf_lbar(0, gk_x(11), gk_y(31 + bh), 278 * ret, floor(12 * ret), ret, lh > 0, live);
+    lh > 0 ? ( dsf_ldraw(0, gk_x(11), gk_y(45 + bh), 278 * ret, live); dsf_los = live && dsf_sn > 0; );
+    dy = 13 + bh + (lh > 0 ? lh / ret + 4 : 0);
+  );
+  dsf_name(gk_x(150), gk_y(46 + dy), floor(15 * ret), 284 * ret);
+  dsf_warm_btn(bm + 0 * BS, gk_x(18), gk_y(66 + dy), 64 * ret, 24 * ret, floor(11 * ret), live);
+  !dsf_hid(10) ? (
+    dsf_pan_knob(km + 5 * KS, gk_x(150), gk_y(78 + dy), 15 * ret, live);
+    dsf_pan_str();
+    f = floor(12 * ret); rkth_font(1, f, 'b'); gk_ink(2, 1, 0.85, 0.88, 0.90);
+    gfx_measurestr(#dsf_ps, tw, th);
+    gfx_x = gk_x(176); gfx_y = gk_y(78 + dy) - th * 0.5; gfx_drawstr(#dsf_ps);
+  );
+  dsf_hid(11) ? dsf_led(gk_x(df_bars > 0.5 ? 132 : 137), gk_y(108 + dy), 26 * ret, 16 * ret, (316 - dy) * ret, 0, gk_x(60), gk_x(240)) : (
+  m = bm + 2 * BS;
+  dsf_fader_run(m, gk_x(123), gk_y(108 + dy), 54 * ret, (290 - dy) * ret, 32 * ret, live);
+  dsf_fader_draw(m, gk_x(123), gk_y(108 + dy), 54 * ret, (290 - dy) * ret, 40 * ret, 32 * ret, floor(10 * ret));
+  dsf_led(gk_x(196), gk_y(108 + dy), 13 * ret, 9 * ret, (290 - dy) * ret, 32 * ret, gk_x(182), gk_x(286));
+  dsf_vol_str();
+  f = floor(15 * ret); rkth_font(1, f, 'b'); gk_ink(2, 1, 0.85, 0.88, 0.90);
+  gfx_measurestr(#dsf_vs, tw, th);
+  gfx_x = gk_x(150) - tw * 0.5; gfx_y = gk_y(424) - th * 0.5; gfx_drawstr(#dsf_vs);
+  );
+);
+function dsf_bus_dh(u) ( dsf_lnk && dsf_rn > 0 ? ( dsf_lgeo(1, u); 14 + ((dsf_so & 8) ? 0 : 2 + dsf_lfit(1, 170 * u) / u); ) : 0; );
+function dsf_body_bus(wn_w, wn_h, live) local(lh) (
+  dsf_lor = 0;
+  dsf_lnk && dsf_rn > 0 ? (
+    dsf_lgeo(1, ret); lh = (dsf_so & 8) ? 0 : dsf_lfit(1, 170 * ret);
+    dsf_lbar(1, gk_x(8), gk_y(213), 284 * ret, floor(12 * ret), ret, lh > 0, live);
+    lh > 0 ? ( dsf_ldraw(1, gk_x(8), gk_y(227), 284 * ret, live); dsf_lor = live; );
+  );
+  dsf_vu_prep(gk_x(8), gk_y(32), 284 * ret, 178 * ret, 1);
+  strcpy(#dsf_nm, #gk_dname);
+  vu_ct.rk_vu_draw(ct_vu_px, ct_vu_py, ct_vu_pw, ct_vu_ph, 0, -1, #dsf_nm);
+  !gk_ro ? gk_vu_corner();
+  live ? ct_vu_drawn = 1;
+);
+function dsf_console(on) (
+  dm_all > 0.5 ? ( dm_all = 0; dsw_say(dm_all); ) : SHIFT ? ( dm_all = 1; dsw_say(dm_all); ) : ( dm_con = on ? 0 : 1; dsw_say(dm_con); );
+  dsf_cold = dm_all > 0.5;
+);
+function dsf_body_master(wn_w, wn_h, live) local(m, nv, cx, cy, r, i, a, f, tw, th, hov, on, x, y, w, h, ht) (
+  dsf_name(gk_x(150), gk_y(42), floor(15 * ret), 284 * ret);
+  dsf_vu_prep(gk_x(8), gk_y(54), 139 * ret, 87 * ret, 0);
+  vu_ct.rk_vu_set_numbers(1);
+  vu_ct.rk_vu_draw_side(gk_x(8), gk_y(54), 139 * ret, 87 * ret, 0, -1, "L", 0);
+  vu_ct.rk_vu_draw_side(gk_x(153), gk_y(54), 139 * ret, 87 * ret, 0, -1, "R", 1);
+  live ? ct_vu_drawn = 1;
+  dsf_num(0, gk_x(16), gk_y(146), 126 * ret, 20 * ret, live);
+  dsf_num(1, gk_x(172), gk_y(146), 112 * ret, 20 * ret, live);
+  (i = dsf_after()) > 0 ? (
+    i == 1 ? strcpy(#dsf_ln, "BEFORE THE PLUGIN THAT FOLLOWS") : sprintf(#dsf_ln, "BEFORE THE %d PLUGINS THAT FOLLOW", i);
+    f = floor(9 * ret); rkth_font(1, f, 'b'); gfx_measurestr(#dsf_ln, tw, th); gk_ink(3, 0.9, 0.50, 0.53, 0.58);
+    gfx_x = gk_x(150) - tw * 0.5; gfx_y = gk_y(166); gfx_drawstr(#dsf_ln);
+  );
+  on = dm_con > 0.5 && dm_all < 0.5;
+  cx = gk_x(150); cy = gk_y(219); r = 24 * ret;
+  m = km + 5 * KS;
+  nv = ssl_knob_interact(m, cx, cy, r, dm_glue, 0, 100, 40, 0);
+  live && nv != dm_glue ? ( dm_glue = floor(nv + 0.5); dsw_say(dm_glue); );
+  gk_ink(3, 1, 0.50, 0.53, 0.58);
+  i = 0;
+  loop(11,
+    a = (-135 + 27 * i) * $pi / 180;
+    gfx_line(cx + sin(a) * r * 1.22, cy - cos(a) * r * 1.22, cx + sin(a) * r * 1.38, cy - cos(a) * r * 1.38);
+    i += 1;
+  );
+  on ? rk_knob_draw(sk_kp, cx, cy, r, dm_glue, 0, 100, 0, m[0], knb_o_r, knb_o_g, knb_o_b, 0, _th_bg_r, _th_bg_g, _th_bg_b)
+     : rk_knob_draw(sk_kp, cx, cy, r, dm_glue, 0, 100, 0, m[0], 0.56, 0.58, 0.63, 0, _th_bg_r, _th_bg_g, _th_bg_b);
+  f = floor(11 * ret); rkth_font(1, f, 'b'); gk_ink(3, 1, 0.50, 0.53, 0.58);
+  gfx_measurestr("GLUE", tw, th);
+  gfx_x = gk_x(102) - tw; gfx_y = cy - th * 0.5; gfx_drawstr("GLUE");
+  dm_glue < 0.5 ? strcpy(#dsf_gs, "OFF") : sprintf(#dsf_gs, "%d%%", floor(dm_glue + 0.5));
+  f = floor(15 * ret); rkth_font(1, f, 'b');
+  on ? gk_ink(2, 1, 0.85, 0.88, 0.90) : gk_ink(3, 1, 0.50, 0.53, 0.58);
+  gfx_measurestr(#dsf_gs, tw, th);
+  gfx_x = gk_x(198); gfx_y = cy - th * 0.5; gfx_drawstr(#dsf_gs);
+  x = gk_x(16); y = gk_y(259); w = 268 * ret; h = 26 * ret; m = bm + 3 * BS;
+  hov = live && mx >= x && mx <= x + w && my >= y && my <= y + h;
+  m[0] = hov ? min(m[0] + dt * hv_speed, 1) : max(m[0] - dt * hv_speed, 0);
+  ht = m[0] * m[0];
+  hov && lmb_down ? ( dsf_console(on); on = dm_con > 0.5 && dm_all < 0.5; lmb_down = 0; );
+  on ? gfx_set(min(1, 0.96 + 0.04 * ht), 0.60 + 0.05 * ht, 0.22, 1)
+     : gfx_set(min(1, btn_body_hi_r + 0.06 * ht), min(1, btn_body_hi_g + 0.06 * ht), min(1, btn_body_hi_b + 0.06 * ht), 1);
+  gfx_rect(x, y, w, h);
+  on ? gfx_set(0.62, 0.36, 0.10, 1) : gk_ink(7, 0.55 + 0.35 * ht, 0.45, 0.45, 0.48);
+  gfx_rect(x, y, w, h, 0);
+  f = floor(11 * ret); rkth_font(1, f, 'b');
+  gfx_measurestr(on ? "CONSOLE ON" : dsf_cold ? "COLD" : "CONSOLE OFF", tw, th);
+  on ? gfx_set(0.10, 0.06, 0.02, 1) : gk_ink(2, 0.80 + 0.20 * ht, 0.80, 0.83, 0.86);
+  gfx_x = x + (w - tw) * 0.5; gfx_y = y + (h - th) * 0.5; gfx_drawstr(on ? "CONSOLE ON" : dsf_cold ? "COLD" : "CONSOLE OFF");
+  dm_say >= 1.5 ? (
+    strcpy(#dsf_ln, dm_say < 2.5 ? "NO LEAK: RUN THE SET-UP SCRIPT" : dm_say < 3.5 ? "NO LEAK: AUDIO BUFFER TOO BIG"
+                  : dm_say < 4.5 ? "NO LEAK: TWO TRACKS SHARE A NUMBER" : dm_say < 5.5 ? "NO LEAK: NO TRACK TAKES PART"
+                  : "LEAK: A TRACK'S PLUGIN DELAY IS TOO LONG");
+    f = floor(10 * ret); rkth_font(1, f, 'b');
+    gfx_measurestr(#dsf_ln, tw, th);
+    while (f > 7 * max(1, gfx_ext_retina) && tw + 14 * ret > 284 * ret) ( f -= 1; rkth_font(1, f, 'b'); gfx_measurestr(#dsf_ln, tw, th); );
+    cx = gk_x(150);
+    gfx_set(0.86, 0.22, 0.18, 1); gfx_circle(cx - tw * 0.5 - 5 * ret, gk_y(300), max(2, 3 * ret), 1, 1);
+    gk_ink(2, 1, 0.85, 0.88, 0.90);
+    gfx_x = cx - tw * 0.5 + 3 * ret; gfx_y = gk_y(300) - th * 0.5; gfx_drawstr(#dsf_ln);
+  );
+);
+function gk_win_layout(wn_w, wn_h, live) (
+  dsf_r == 0 ? gk_win_layout_in(wn_w, wn_h, live) : (
+    gk_fh = wn_h; gk_dsh = 0; gk_drh = 0; gk_chip = 0; gk_barh = 0; gk_fbdh = 0; gk_mo = 0; gk_lay = 3;
+    live ? ( ct_drawer != 0 ? ct_drawer = 0; rkdr_seen = 0; gk_pop = 0; );
+    gk_dw = 300; gk_dh = dsf_r == 1 ? 450 : dsf_r == 2 ? 218 + dsf_bus_dh(1) : 315;
+    gk_rr = max(0.5, min(4, min(wn_w / (gk_dw * ret), gk_fh / (gk_dh * ret))));
+    ret = ret * gk_rr;
+    gk_s = ret;
+    gk_bg(0, 1, 0.22, 0.24, 0.27); gfx_rect(0, 0, wn_w, wn_h);
+  );
+);
+function gk_win_body(wn_w, wn_h, live) (
+  dsf_r == 0 ? gk_win_body_in(wn_w, wn_h, live) : (
+    gk_ox = (wn_w - gk_dw * ret) * 0.5;
+    gk_oy = hdr_h + ((wn_h - hdr_h) - (gk_dh - 26) * ret) * 0.5 - 26 * ret;
+    dsf_r == 1 ? dsf_body_fader(wn_w, wn_h, live) : dsf_r == 2 ? dsf_body_bus(wn_w, wn_h, live) : dsf_body_master(wn_w, wn_h, live);
+  );
+);
+function dsf_warm_word(cy, kb, sw, live) local(rt, x, w, h, f, tw, th, hov) (
+  rt = max(1, gfx_ext_retina);
+  x = floor(sw * 0.06); w = floor(kb * 0.95); h = floor(kb * 0.8);
+  f = max(9 * rt, floor(min(sw * 0.13, 12 * rt))); rkth_font(1, f, 'b');
+  strcpy(#dsf_wl, dsf_cl ? "CLEAN" : "WARM"); gfx_measurestr(#dsf_wl, tw, th);
+  dsf_wxt = x + w + 4 * rt + tw <= sw - rt ? 4 * rt + tw : 0;
+  hov = dsf_warm_btn(bm + 1 * BS, x, floor(cy - h * 0.5), w, h, 0, live);
+  dsf_wxt > 0 ? (
+    rkth_font(1, f, 'b'); gk_ink(2, dsf_wm || dsf_cl || hov ? 1 : 0.55, 0.85, 0.88, 0.90);
+    gfx_x = x + w + 4 * rt; gfx_y = floor(cy - th * 0.5); gfx_drawstr(#dsf_wl);
+  );
+  dsf_wxt = 0;
+  hov;
+);

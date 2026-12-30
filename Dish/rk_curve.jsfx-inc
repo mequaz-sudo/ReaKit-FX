@@ -1,0 +1,181 @@
+desc: ReaKit response-curve widget
+// ══════════════════════════════════════════════════════════════════════
+// rk_curve.jsfx-inc — a response curve in a plain rectangle: plate, log
+// frequency grid, dB grid, an analyser underlay, the trace, and draggable
+// nodes on top of it.
+//
+// Written clean-room for ReaKit. This has been written at least eight times
+// inside plugins in this codebase and none of those was reusable: 4BandEQ's
+// draw_curve is welded to eight filter objects and an image-slot cache,
+// Compressor's and Gate's are inline in @gfx on linear dB axes, Saturation's
+// is square and third-party licensed, Swing's per-pad EQ reads a dozen pad
+// globals, and the Drum Strip's carries its own column cache. Externally the
+// same story: ReEQ, RCModEQ and the Saike plugins each own a good curve that
+// cannot leave its plugin. This one takes a rect and an array.
+//
+// ⭐ IT EVALUATES NOTHING. The caller fills an array with dB values and this
+// draws it. No filter model, no FFT, no band abstraction — which is what lets
+// the same widget serve an EQ response, a filter sweep, a compressor knee and
+// a waveshaper transfer curve. It is also where the cost lives: filling that
+// array per pixel per frame is how the Drum Strip once spent ~600k
+// transcendentals a second while nothing moved. Fill it when something
+// changes, not when something is drawn.
+//
+// ⭐ ONE X MAPPING, TWO Y MAPPINGS. The trace, the grid, the nodes and the
+// analyser all call rk_curve_f2x, so they cannot drift apart — ReEQ keeps two
+// parallel copies of its mapping and has a real (if harmless) typo where it
+// assigns its right margin to its left. Y is deliberately NOT shared: a
+// response is symmetric about the midline, an analyser runs absolute from a
+// ceiling down to a floor.
+//
+// A face embedded in BOTH the TCP and the MCP runs @gfx twice a cycle, and the
+// pass that does not own the mouse is handed the owner's pointer against its
+// own, different, geometry. rk_curve_nodes does nothing on such a pass
+// (`_srf_foreign`, the flag knobs_kbsg already honours; it reads 0 in a plugin
+// that never sets it).
+//
+// REQUIREMENTS (host plugin must provide, per frame, before calling):
+//   - mx, my       — mouse position
+//   - lmb_down     — left-button PRESS edge (not the held state)
+//   - LMB          — left-button HELD state
+//   - CTRL, SHIFT  — modifier state (fine drag)
+//   - dt, hv_speed — frame delta + hover ramp speed (as the other kbsg libs)
+//
+// MEMORY: the drawing calls claim NONE. rk_curve_nodes needs one caller-owned
+// block of (8 + n) words for n nodes: [0] dragging index or -1, [1..2] the
+// latched mouse origin, [3..4] the latched value origin, [5] the modifier
+// state the latch was taken under, [6] last click time, [7] last click index,
+// [8..8+n-1] per-node hover ramps.
+//
+// PUBLIC API:
+//   rk_curve_init(fmin, fmax)
+//        once, in @init. Precomputes the log denominator — 4BandEQ recomputes
+//        log(20) and log(22000) inside its mapping on every pixel of every
+//        frame. Defaults to 20..22000 if never called.
+//   rk_curve_f2x(f, x, w) / rk_curve_x2f(px, x, w)      Hz <-> pixel
+//   rk_curve_d2y(db, y, h, dr) / rk_curve_y2d(py, y, h, dr)
+//        response dB <-> pixel, symmetric about the midline, full scale ±dr
+//   rk_curve_a2y(db, y, h, ceil_db, floor_db)           analyser dB -> pixel
+//   rk_curve_mag2db(m)         linear magnitude -> dB, floored at -140
+//   rk_curve_plate(x, y, w, h, dr)
+//        plate, frequency grid + labels, dB grid + labels, border. Sets a
+//        small font for the labels and does not restore it.
+//   rk_curve_plate_ex(x, y, w, h, dr, mode)
+//        the same plate with the grid in `mode` (see rk_curve_grid).
+//   rk_curve_font(px)
+//        label size for the grid and the node readout. 0, the default, sizes
+//        them from the rect's height, CAPPED at 11 px (x gfx_ext_retina). A
+//        plugin that scales its whole face should pass its own scaled size.
+//   rk_curve_grid(x, y, w, h, dr, lr, lg, lb, tr, tg, tb, mode)
+//        the grid WITHOUT the plate, lines in one ink and labels in another,
+//        for a graph that sits on a panel the plugin already painted. `mode` 0
+//        is the full grid rk_curve_plate draws; 1 is compact -- the 0 dB line
+//        and 100 / 1k / 10k, no labels -- for an embedded strip; 2 is the full
+//        grid with EVERY dB line labelled but the floor's, for an EQ whose user
+//        reads gain off the ruler (mode 0 labels only the top line and 0).
+//   rk_curve_analyser(x, y, w, h, buf, n, f_lo, f_hi, ceil_db, floor_db, r, g, b)
+//        the underlay. Call BEFORE the trace. f_lo/f_hi are the band buffer's
+//        OWN frequency span — give it honestly and the bands land on the right
+//        part of the graph whatever range the graph itself is set to.
+//   rk_curve_trace(x, y, w, h, buf, n, dr, fill, r, g, b)
+//        the curve. `fill` 1 shades to the midline.
+//   rk_curve_trace_a(x, y, w, h, buf, n, dr, fill, r, g, b, a)
+//        the same at alpha `a`, for a curve that dims while it is bypassed.
+//   rk_curve_style(bands, nodes)
+//        THE LOOK, one switch for everything below. bands: 0 Fill (each band a
+//        shaded shape, no outline), 1 Lines (each band an outline, no shade),
+//        2 both. nodes: 0 Ring (the band's name inside it), 1 Dot (a plain
+//        disc), 2 Badge (a bigger disc, the name under it). Never called, it is
+//        Fill and Ring. A plugin exposes the two as it likes; the default is the
+//        same everywhere, which is what makes two EQs side by side agree.
+//   rk_curve_draw(x, y, w, h, bbuf, n, nb, dr, cbuf, ebuf, hbuf, sel, dim,
+//                 sbuf, tr, tg, tb, ta)
+//        ⭐ THE ONE CALL for a multi-band response: every band's shade, the
+//        0 dB line, the summed curve (`sbuf`, n points, colour tr,tg,tb at
+//        alpha ta), and LAST every band's coloured outline, over the summed
+//        curve. The ORDER lives here so no plugin can get it differently. The
+//        band arguments are rk_curve_bands's, below.
+//   rk_curve_bands(x, y, w, h, bbuf, n, nb, dr, cbuf, ebuf, hbuf, sel, dim)
+//        the bands alone, all passes at once, for a graph with no summed curve.
+//        EVERY band, in the current style, at the house alphas -- they live
+//        here and nowhere else. `bbuf` is nb arrays of n dB values one after
+//        another; `cbuf` r,g,b per band; `ebuf` 1/0 per band for on/off (pass
+//        -1: all on); `hbuf` a 0..1 hover ramp per band (pass -1: none -- the
+//        node block's mem + 8 is exactly this); `sel` the selected band or -1;
+//        `dim` 1 while the whole EQ is bypassed.
+//   rk_curve_bands_ex(..., what)
+//        the same, one PASS at a time: what = 1 shades, 4 the 0 dB line,
+//        2 outlines (add them). For a plugin that layers a second set of bands
+//        and has to interleave the passes itself; everyone else: rk_curve_draw.
+//   rk_curve_band(x, y, w, h, buf, n, dr, r, g, b, fill_a, line_a)
+//        ONE band's own contribution, in that band's colour: a shade of it
+//        filling to the midline at `fill_a`, and its outline at `line_a` (0
+//        skips either). Call it once per band, before the summed trace. The
+//        caller fills one array per band, the same way it fills the sum.
+//   rk_curve_nodes(mem, x, y, w, h, dr, fbuf, dbuf, n)
+//        the whole gesture: hover, grab, delta drag, wheel, double-click.
+//        Publishes rk_curve_ni / rk_curve_nf / rk_curve_ndb / rk_curve_moved /
+//        rk_curve_dblclk / rk_curve_hov / rk_curve_nwheel (wheel ticks over the
+//        hovered node, consumed here so one tick is not eaten twice — that is
+//        the library convention). WRITES NOTHING BACK — the caller
+//        clamps and calls slider_automate, which is the one thing that made
+//        every surveyed implementation unusable as a widget.
+//   rk_curve_nodes_draw(mem, x, y, w, h, dr, fbuf, dbuf, n, sel, r, g, b)
+//   rk_curve_nodes_draw_rgb(mem, x, y, w, h, dr, fbuf, dbuf, n, sel, cbuf)
+//        the same nodes, each in its own colour. `cbuf` holds r, g, b per node,
+//        three words each, in node order. Pairs with rk_curve_band.
+//   rk_curve_nodes_draw_ex(mem, x, y, w, h, dr, fbuf, ybuf, n, sel, cbuf, ebuf, lblbuf)
+//        the full painter. `ybuf` is where each node SITS in dB -- hand it the
+//        real response at the node's frequency and a shelf's node rides the
+//        curve instead of floating at twice its height. `ebuf` dims a band that
+//        is off (-1: all on). `lblbuf` holds a string per node, its name
+//        ("1", "LS"), or -1 for none.
+//   rk_curve_node_paint_ex(nx, ny, rad, ht, on, al, r, g, b, lbl)
+//        ONE node at a pixel, for a plugin that runs its own gesture and only
+//        wants the look. ht 0..1 hover, on = selected or held, al = 1, or less
+//        for a band that is off, lbl a string or -1. Sets a font.
+//   rk_curve_drawn_db(buf, n, x, w, px)
+//        the dB the trace SHOWS at pixel px (a column's value once the points
+//        outnumber the pixels), for anything of your own that must sit on it.
+//   rk_curve_node_label(nx, ny, rad, x, y, w, h, str)
+//        a line of text by a node ("+3 dB Q1.2"): above it, below when that
+//        would leave the rect, kept inside left and right. Sets a font.
+//   rk_curve_palette(cbuf, n)
+//        fills `cbuf` with the library's band colours for `n` bands (up to 6),
+//        low to high, from red orange green teal blue violet. ONE definition,
+//        so every plugin's low band is the same orange. Call once, in @init.
+//   rk_curve_band_rgb(cbuf, i, c)
+//        one slot, by hand: colour `c` (0 red .. 5 violet) into node `i`, for a
+//        layout the palette does not guess -- a filter node, say.
+//
+// The TRACE buffer holds `n` dB values spread evenly across the rect in X, and
+// because X is log frequency that is log spacing in Hz. ~512 is a good `n`.
+//
+// The ANALYSER buffer is different: it carries its own frequency span, because
+// a meter's bands are whatever the meter chose and need not match the graph.
+// Tell it that span and it places them correctly; assume they match and they
+// silently stop matching the day either side changes.
+// ══════════════════════════════════════════════════════════════════════
+
+@init
+function rk_curve_init(fmin, fmax) (
+  RKCV_FMIN = max(fmin, 1);
+  RKCV_FMAX = max(fmax, RKCV_FMIN * 2);
+  rkcv_lmin = log(RKCV_FMIN);
+  rkcv_flog = log(RKCV_FMAX) - rkcv_lmin;
+);
+rk_curve_init(20, 22000);
+function rk_curve_f2x(f, x, w) (
+  x + w * (log(max(f, RKCV_FMIN)) - rkcv_lmin) / rkcv_flog;
+);
+function rk_curve_a2y(db, y, h, ceil_db, floor_db) local(t) (
+  t = (db - ceil_db) / min(floor_db - ceil_db, -0.0001);
+  y + h * min(max(t, 0), 1);
+);
+function rk_curve_grid_f(i) (
+  i == 0 ? 20   : i == 1 ? 50   : i == 2 ? 100  : i == 3 ? 200 :
+  i == 4 ? 500  : i == 5 ? 1000 : i == 6 ? 2000 : i == 7 ? 5000 : 10000;
+);
+RKCV_FILL = 0; RKCV_LINES = 1; RKCV_BOTH = 2;
+RKCV_RING = 0; RKCV_DOT   = 1; RKCV_BADGE = 2;
+RKCV_BADGE_K = 1.12;

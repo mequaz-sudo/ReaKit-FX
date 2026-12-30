@@ -1,0 +1,27 @@
+@init
+function rkth_pg_hint(id) (
+  id == 0  ? ( strcpy(#rkth_h1, "The colours of every ReaKit"); strcpy(#rkth_h2, "plugin; NATIVE: their own"); ) :
+  id == 1  ? ( strcpy(#rkth_h1, "The knob style of every"); strcpy(#rkth_h2, "ReaKit plugin"); ) :
+  id == 2  ? ( strcpy(#rkth_h1, "This meter's face"); strcpy(#rkth_h2, ""); ) :
+  id == 3  ? ( strcpy(#rkth_h1, ">ALL: every meter takes"); strcpy(#rkth_h2, "this face"); ) :
+  id == 4  ? ( strcpy(#rkth_h1, "REAPER's name bar over"); strcpy(#rkth_h2, "the strip"); ) :
+  id == 5  ? ( strcpy(#rkth_h1, "METER and knob, the VU"); strcpy(#rkth_h2, "alone, or the knob alone"); ) :
+  id == 6  ? ( strcpy(#rkth_h1, "The strip meter's numbers,"); strcpy(#rkth_h2, "or its ticks only"); ) :
+  id == 7  ? ( strcpy(#rkth_h1, "The name: a row, a band in"); strcpy(#rkth_h2, "the track's colour, or none"); ) :
+  id == 8  ? ( strcpy(#rkth_h1, "The name's typeface"); strcpy(#rkth_h2, ""); ) :
+  id >= 10 && id <= 14 ? (
+    rkth_x_hok(id - 10) ? ( strcpy(#rkth_h1, rkth_x_h1(id - 10)); strcpy(#rkth_h2, rkth_x_h2(id - 10)); )
+                        : ( strcpy(#rkth_h1, ""); strcpy(#rkth_h2, ""); );
+  ) :
+  id >= 20 && id <= 31 ? (
+    rkth_x_hok(id - 15) ? ( strcpy(#rkth_h1, rkth_x_h1(id - 15)); strcpy(#rkth_h2, rkth_x_h2(id - 15)); )
+                        : ( strcpy(#rkth_h1, ""); strcpy(#rkth_h2, ""); );
+  ) :
+  id == 19 ? ( strcpy(#rkth_h1, "How the meter reads: 0 VU,"); strcpy(#rkth_h2, "speed, hold and the peak"); ) :
+  id == 15 ? ( strcpy(#rkth_h1, "Where it shows: the mixer"); strcpy(#rkth_h2, "(MCP), track panel, or off"); ) :
+  id == 16 ? ( strcpy(#rkth_h1, "LOCKED: keep this look when"); strcpy(#rkth_h2, "the suite's theme changes"); ) :
+  id == 17 ? ( strcpy(#rkth_h1, "How it looks: the theme,");
+               strcpy(#rkth_h2, rkth_clp_vu ? "the knobs and the meter" : "the knobs and the lock"); ) :
+  id == 18 ? ( strcpy(#rkth_h1, "How it shows in the mixer"); strcpy(#rkth_h2, "and the track panel"); ) :
+             ( strcpy(#rkth_h1, "Point at a row to see"); strcpy(#rkth_h2, "what it does"); );
+);

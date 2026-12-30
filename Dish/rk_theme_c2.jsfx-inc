@@ -1,0 +1,218 @@
+@init
+function rkth_self_serialize() (
+  file_avail(0) > 0 ? rkth_nat_restored = 1;   // reading SAVED data (a new instance has none)
+  file_avail(0) != 0 ? (
+    file_var(0, rkth_self_theme);
+    file_var(0, rkth_self_knob);
+  );
+);
+// NATIVE, for a host with no NATIVE slider of its own (DDC, Stereo Width): its own hook, called
+// LAST in the host's @serialize, after every field the host has ever written (older projects end
+// before it). ⛔Never inside rkth_self_serialize: GainKit writes its format marker and its typed
+// name AFTER that hook, so a value added there shifted both (a 1.4.8 project lost its name; the
+// outside delta review, 2026-10-01). ⛔Its own variable: rkth_nat_saved is rk_theme_apply's "own
+// colours stored" flag, and sharing it drew a reopened or freshly inserted NATIVE plugin's
+// buttons black and kept a theme's colours as its own after any save (natreload_probe.lua).
+
+// NATIVE or a theme, for every instance: this one at once, the rest on their next draw
+function rkth_native_pick(on) (
+  rkth_local_off = on;
+  gmem[RKTH_NAT_ALL] = on;
+  gmem[RKTH_NAT_GEN] = (gmem[RKTH_NAT_GEN] | 0) + 1;
+  rkth_nat_seen = gmem[RKTH_NAT_GEN];
+);
+// Per draw and per audio block (an instance off screen keeps step, so whatever is saved agrees).
+// A NEW instance took the current mode in @init (below), before anything could save it; a SAVED one
+// keeps the mode it was saved in -- @serialize or its NATIVE slider restore it -- and sets the mode
+// later inserts start in. After that every pick on any instance is followed.
+function rkth_native_tick() (
+  rkth_nat_restored && !rkth_nat_claimed ? (
+    rkth_nat_claimed = 1;
+    // no bump: nobody else changes, a new one starts like this. Only while nobody has picked since
+    // this one loaded: a plugin left bypassed until after a pick must follow it, not undo it (the
+    // outside delta review, 2026-10-01); the generation check below then takes the pick.
+    gmem[RKTH_NAT_GEN] == rkth_nat_seen ? gmem[RKTH_NAT_ALL] = rkth_local_off;
+  );
+  gmem[RKTH_NAT_GEN] != rkth_nat_seen ? (
+    rkth_nat_seen = gmem[RKTH_NAT_GEN];
+    rkth_local_off = gmem[RKTH_NAT_ALL] == 1;
+  );
+);
+// ── LOCK ("keep this instance's look while the suite's theme moves on") ────
+// A third appearance mode alongside FOLLOW and NATIVE. It cannot work by
+// "just not following": the palette lives in ONE shared gmem band that the
+// bridge OVERWRITES on every theme change, and all 14 plugins read that band
+// live — so after a switch there is nothing left to keep. LOCK therefore takes
+// a SNAPSHOT of the whole look at the moment it is engaged and reads from that
+// copy afterwards.
+//
+// ⛔MEMORY IS HANDED IN BY THE HOST, never claimed here. Every importing plugin
+// assigns `freemem = <literal>` in its own @init (0 / 440 / 500 / 1100000 —
+// measured across all 14 on 2026-08-12) and imports sit ABOVE @init, so this
+// file's @init runs FIRST: a `freemem` claim made here would be wiped by the
+// host's next line and the same addresses handed out twice. Same idiom as
+// delay-utils.jsfx-inc — the host owns allocation:
+//     @init  ... freemem = 500;  freemem = rkth_lock_mem(freemem);
+// A host that never calls it leaves rkth_lk_ok = 0 and simply gets NO lock —
+// ⛔the guard must be an explicit flag, NOT "is the pointer zero", because
+// address 0 is a legitimate buffer here (3BandEQ/Gate/Limiter all use freemem = 0).
+RKTH_LK_N   = 45;   // 0..23 semantic colours, 24..41 role hues, 42/43 knob styles, 44 theme id
+RKTH_LK_ROLE = 24;
+RKTH_LK_KP   = 42;
+RKTH_LK_KS   = 43;
+RKTH_LK_TID  = 44;
+rkth_lk_ok = 0;     // host handed us a buffer? (re-established by the host's
+                    // own @init call to rkth_lock_mem, so re-zeroing is safe)
+// ⛔rkth_locked is deliberately NOT initialised here. It is a SERIALIZED value,
+// and a sample-rate change re-runs @init WITHOUT re-running @serialize — an
+// unconditional `rkth_locked = 0` would silently drop the lock the moment the
+// user changed sample rate, with the snapshot still sitting in memory unused.
+// Plain EEL2 globals default to 0, which is the correct first-load state.
+// Same reasoning that keeps rkth_sync_on out of @init (see the note at the
+// bottom of this file). The buffer CONTENTS survive an @init rerun too: the
+// host recomputes the identical freemem offsets, and nothing memsets them.
+
+// Live look -> snapshot. LOCK and NATIVE are mutually exclusive modes, so this
+// is only ever called while themed.
+function rkth_lock_snap() local(_i) (
+  rkth_lk_ok ? (
+    _i = 0; loop(24, rkth_lk_buf[_i] = gmem[GS_THEME_BASE + _i]; _i += 1; );
+    _i = 0; loop(18, rkth_lk_buf[RKTH_LK_ROLE + _i] = gmem[GS_THEME_ROLE_BASE + _i]; _i += 1; );
+    rkth_lk_buf[RKTH_LK_KP]  = gmem[GS_THEME_KNOB_P];
+    rkth_lk_buf[RKTH_LK_KS]  = gmem[GS_THEME_KNOB_S];
+    rkth_lk_buf[RKTH_LK_TID] = gmem[GS_THEME_CUR];
+  );
+);
+
+// ⭐⭐THE ACCESSOR EVERY HOST MUST USE INSTEAD OF gmem[GS_THEME_BASE + i].
+// Returns band offset i (0..23 = 8 semantic colours x3) from whichever look is
+// in force — the frozen snapshot when locked, the live band otherwise.
+// ⚠️⚠️Several plugins read the band DIRECTLY (ChannelTool's setcolor_band /
+// gk_frame_bg, and its own btn_*/sld_* mapping — it never calls
+// rk_theme_apply()). Those raw reads are invisible to LOCK, so a locked
+// instance kept re-skinning: lock froze only the cluster's own chrome while
+// the whole plugin face followed the suite. Route every such read through
+// here. Pair with rkth_active() in place of a raw `gmem[GS_THEME_ID] > 0`.
+function rkth_band(i) (
+  (rkth_locked && rkth_lk_ok) ? rkth_lk_buf[i] : gmem[GS_THEME_BASE + i];
+);
+
+// Host hook: hand the cluster its snapshot buffer. Returns the new freemem, so
+// the host writes `freemem = rkth_lock_mem(freemem);` exactly like delay_init.
+function rkth_lock_mem(mem) (
+  rkth_lk_buf = mem; rkth_lk_ok = 1;
+  mem + RKTH_LK_N;
+);
+
+// ── NAME BAR (house rule 4.5 rule 1, per-instance) ────────────────────────
+// Host hook, called EVERY FRAME just before rkth_cluster/rkth_cluster_hdr:
+//   rkth_namebar(xx_name_bar);   // the host's own hidden 0/1 slider
+//   rkth_cluster_hdr(x, y, has_vu, cur_vu);
+//   rkth_nb_pick >= 0 ? (
+//     xx_name_bar = rkth_nb_pick; slider_automate(xx_name_bar); rkth_nb_pick = -1;
+//   );
+// ⛔OPT-IN, and that is the whole contract: a host that never calls this
+// leaves rkth_nb_ok = 0, the row does not exist, and the panel measures, lays
+// out and paints byte-for-byte as it did before this row was added. That
+// matters more here than anywhere else in the file — this copy SHIPS in the
+// public ReaKit library, where faces carry the cluster and no name bar.
+// ⛔The cluster never writes a host slider (same rule as rkth_vu_pick): a pick
+// surfaces on rkth_nb_pick and the HOST applies it, because only the host
+// knows its slider number and its automation model.
+// ⚠️INVERTED SENSE at the host end: the row ON (bar SHOWN) means gfx_ext_flags
+// 0x100 CLEARED. The cluster only ever deals in 0 = hidden, 1 = shown.
+function rkth_namebar(cur) ( rkth_nb_ok = 1; rkth_nb_cur = cur | 0; );
+
+// ── STRIP (per-instance, opt-in) ──────────────────────────────────────────
+// What a face shows in its TCP/MCP strip: 0 METER (the face's own strip
+// layout), 1 KNOB (its hero knob alone, big), 2 VU (its meter alone, as big
+// as the slot allows; 2026-09-26). The chip steps METER -> VU -> KNOB ->
+// METER. Host hook, called EVERY FRAME
+// just before rkth_cluster/rkth_cluster_hdr, exactly like rkth_namebar:
+//   rkth_stripview(xx_strip_view);   // the host's own hidden 0/1 slider
+//   rkth_cluster_hdr(x, y, has_vu, cur_vu);
+//   rkth_sv_pick >= 0 ? (
+//     xx_strip_view = rkth_sv_pick; slider_automate(xx_strip_view); rkth_sv_pick = -1;
+//   );
+// ⛔OPT-IN, the NAME BAR contract (fe0d428): a host that never calls this
+// leaves rkth_sv_ok = 0, the row does not exist, and the panel measures, lays
+// out and paints exactly as before — this copy ships in the public ReaKit
+// library. The cluster never writes a host slider: the pick surfaces on
+// rkth_sv_pick and the HOST applies it. Live while LOCKED, like NAME BAR: it
+// is a display choice for this instance, not part of the frozen look.
+function rkth_stripview(cur) ( rkth_sv_ok = 1; rkth_sv_cur = cur | 0; );
+
+// ── NUMBERS (per-instance, opt-in) ────────────────────────────────────────
+// Whether the strip's meter carries its numerals: 0 SHOWN, 1 HIDDEN (ticks
+// only, rk_vu_set_numbers(0); the user, 2026-09-26: "the option to be no
+// numbers, just ticks"). The same contract as NAME BAR and STRIP, row after
+// STRIP:
+//   rkth_numbers(xx_strip_nums);
+//   rkth_nu_pick >= 0 ? (
+//     xx_strip_nums = rkth_nu_pick; slider_automate(xx_strip_nums); rkth_nu_pick = -1;
+//   );
+// ⛔OPT-IN: a host that never calls it has no row, and the panel is as before.
+// Live while LOCKED: a display choice, not part of the frozen look.
+function rkth_numbers(cur) ( rkth_nu_ok = 1; rkth_nu_cur = cur | 0; );
+
+// ── NAME (per-instance, opt-in) ───────────────────────────────────────────
+// How the host shows its name in a mixer strip: 0 ROW (text on the strip's
+// ground, under the track's thin colour line), 1 BAND (the row filled with the
+// track's colour, the name printed on it), 2 OFF (no name row). The user,
+// 2026-09-29, on a mock-up of the two looks: "both with a switch". Click =
+// next, right-click = previous. The same contract as NUMBERS, row after it
+// and before FONT (what the name looks like, then what it is set in):
+//   rkth_namestyle(xx_name_style);
+//   rkth_ns_pick >= 0 ? (
+//     xx_name_style = rkth_ns_pick; slider_automate(xx_name_style); rkth_ns_pick = -1;
+//   );
+// ⛔OPT-IN: a host that never calls it has no row, and the panel is as before.
+// Live while LOCKED: a display choice, not part of the frozen look.
+function rkth_namestyle(cur) ( rkth_ns_ok = 1; rkth_ns_cur = min(max(cur | 0, 0), 2); );
+
+// ── FONT (per-instance, opt-in) ───────────────────────────────────────────
+// The face of the host's name text (GainKit: the name typed on the meter or
+// the track's, on the window's meter and under the strip's; the user,
+// 2026-09-28: "can we give that box different font options?"). RKTH_NF_N
+// families, 0 = Arial, the default; the chip prints the family's name in the
+// family itself. Click = next, right-click = previous, the wheel steps. The
+// same contract as NUMBERS, row after it:
+//   rkth_namefont(xx_name_font);
+//   rkth_nf_pick >= 0 ? (
+//     xx_name_font = rkth_nf_pick; slider_automate(xx_name_font); rkth_nf_pick = -1;
+//   );
+// The host draws its text with rkth_nf_family(xx_name_font) and hands the
+// same to rk_vu_set_label_font(). Missing families fall back to the system
+// default (REAPER's own substitution), so every pick renders somewhere.
+// ⛔OPT-IN: a host that never calls it has no row, and the panel is as before.
+// Live while LOCKED: a display choice, not part of the frozen look.
+RKTH_NF_N = 9;
+function rkth_nf_family(i) (
+  i == 1 ? "Arial Black" : i == 2 ? "Impact" : i == 3 ? "Georgia" : i == 4 ? "Times New Roman"
+  : i == 5 ? "Courier New" : i == 6 ? "Consolas" : i == 7 ? "Verdana" : i == 8 ? "Segoe UI" : "Arial";
+);
+function rkth_nf_label(i) (
+  i == 1 ? "ARIAL BLACK" : i == 2 ? "IMPACT" : i == 3 ? "GEORGIA" : i == 4 ? "TIMES"
+  : i == 5 ? "COURIER" : i == 6 ? "CONSOLAS" : i == 7 ? "VERDANA" : i == 8 ? "SEGOE UI" : "ARIAL";
+);
+function rkth_namefont(cur) ( rkth_nf_ok = 1; rkth_nf_cur = min(max(cur | 0, 0), RKTH_NF_N - 1); );
+
+// ── EXTRA ROWS (per-instance, opt-in, the HOST'S OWN) ─────────────────────
+// Up to RKTH_X_N rows a host defines itself, without another edit of this
+// library: a caption, the current state, the number of states (2 or 3) and
+// their labels, all string literals. They sit after FONT and before LOCK, in
+// slot order (with PAGES, on their page: rkth_xpage, below). Click = next
+// state, right-click = previous; the chip is lit in
+// any state but the first, which is the default. The same contract as the
+// rows above, by slot (GainKit's, 2026-09-29 and 2026-10-01: VU COLOR, VALUE, METERS, VU DRAG, ST/MONO):
+//   rkth_xrow(0, "VU COLOR", xx_vu_track, 2, "FACE", "TRACK", "");
+//   (xx_p = rkth_xpick(0)) >= 0 ? ( xx_vu_track = xx_p; slider_automate(xx_vu_track); );
+// ⛔OPT-IN: a host that never calls it has no such rows, and the panel is as before.
+// Live while LOCKED: display choices, not part of the frozen look.
+// Slots 0..13 (5..9 since 2026-10-03, for GainKit's METER page: the user, "a whole new tab in the theme
+// menu", then "add the peak light setting"; 10..13 since 2026-10-08, for GainKit's FILTERS and TRIMS rows,
+// the window's on LOOK and the strip's on STRIP; 14..15 since 2026-12-16, for GainKit's TEXT and TYPEFACE
+// rows, the owner: "gainkit should get the font if the other free ones did"; 16 since 2026-12-17, for GainKit's
+// GAIN KNOB row, which takes 14 so it sits before TEXT and TYPEFACE, the owner: "Yes, add it"); a host that names
+// only 0..4 is unchanged.
+RKTH_X_N = 17;

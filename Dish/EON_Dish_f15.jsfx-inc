@@ -1,0 +1,40 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function mt_low(rate) local(k d) instance(b0 b1 b2 a1 a2)
+(
+  k = tan($pi * 38.13547087602444 / rate); d = 1 + k / 0.5003270373238773 + k * k;
+  b0 = 1; b1 = -2; b2 = 1; a1 = 2 * (k * k - 1) / d; a2 = (1 - k / 0.5003270373238773 + k * k) / d;
+);
+function mt_piece() local(e i) global(mt_q mt_e mt_n mt_have mt_cnt mt_sum mt_dirty mt_bad MT_BINS)
+(
+  mt_q[0] = mt_q[1]; mt_q[1] = mt_q[2]; mt_q[2] = mt_q[3]; mt_q[3] = mt_e / mt_n;
+  mt_e = mt_n = 0; mt_have += 1;
+  !(mt_q[3] >= 0) ? ( mt_q[3] = 0; mt_bad = 1; );
+  mt_have >= 4 ? (
+    e = 0.25 * (mt_q[0] + mt_q[1] + mt_q[2] + mt_q[3]);
+    e > 0.000000117 ? (
+      i = max(0, min(MT_BINS, floor((10 * log10(e) - 0.691 + 70) * 10)));
+      mt_cnt[i] += 1; mt_sum[i] += e;
+    );
+  );
+  mt_dirty = 1;
+);
+function mt_total(from) local(i n e) global(mt_cnt mt_sum MT_BINS)
+( i = max(0, from); n = e = 0; while (i <= MT_BINS) ( n += mt_cnt[i]; e += mt_sum[i]; i += 1; ); n > 0 ? 10 * log10(e / n) - 0.691 : -70; );
+function dm_publish()
+(
+  dl_base = dsh_song_base(d_song);
+  dm_live = dm_all < 0.5;
+  dm_cons = dm_live && dm_con > 0.5;
+  dm_byhand = dm_gsrc > 0.5;
+  dm_glued = dsh_glue_map(dm_glue);
+  dm_wa = dm_cons && dm_trick > 0.5; dm_ws = max(1.05, dm_s);
+  dm_mid == 0 ? dm_mid = 1 + floor(time_precise() * 1000) * 1000 + floor(rand(1000));
+  gmem[dl_base + DSM_COLOR] = dm_live ? 1 : 0;
+  gmem[dl_base + DSM_LEAKDB] = dm_byhand ? dm_ldb : dgm_leak;
+  dm_lon = dm_cons && dm_leak > 0.5 && (dm_byhand || dm_glued);
+  gmem[dl_base + DSM_LEAKON] = dm_lon;
+  gmem[dl_base + DSM_LEAKFOL] = dm_lfol > 0.5;
+  gmem[dl_base + DSM_WA] = dm_wa; gmem[dl_base + DSM_WS] = dm_ws;
+  gmem[dl_base + DSM_MID] = dm_mid;
+);

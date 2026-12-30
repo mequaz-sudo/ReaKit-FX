@@ -1,0 +1,55 @@
+@init
+function rkth_xhint(slot, l1, l2) (
+  slot == 0 ? ( rkth_x0_h1 = l1; rkth_x0_h2 = l2; rkth_x0_hok = 1; ) :
+  slot == 1 ? ( rkth_x1_h1 = l1; rkth_x1_h2 = l2; rkth_x1_hok = 1; ) :
+  slot == 2 ? ( rkth_x2_h1 = l1; rkth_x2_h2 = l2; rkth_x2_hok = 1; ) :
+  slot == 3 ? ( rkth_x3_h1 = l1; rkth_x3_h2 = l2; rkth_x3_hok = 1; ) :
+  slot == 4 ? ( rkth_x4_h1 = l1; rkth_x4_h2 = l2; rkth_x4_hok = 1; ) :
+  slot == 5 ? ( rkth_x5_h1 = l1; rkth_x5_h2 = l2; rkth_x5_hok = 1; ) :
+  slot == 6 ? ( rkth_x6_h1 = l1; rkth_x6_h2 = l2; rkth_x6_hok = 1; ) :
+  slot == 7 ? ( rkth_x7_h1 = l1; rkth_x7_h2 = l2; rkth_x7_hok = 1; ) :
+  slot == 8 ? ( rkth_x8_h1 = l1; rkth_x8_h2 = l2; rkth_x8_hok = 1; ) :
+  slot == 9 ? ( rkth_x9_h1 = l1; rkth_x9_h2 = l2; rkth_x9_hok = 1; ) :
+  slot == 10 ? ( rkth_x10_h1 = l1; rkth_x10_h2 = l2; rkth_x10_hok = 1; ) :
+  slot == 11 ? ( rkth_x11_h1 = l1; rkth_x11_h2 = l2; rkth_x11_hok = 1; ) :
+  slot == 12 ? ( rkth_x12_h1 = l1; rkth_x12_h2 = l2; rkth_x12_hok = 1; ) :
+  slot == 13 ? ( rkth_x13_h1 = l1; rkth_x13_h2 = l2; rkth_x13_hok = 1; ) :
+  slot == 14 ? ( rkth_x14_h1 = l1; rkth_x14_h2 = l2; rkth_x14_hok = 1; ) :
+  slot == 15 ? ( rkth_x15_h1 = l1; rkth_x15_h2 = l2; rkth_x15_hok = 1; ) :
+  slot == 16 ? ( rkth_x16_h1 = l1; rkth_x16_h2 = l2; rkth_x16_hok = 1; );
+);
+function rkth_x_pg(s)  ( s == 0 ? rkth_x0_pg  : s == 1 ? rkth_x1_pg  : s == 2 ? rkth_x2_pg  : s == 3 ? rkth_x3_pg  : s == 4 ? rkth_x4_pg  :
+                         s == 5 ? rkth_x5_pg  : s == 6 ? rkth_x6_pg  : s == 7 ? rkth_x7_pg  : s == 8 ? rkth_x8_pg  :
+                         s == 9 ? rkth_x9_pg  : s == 10 ? rkth_x10_pg : s == 11 ? rkth_x11_pg : s == 12 ? rkth_x12_pg :
+                         s == 13 ? rkth_x13_pg : s == 14 ? rkth_x14_pg : s == 15 ? rkth_x15_pg : s == 16 ? rkth_x16_pg : 0; );
+function rkth_x_hok(s) ( s == 0 ? rkth_x0_hok : s == 1 ? rkth_x1_hok : s == 2 ? rkth_x2_hok : s == 3 ? rkth_x3_hok : s == 4 ? rkth_x4_hok :
+                         s == 5 ? rkth_x5_hok : s == 6 ? rkth_x6_hok : s == 7 ? rkth_x7_hok : s == 8 ? rkth_x8_hok :
+                         s == 9 ? rkth_x9_hok : s == 10 ? rkth_x10_hok : s == 11 ? rkth_x11_hok : s == 12 ? rkth_x12_hok :
+                         s == 13 ? rkth_x13_hok : s == 14 ? rkth_x14_hok : s == 15 ? rkth_x15_hok : s == 16 ? rkth_x16_hok : 0; );
+function rkth_x_h1(s)  ( s == 0 ? rkth_x0_h1  : s == 1 ? rkth_x1_h1  : s == 2 ? rkth_x2_h1  : s == 3 ? rkth_x3_h1  : s == 4 ? rkth_x4_h1 :
+                         s == 5 ? rkth_x5_h1  : s == 6 ? rkth_x6_h1  : s == 7 ? rkth_x7_h1  : s == 8 ? rkth_x8_h1  : s == 9 ? rkth_x9_h1 :
+                         s == 10 ? rkth_x10_h1 : s == 11 ? rkth_x11_h1 : s == 12 ? rkth_x12_h1 : s == 13 ? rkth_x13_h1 :
+                         s == 14 ? rkth_x14_h1 : s == 15 ? rkth_x15_h1 : rkth_x16_h1; );
+function rkth_x_h2(s)  ( s == 0 ? rkth_x0_h2  : s == 1 ? rkth_x1_h2  : s == 2 ? rkth_x2_h2  : s == 3 ? rkth_x3_h2  : s == 4 ? rkth_x4_h2 :
+                         s == 5 ? rkth_x5_h2  : s == 6 ? rkth_x6_h2  : s == 7 ? rkth_x7_h2  : s == 8 ? rkth_x8_h2  : s == 9 ? rkth_x9_h2 :
+                         s == 10 ? rkth_x10_h2 : s == 11 ? rkth_x11_h2 : s == 12 ? rkth_x12_h2 : s == 13 ? rkth_x13_h2 :
+                         s == 14 ? rkth_x14_h2 : s == 15 ? rkth_x15_h2 : rkth_x16_h2; );
+// ── TEXT SIZE and TYPEFACE (per instance, opt-in; 2026-12-15) ──────────────
+// The owner: "swing also allows text sizes to be changed in its menu should we add that and font". Two of the
+// host's EXTRA rows, held here so every host has the same two: TEXT (NORMAL / LARGE / LARGER: 1, 1.15, 1.3 x, the
+// numbers of Quezy's own TEXT row) and TYPEFACE (ARIAL / SEGOE / TAHOMA -- three, an EXTRA row's limit; both
+// others are no wider than Arial, so a word that fits still fits; a system without one gets REAPER's
+// substitute). A host opts in with three lines:
+//   @gfx, first thing:        rkth_text_rows(0, 1, 512, 430);   // the two slots it gives them, and the size the
+//                                                               // face is made for; BEFORE any text is set
+//   every font it sets:       rkth_font(1, size, 'b');     // in place of gfx_setfont(1, "Arial", size, 'b')
+//   @serialize, LAST of all:  rkth_text_serialize();       // older states end before it
+// The SIZE is for a floating window only: an embedded strip keeps its sizes (they are cut to the strip), the
+// typeface goes everywhere. And it is for a window with room: at the size the face is made for (dw x dh, its
+// Floatter row) and anything larger the pick is whole; under 0.9 of that it fades, and from 0.7 down the text is
+// as NORMAL. A small window's words already stand at their smallest size, so larger ones ran into each other
+// (pictures at 0.6, 2026-12-15); a pick that does nothing there is better than a face that overlaps. With both rows at their first state rkth_font is gfx_setfont with "Arial" and the
+// size it was given, untouched: a host that opts in and a user who never picks see no pixel move.
+// What it does NOT reach: text the shared libraries draw themselves (this panel, a meter's numbers, a graph's
+// axis, the link badge). ⛔ rkth_txt_sz / rkth_txt_face are saved: no line of @init may set them.
+rkth_txt_k = 1;

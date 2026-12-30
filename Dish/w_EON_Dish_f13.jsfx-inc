@@ -1,0 +1,205 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function gk_strip_face(sw, sh, live) (
+  dsf_r == 0 ? gk_strip_face_in(sw, sh, live) : dsf_strip(sw, sh, live);
+  dsf_lit(sw);
+);
+function gk_look_word(i) ( i == 0 ? "MONO" : i == 1 ? "STEREO" : i == 2 ? "BUS" : i == 3 ? "CUE" : i == 4 ? "MASTER" : "DEFAULT"; );
+function gk_look_val(i, s) (
+  i == 0 ? ( s == 23 ? 1 : s == 33 ? 2 : s == 36 ? 1 : 0 ) :
+  i == 1 ? ( s == 23 ? 1 : s == 25 ? 1 : s == 37 ? 1 : 0 ) :
+  i == 2 ? ( s == 22 ? 1 : s == 23 ? 1 : s == 25 ? 1 : s == 27 ? 1 : s == 31 ? 1 : s == 32 ? 1 : s == 35 ? 1 : 0 ) :
+  i == 3 ? ( s == 18 ? 2 : s == 22 ? 1 : s == 23 ? 1 : s == 24 ? 1 : s == 26 ? 1 : s == 27 ? 1 : 0 ) :
+  i == 4 ? ( s == 22 ? 1 : s == 25 ? 1 : s == 27 ? 1 : s == 28 ? 2 : s == 30 ? 1 : s == 31 ? 2 : s == 32 ? 2 : s == 35 ? 1 : 0 ) :
+  i == 5 ? ( 0 ) : 0;
+);
+function gk_look_save() ( gk_lks18 = ct_strip_view; gk_lks19 = ct_strip_nums; gk_lks22 = ct_name_style; gk_lks23 = ct_vu_track; gk_lks24 = ct_val_mode; gk_lks25 = ct_vu_pair; gk_lks26 = ct_vu_drag; gk_lks27 = ct_key_hide; gk_lks33 = ct_filt_view; gk_lks35 = ct_trims_hide; gk_lks36 = ct_strip_filt; gk_lks37 = ct_strip_trims; gk_lksp0 = ct_strip_vucol; gk_lksp1 = ct_strip_pair; );
+function gk_look_back() ( ct_strip_view = gk_lks18; ct_strip_nums = gk_lks19; ct_name_style = gk_lks22; ct_vu_track = gk_lks23; ct_val_mode = gk_lks24; ct_vu_pair = gk_lks25; ct_vu_drag = gk_lks26; ct_key_hide = gk_lks27; ct_filt_view = gk_lks33; ct_trims_hide = gk_lks35; ct_strip_filt = gk_lks36; ct_strip_trims = gk_lks37; ct_strip_vucol = gk_lksp0; ct_strip_pair = gk_lksp1; );
+function gk_look_draw(i) (
+  ct_strip_view = gk_look_val(i, 18);
+  ct_strip_nums = gk_look_val(i, 19);
+  ct_name_style = gk_look_val(i, 22);
+  ct_vu_track = gk_look_val(i, 23);
+  ct_val_mode = gk_look_val(i, 24);
+  ct_vu_pair = gk_look_val(i, 25);
+  ct_vu_drag = gk_look_val(i, 26);
+  ct_key_hide = gk_look_val(i, 27);
+  ct_filt_view = gk_look_val(i, 33);
+  ct_trims_hide = gk_look_val(i, 35);
+  ct_strip_filt = gk_look_val(i, 36);
+  ct_strip_trims = gk_look_val(i, 37);
+  ct_strip_vucol = 0;
+  ct_strip_pair = 0;
+);
+function gk_look_apply(i, side) (
+  side == 1 ? gk_strip_pin();
+  side != 1 ? ( ct_strip_view = gk_look_val(i, 18); dsw_say(ct_strip_view); );
+  side != 1 ? ( ct_strip_nums = gk_look_val(i, 19); dsw_say(ct_strip_nums); );
+  side != 1 ? ( ct_name_style = gk_look_val(i, 22); dsw_say(ct_name_style); );
+  side != 2 ? ( ct_vu_track = gk_look_val(i, 23); dsw_say(ct_vu_track); );
+  side == 2 ? ( ct_strip_vucol = gk_look_val(i, 23) + 1; dsw_say(ct_strip_vucol); ) :
+  side == 0 ? ( ct_strip_vucol = 0; dsw_say(ct_strip_vucol); );
+  side != 1 ? ( ct_val_mode = gk_look_val(i, 24); dsw_say(ct_val_mode); );
+  side != 2 ? ( ct_vu_pair = gk_look_val(i, 25); dsw_say(ct_vu_pair); );
+  side == 2 ? ( ct_strip_pair = gk_look_val(i, 25) + 1; dsw_say(ct_strip_pair); ) :
+  side == 0 ? ( ct_strip_pair = 0; dsw_say(ct_strip_pair); );
+  side != 1 ? ( ct_vu_drag = gk_look_val(i, 26); dsw_say(ct_vu_drag); );
+  side != 1 ? ( ct_key_hide = gk_look_val(i, 27); dsw_say(ct_key_hide); );
+  side == 0 ? ( ct_vu_ref = gk_look_val(i, 28); dsw_say(ct_vu_ref); );
+  side == 0 ? ( ct_vu_speed = gk_look_val(i, 29); dsw_say(ct_vu_speed); );
+  side == 0 ? ( ct_vu_hold = gk_look_val(i, 30); dsw_say(ct_vu_hold); );
+  side == 0 ? ( ct_vu_peak = gk_look_val(i, 31); dsw_say(ct_vu_peak); );
+  side == 0 ? ( ct_vu_warn = gk_look_val(i, 32); dsw_say(ct_vu_warn); );
+  side != 2 ? ( ct_filt_view = gk_look_val(i, 33); dsw_say(ct_filt_view); );
+  side != 2 ? ( ct_trims_hide = gk_look_val(i, 35); dsw_say(ct_trims_hide); );
+  side != 1 ? ( ct_strip_filt = gk_look_val(i, 36); dsw_say(ct_strip_filt); );
+  side != 1 ? ( ct_strip_trims = gk_look_val(i, 37); dsw_say(ct_strip_trims); );
+  side == 0 && ct_vu_peak == 2 ? atomic_set(gk_pk_clear, 1);
+);
+function gk_look_is(i, side) (
+  (side == 1 || ct_strip_view == gk_look_val(i, 18)) &&
+  (side == 1 || ct_strip_nums == gk_look_val(i, 19)) &&
+  (side == 1 || ct_name_style == gk_look_val(i, 22)) &&
+  (side == 2 ? gk_sp_trk() == gk_look_val(i, 23) : ct_vu_track == gk_look_val(i, 23)) &&
+  (side == 1 || ct_val_mode == gk_look_val(i, 24)) &&
+  (side == 2 ? gk_sp_pair() == gk_look_val(i, 25) : ct_vu_pair == gk_look_val(i, 25)) &&
+  (side == 1 || ct_vu_drag == gk_look_val(i, 26)) &&
+  (side == 1 || ct_key_hide == gk_look_val(i, 27)) &&
+  (side != 0 || ct_vu_ref == gk_look_val(i, 28)) &&
+  (side != 0 || ct_vu_speed == gk_look_val(i, 29)) &&
+  (side != 0 || ct_vu_hold == gk_look_val(i, 30)) &&
+  (side != 0 || ct_vu_peak == gk_look_val(i, 31)) &&
+  (side != 0 || ct_vu_warn == gk_look_val(i, 32)) &&
+  (side == 2 || ct_filt_view == gk_look_val(i, 33)) &&
+  (side == 2 || ct_trims_hide == gk_look_val(i, 35)) &&
+  (side == 1 || ct_strip_filt == gk_look_val(i, 36)) &&
+  (side == 1 || ct_strip_trims == gk_look_val(i, 37));
+);
+function gk_pv_tag(id) (
+  dsf_tag(id) >= 0 ? dsf_tag(id) :
+  id == 10 || id == 12 ? (rkth_pg == 1 ? 2 : 1) :
+  id == 4 || id == 5 || id == 6 || id == 7 || id == 11 || id == 13 || id == 14 || id == 15 || id == 27 || id == 28 ? 2 :
+  id == 25 || id == 26 || id == 29 || id == 30 ? 1 :
+  (id >= 0 && id <= 8) || id == 10 || id == 12 || id == 16 || (id >= 20 && id <= 24) ? 3 : 0;
+);
+function gk_pv_next(id) (
+  id == 4 ? !ct_name_bar : id == 5 ? (ct_strip_view == 0 ? 2 : ct_strip_view == 2 ? 1 : 0) : id == 6 ? !ct_strip_nums :
+  id == 7 ? ((ct_name_style | 0) + 1) % 3 : id == 8 ? ((ct_name_font | 0) + 1) % RKTH_NF_N :
+  id == 10 ? (rkth_pg == 1 ? !gk_sp_trk() : !ct_vu_track) : id == 11 ? !ct_val_mode :
+  id == 12 ? (rkth_pg == 1 ? !gk_sp_pair() : !ct_vu_pair) : id == 13 ? !ct_vu_drag :
+  id == 14 ? !ct_key_hide : id == 27 ? !ct_strip_filt : id == 28 ? !ct_strip_trims : -1;
+);
+function gk_pv_swap(id) local(t) (
+  id == 4  ? ( t = ct_name_bar;    ct_name_bar = gk_pv_alt;    gk_pv_alt = t; ) :
+  id == 5  ? ( t = ct_strip_view;  ct_strip_view = gk_pv_alt;  gk_pv_alt = t; ) :
+  id == 6  ? ( t = ct_strip_nums;  ct_strip_nums = gk_pv_alt;  gk_pv_alt = t; ) :
+  id == 7  ? ( t = ct_name_style;  ct_name_style = gk_pv_alt;  gk_pv_alt = t; ) :
+  id == 8  ? ( t = ct_name_font;   ct_name_font = gk_pv_alt;   gk_pv_alt = t; ) :
+  id == 10 && rkth_pg == 1 ? ( t = ct_strip_vucol; ct_strip_vucol = gk_pv_alt + 1; gk_pv_alt = t - 1; ) :
+  id == 12 && rkth_pg == 1 ? ( t = ct_strip_pair;  ct_strip_pair = gk_pv_alt + 1;  gk_pv_alt = t - 1; ) :
+  id == 10 ? ( t = ct_vu_track;    ct_vu_track = gk_pv_alt;    gk_pv_alt = t; ) :
+  id == 11 ? ( t = ct_val_mode;    ct_val_mode = gk_pv_alt;    gk_pv_alt = t; ) :
+  id == 12 ? ( t = ct_vu_pair;     ct_vu_pair = gk_pv_alt;     gk_pv_alt = t; ) :
+  id == 13 ? ( t = ct_vu_drag;     ct_vu_drag = gk_pv_alt;     gk_pv_alt = t; ) :
+  id == 14 ? ( t = ct_key_hide;    ct_key_hide = gk_pv_alt;    gk_pv_alt = t; ) :
+  id == 27 ? ( t = ct_strip_filt;  ct_strip_filt = gk_pv_alt;  gk_pv_alt = t; ) :
+  id == 28 ? ( t = ct_strip_trims; ct_strip_trims = gk_pv_alt; gk_pv_alt = t; );
+);
+function gk_pv_hold(img, rk) (
+  gk_pv_s1 = ret; gk_pv_s2 = mx; gk_pv_s3 = my; gk_pv_s4 = LMB; gk_pv_s5 = RMB;
+  gk_pv_s6 = lmb_down; gk_pv_s7 = rmb_down; gk_pv_s8 = frame_wheel; gk_pv_s9 = gk_fb_drag;
+  gk_pv_s10 = gk_fbh1; gk_pv_s11 = gk_fbh2; gk_pv_s12 = rk_badge_ht; gk_pv_s13 = vu_ct.readout;
+  gk_pv_s14 = vu_ct.nums; gk_pv_s15 = vu_ct.flat; gk_pv_s16 = gk_kv_on; gk_pv_s17 = gfx_dest;
+  gk_pv_s18 = hdr_h; gk_pv_s19 = gk_hx; gk_pv_s20 = ct_vu_px; gk_pv_s21 = ct_vu_py; gk_pv_s22 = ct_vu_pw;
+  gk_pv_s23 = ct_vu_ph; gk_pv_s24 = gk_s;
+  mx = my = -1000000; LMB = RMB = 0; lmb_down = rmb_down = 0; frame_wheel = 0; gk_fb_drag = 0;
+  ret = gk_pv_r0 * rk;
+  gfx_dest = img;
+);
+function gk_pv_give() (
+  gfx_dest = gk_pv_s17;
+  ret = gk_pv_s1; mx = gk_pv_s2; my = gk_pv_s3; LMB = gk_pv_s4; RMB = gk_pv_s5;
+  lmb_down = gk_pv_s6; rmb_down = gk_pv_s7; frame_wheel = gk_pv_s8; gk_fb_drag = gk_pv_s9;
+  gk_fbh1 = gk_pv_s10; gk_fbh2 = gk_pv_s11; rk_badge_ht = gk_pv_s12; vu_ct.readout = gk_pv_s13;
+  vu_ct.nums = gk_pv_s14; vu_ct.flat = gk_pv_s15; gk_kv_on = gk_pv_s16;
+  hdr_h = gk_pv_s18; gk_hx = gk_pv_s19; ct_vu_px = gk_pv_s20; ct_vu_py = gk_pv_s21; ct_vu_pw = gk_pv_s22;
+  ct_vu_ph = gk_pv_s23; gk_s = gk_pv_s24;
+);
+function gk_pv_slot(img, px, py, k, draw) local(rk, nb, bh, iw, ih, ow, oh, nbd, f, tw, th) (
+  nb = ct_name_bar ? floor(GK_PV_NAMEBAR * gk_pv_r0 + 0.5) : 0;
+  bh = max(8 * gk_pv_r0, gk_pv_sh - nb);
+  rk = max(1, k);
+  iw = floor(gk_pv_sw * rk); ih = floor(bh * rk);
+  gfx_getimgdim(img, ow, oh);
+  ow != iw || oh != ih ? ( gfx_setimgdim(img, iw, ih); draw = 1; );
+  draw ? (
+    gk_pv_hold(img, rk);
+    gk_strip_face(iw, ih, 0);
+    gk_pv_give();
+  );
+  nbd = floor(nb * k);
+  nbd > 0 ? (
+    gfx_set(0.11, 0.11, 0.12, 1); gfx_rect(px, py, floor(gk_pv_sw * k), nbd);
+    f = floor(nbd * 0.6); rkth_font(1, f, 0); gfx_measurestr("GainKit", tw, th);
+    f >= 6 && tw <= floor(gk_pv_sw * k) - 4 * gk_pv_r0 ? (
+      gfx_set(0.80, 0.80, 0.80, 1); gfx_x = px + 2 * gk_pv_r0; gfx_y = py + (nbd - th) * 0.5; gfx_drawstr("GainKit");
+    );
+  );
+  gfx_a = 1; gfx_mode = 0;
+  gfx_blit(img, 1, 0, 0, 0, iw, ih, px, py + nbd, floor(gk_pv_sw * k), floor(bh * k));
+  gk_pv_ph = nbd + floor(bh * k);
+);
+function gk_pv_wpic(img, px, py, k, draw) local(rk, iw, ih, ow, oh) (
+  rk = max(k, 0.3);
+  iw = max(8, floor(gk_pv_sw * rk)); ih = max(8, floor(gk_pv_sh * rk));
+  gfx_getimgdim(img, ow, oh);
+  ow != iw || oh != ih ? ( gfx_setimgdim(img, iw, ih); draw = 1; );
+  draw ? (
+    gk_pv_hold(img, rk);
+    gk_win_layout(iw, ih, 0); gk_win_header(iw, 0); gk_win_body(iw, ih, 0);
+    gk_pv_give();
+  );
+  gfx_a = 1; gfx_mode = 0;
+  gfx_blit(img, 1, 0, 0, 0, iw, ih, px, py, floor(gk_pv_sw * k), floor(gk_pv_sh * k));
+  gk_pv_ph = floor(gk_pv_sh * k);
+);
+function gk_lk_seen(v) (
+  gk_lk_j < GK_LK_SEEN ? ( gk_lk_mem[gk_lk_j] !== v ? ( gk_lk_mem[gk_lk_j] = v; gk_lk_dirty = 1; ); gk_lk_j += 1; );
+);
+function gk_lk_at(x, y) local(c, r, i) (
+  i = -1;
+  gk_lk_on && x >= gk_lk_gx && y >= gk_lk_gy ? (
+    c = floor((x - gk_lk_gx) / gk_lk_cw); r = floor((y - gk_lk_gy) / gk_lk_chh); i = r * gk_lk_nc + c;
+    c >= gk_lk_nc || i >= GK_LOOK_N || x - gk_lk_gx - c * gk_lk_cw >= gk_lk_tw || y - gk_lk_gy - r * gk_lk_chh >= gk_lk_th ? i = -1;
+  );
+  i;
+);
+function recalc_dsp()
+(
+  hp_tgt = slider1 > 21;
+  lp_tgt = slider2 < 19999;
+  (hp_tgt || gk_hp_lf_t == 0) ? gk_hp_lf_t = log(min(max(slider1, 20), max(srate, 8000) * 0.45));
+  (lp_tgt || gk_lp_lf_t == 0) ? gk_lp_lf_t = log(min(max(slider2, 20), max(srate, 8000) * 0.45));
+  gk_glide = 1 - exp(-1 / (0.005 * max(srate, 8000)));
+  gk_flive = 1; gk_fforce = 1;
+  trim_l_tgt = pow(10, slider3 / 20);
+  trim_r_tgt = pow(10, slider4 / 20);
+  out_tgt    = pow(10, slider7 / 20);
+  srate > 0 ? sm_alpha = 1 - exp(-1 / (0.005 * srate));
+  fmt_tgt = slider12 >= 2 ? (slider12 == 2 ? 2 : 3) : (slider12 == 1 ? 1 : 0);
+  fade_step = srate > 0 ? 1 / (0.005 * srate) : 1;
+);
+function dsh_alloc(n) local(q) ( q = freemem; freemem += n; q; );
+function dsw_look(o) local(i, n) (
+  o[0] = zm_theme; o[1] = rkth_locked; o[2] = rkth_self_theme; o[3] = rkth_self_knob; o[4] = rkth_txt_sz; o[5] = rkth_txt_face;
+  o[6] = rk_ps_en_play; o[7] = rk_ps_en_rec; o[8] = rk_ps_en_stop; o[9] = rk_ps_inited;
+  i = 0; loop(RKTH_LK_N, o[16 + i] = rkth_lk_ok ? rkth_lk_buf[i] : 0; i += 1; );
+  n = min(DSW_NAMEN, strlen(#gk_name)); o[10] = n; i = 0; loop(n, o[64 + i] = str_getchar(#gk_name, i, 'cu'); i += 1; );
+);
+function dsw_look_in(g) local(i, n) (
+  zm_theme = gmem[g]; rkth_self_theme = gmem[g + 2]; rkth_self_knob = gmem[g + 3]; rkth_txt_sz = gmem[g + 4]; rkth_txt_face = gmem[g + 5];
+  rk_ps_en_play = gmem[g + 6]; rk_ps_en_rec = gmem[g + 7]; rk_ps_en_stop = gmem[g + 8]; rk_ps_inited = gmem[g + 9];
+  rkth_lk_ok ? ( i = 0; loop(RKTH_LK_N, rkth_lk_buf[i] = gmem[g + 16 + i]; i += 1; ); rkth_locked = gmem[g + 1]; );
+  n = max(0, min(DSW_NAMEN, gmem[g + 10])); strcpy(#gk_name, ""); i = 0; loop(n, str_setchar(#gk_name, i, gmem[g + 64 + i], 'cu'); i += 1; ); str_setlen(#gk_name, n);
+  dsw_look(dsw_ls);
+);

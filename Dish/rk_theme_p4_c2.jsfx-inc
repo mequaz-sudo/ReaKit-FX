@@ -1,0 +1,277 @@
+@init
+function rkth_cluster_overlay() local(_k, _idx, _ry, _f7, _f9, _cy, _xi) (
+  !(gfx_ext_flags & 1) ? (
+    rkth_fl_draw();
+    rkth_cl_paint ? (
+      _f7 = (RKTH_F_CAP*rkth_scale)|0; _f9 = (RKTH_F_CHIP*rkth_scale)|0;
+      gfx_set(0, 0, 0, 0.35); gfx_rect(rkth_clp_x + 2*rkth_scale, rkth_clp_y + 3*rkth_scale, rkth_clp_w, rkth_clp_h);
+      rkth_setcol(1, 0.14, 0.16, 0.20, 1); gfx_rect(rkth_clp_x, rkth_clp_y, rkth_clp_w, rkth_clp_h);
+      rkth_setcol(7, 0.34, 0.37, 0.44, 1); gfx_rect(rkth_clp_x, rkth_clp_y, rkth_clp_w, rkth_clp_h, 0);
+      rkth_pg_on ? (
+        _xi = 0;
+        loop(rkth_pg_nt,
+          _ry = (rkth_clp_w - 2 * (rkth_clp_capx - rkth_clp_x)) / rkth_pg_nt;
+          _k = rkth_clp_capx + _xi * _ry;
+          gfx_setfont(1, "Arial", _f9, 'b');
+          gfx_measurestr(_xi == 2 ? "METER" : _xi ? "STRIP" : rkth_pg_float ? "FLOAT" : "LOOK", rkth_pg_lw, rkth_pg_lh);
+          rkth_pg == _xi ? (
+            rkth_setcol(1, 0.16, 0.18, 0.22, 1); gfx_rect(_k, rkth_pg_tab_y, _ry - 2*rkth_scale, rkth_clp_ch);
+            rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(_k, rkth_pg_tab_y, _ry - 2*rkth_scale, rkth_clp_ch, 0);
+            rkth_setcol(4, 0.95, 0.65, 0.15, 1);
+            gfx_rect(_k + (_ry - 2*rkth_scale - rkth_pg_lw) * 0.5, rkth_pg_tab_y + rkth_clp_ch - 3*rkth_scale,
+                     rkth_pg_lw, max(1, 2*rkth_scale));
+            rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+          ) : rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+          gfx_x = _k + (_ry - 2*rkth_scale - rkth_pg_lw) * 0.5;
+          gfx_y = rkth_pg_tab_y + (rkth_clp_ch - _f9) * 0.5 - rkth_scale;
+          gfx_drawstr(_xi == 2 ? "METER" : _xi ? "STRIP" : rkth_pg_float ? "FLOAT" : "LOOK");
+          _xi += 1;
+        );
+      );
+      gfx_setfont(1, "Arial", _f7, 'b');
+      rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+      _cy = (rkth_clp_ch - _f7) * 0.5;
+      rkth_pg_look ? (
+        gfx_x = rkth_clp_capx; gfx_y = rkth_clp_r0 + _cy; gfx_drawstr("THEME");
+        gfx_x = rkth_clp_capx; gfx_y = rkth_clp_r0 + rkth_clp_pitch + _cy; gfx_drawstr("KNOB");
+      );
+      rkth_clp_vu && rkth_pg_look ? (
+        gfx_x = rkth_clp_capx; gfx_y = rkth_clp_r0 + 2*rkth_clp_pitch + _cy; gfx_drawstr("VU");
+        gfx_x = rkth_clp_capx; gfx_y = rkth_clp_r0 + 3*rkth_clp_pitch + _cy; gfx_drawstr("VU SYNC");
+      );
+      rkth_pg_look ? (
+        rkth_draw_chip(_f9);
+        rkth_cl_lbl(3, rkth_knob_shown());
+        rkth_cl_chipdraw(rkth_clp_cx, rkth_clp_r0 + rkth_clp_pitch, rkth_clp_cw, rkth_clp_ch, #rkth_ddl);
+      );
+      rkth_clp_vu && rkth_pg_look ? (
+        rkth_cl_lbl(2, rkth_cl_vu);
+        rkth_cl_chipdraw(rkth_clp_cx, rkth_clp_r0 + 2*rkth_clp_pitch, rkth_clp_cw, rkth_clp_ch, #rkth_ddl);
+        _ry = rkth_clp_r0 + 3*rkth_clp_pitch;
+        rkth_sync_on ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+                     : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+        gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+        rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+        gfx_setfont(1, "Arial", _f9, 'b');
+        rkth_sync_on ? gfx_set(0.10, 0.10, 0.12, 1) : rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+        gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5; gfx_drawstr(">ALL");
+      );
+      rkth_clp_nbrow >= 0 ? (
+        _ry = rkth_clp_r0 + rkth_clp_nbrow*rkth_clp_pitch;
+        gfx_setfont(1, "Arial", _f7, 'b');
+        rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = rkth_clp_capx; gfx_y = _ry + _cy; gfx_drawstr("NAME BAR");
+        rkth_nb_cur ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+                    : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+        gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+        rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+        gfx_setfont(1, "Arial", _f9, 'b');
+        rkth_nb_cur ? gfx_set(0.10, 0.10, 0.12, 1) : rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+        gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5;
+        gfx_drawstr(rkth_nb_cur ? "SHOWN" : "HIDDEN");
+      );
+      rkth_clp_svrow >= 0 ? (
+        _ry = rkth_clp_r0 + rkth_clp_svrow*rkth_clp_pitch;
+        gfx_setfont(1, "Arial", _f7, 'b');
+        rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = rkth_clp_capx; gfx_y = _ry + _cy; gfx_drawstr("STRIP");
+        rkth_sv_cur ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+                    : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+        gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+        rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+        gfx_setfont(1, "Arial", _f9, 'b');
+        rkth_sv_cur ? gfx_set(0.10, 0.10, 0.12, 1) : rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+        gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5;
+        gfx_drawstr(rkth_sv_cur == 1 ? "KNOB" : rkth_sv_cur == 2 ? "VU" : "METER");
+      );
+      rkth_clp_nurow >= 0 ? (
+        _ry = rkth_clp_r0 + rkth_clp_nurow*rkth_clp_pitch;
+        gfx_setfont(1, "Arial", _f7, 'b');
+        rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = rkth_clp_capx; gfx_y = _ry + _cy; gfx_drawstr("NUMBERS");
+        rkth_nu_cur ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+                    : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+        gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+        rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+        gfx_setfont(1, "Arial", _f9, 'b');
+        rkth_nu_cur ? gfx_set(0.10, 0.10, 0.12, 1) : rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+        gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5;
+        gfx_drawstr(rkth_nu_cur ? "HIDDEN" : "SHOWN");
+      );
+      rkth_clp_nsrow >= 0 ? (
+        _ry = rkth_clp_r0 + rkth_clp_nsrow*rkth_clp_pitch;
+        gfx_setfont(1, "Arial", _f7, 'b');
+        rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = rkth_clp_capx; gfx_y = _ry + _cy; gfx_drawstr("NAME");
+        rkth_ns_cur ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+                    : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+        gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+        rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+        gfx_setfont(1, "Arial", _f9, 'b');
+        rkth_ns_cur ? gfx_set(0.10, 0.10, 0.12, 1) : rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+        gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5;
+        gfx_drawstr(rkth_ns_cur == 1 ? "BAND" : rkth_ns_cur == 2 ? "OFF" : "ROW");
+      );
+      rkth_clp_nfrow >= 0 ? (
+        _ry = rkth_clp_r0 + rkth_clp_nfrow*rkth_clp_pitch;
+        gfx_setfont(1, "Arial", _f7, 'b');
+        rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = rkth_clp_capx; gfx_y = _ry + _cy; gfx_drawstr("FONT");
+        rkth_nf_cur ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+                    : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+        gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+        rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+        gfx_setfont(1, rkth_nf_family(rkth_nf_cur), _f9, 'b');
+        rkth_nf_cur ? gfx_set(0.10, 0.10, 0.12, 1) : rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+        gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5;
+        gfx_drawstr(rkth_nf_label(rkth_nf_cur));
+        gfx_setfont(1, "Arial", _f9, 'b');
+      );
+      _xi = 0;
+      loop(RKTH_X_N,
+        rkth_x_row(_xi) >= 0 ? (
+          _ry = rkth_clp_r0 + rkth_x_row(_xi)*rkth_clp_pitch;
+          gfx_setfont(1, "Arial", _f7, 'b');
+          rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+          gfx_x = rkth_clp_capx; gfx_y = _ry + _cy; gfx_drawstr(rkth_x_cap(_xi));
+          rkth_x_cur(_xi) ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+                          : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+          gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+          rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+          gfx_setfont(1, "Arial", _f9, 'b');
+          rkth_x_cur(_xi) ? gfx_set(0.10, 0.10, 0.12, 1) : rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+          gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5;
+          gfx_drawstr(rkth_x_lab(_xi, rkth_x_cur(_xi)));
+        );
+        _xi += 1;
+      );
+      rkth_clp_emrow >= 0 ? (
+        _ry = rkth_clp_r0 + rkth_clp_emrow*rkth_clp_pitch;
+        gfx_setfont(1, "Arial", _f7, 'b');
+        rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = rkth_clp_capx; gfx_y = _ry + _cy; gfx_drawstr("EMBED");
+        _k = rkth_em_alive() && (rkth_em_shown() == 1 || rkth_em_shown() == 2);
+        _k ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+           : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+        gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+        rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+        gfx_setfont(1, "Arial", _f9, 'b');
+        _k ? gfx_set(0.10, 0.10, 0.12, 1)
+           : rkth_em_alive() ? rkth_setcol(2, 0.85, 0.87, 0.90, 1) : rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5;
+        gfx_drawstr(rkth_em_label());
+      );
+      rkth_clp_lockrow >= 0 ? (
+        _ry = rkth_clp_r0 + rkth_clp_lockrow*rkth_clp_pitch;
+        gfx_setfont(1, "Arial", _f7, 'b');
+        rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = rkth_clp_capx; gfx_y = _ry + _cy; gfx_drawstr("LOCK");
+        rkth_locked ? ( rkth_setcol(4, 0.95, 0.65, 0.15, 0.9); )
+                    : ( rkth_setcol(1, 0.16, 0.18, 0.22, 1); );
+        gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch);
+        rkth_setcol(7, 0.32, 0.35, 0.42, 1); gfx_rect(rkth_clp_cx, _ry, rkth_clp_cw, rkth_clp_ch, 0);
+        gfx_setfont(1, "Arial", _f9, 'b');
+        rkth_locked ? gfx_set(0.10, 0.10, 0.12, 1) : rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+        gfx_x = rkth_clp_cx + 5*rkth_scale; gfx_y = _ry + (rkth_clp_ch - _f9) * 0.5;
+        gfx_drawstr(rkth_locked ? "LOCKED" : "FOLLOW");
+      );
+      rkth_pg_on ? (
+        _k = rkth_pg_rowof(rkth_hid);
+        _k >= 0 ? (
+          gfx_set(1, 1, 1, 0.9);
+          gfx_rect(rkth_clp_capx - 3*rkth_scale, rkth_clp_r0 + _k*rkth_clp_pitch - 2*rkth_scale,
+                   rkth_clp_cx + rkth_clp_cw - rkth_clp_capx + 5*rkth_scale, rkth_clp_ch + 4*rkth_scale, 0);
+        );
+        _ry = rkth_clp_w - 2 * (rkth_clp_capx - rkth_clp_x);
+        rkth_setcol(7, 0.34, 0.37, 0.44, 1); gfx_rect(rkth_clp_capx, rkth_pg_hint_y, _ry, max(1, rkth_scale|0));
+        rkth_pg_hint(rkth_hid);
+        gfx_setfont(1, "Arial", _f7);
+        rkth_hid >= 0 ? rkth_setcol(2, 0.85, 0.87, 0.90, 1) : rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        rkth_pg_line(#rkth_h1, rkth_clp_capx, rkth_pg_hint_y + 3*rkth_scale, _ry);
+        rkth_pg_line(#rkth_h2, rkth_clp_capx, rkth_pg_hint_y + 5*rkth_scale + _f7, _ry);
+        gfx_setfont(1, "Arial", _f9, 'b');
+      );
+    );
+    rkth_cl_paint = 0;
+    rkth_overlay_draw();
+    rkth_dd_open ? (
+      gfx_set(0, 0, 0, 0.35); gfx_rect(rkth_dd_x + 2*rkth_scale, rkth_dd_y + 3*rkth_scale, rkth_dd_w, rkth_dd_h);
+      rkth_setcol(1, 0.14, 0.16, 0.20, 1); gfx_rect(rkth_dd_x, rkth_dd_y, rkth_dd_w, rkth_dd_h);
+      rkth_setcol(7, 0.34, 0.37, 0.44, 1); gfx_rect(rkth_dd_x, rkth_dd_y, rkth_dd_w, rkth_dd_h, 0);
+      gfx_setfont(1, "Arial", (RKTH_F_CHIP*rkth_scale)|0, 'b');
+      _k = 0;
+      loop(rkth_dd_vis,
+        _idx = rkth_dd_sc + _k;
+        _ry = rkth_dd_y + 1 + _k * rkth_dd_rh;
+        _idx == rkth_dd_hrow ? (
+          gfx_set(0.10, 0.30, 0.40, 1); gfx_rect(rkth_dd_x + 1, _ry, rkth_dd_w - 2, rkth_dd_rh);
+          gfx_set(0.95, 0.97, 1.0, 1);
+        ) : (
+          _idx == rkth_cl_currow() ? gfx_set(0.30, 0.72, 0.92, 1) : rkth_setcol(3, 0.72, 0.74, 0.78, 1);
+        );
+        rkth_cl_lbl(rkth_dd_kind, _idx);
+        gfx_x = rkth_dd_x + 10*rkth_scale; gfx_y = _ry + 2*rkth_scale; gfx_drawstr(#rkth_ddl);
+        _idx == rkth_cl_currow() ? ( gfx_set(0.30, 0.72, 0.92, 1); gfx_circle(rkth_dd_x + 5*rkth_scale, (_ry + rkth_dd_rh * 0.5) | 0, 2*rkth_scale, 1, 1); );
+        _k += 1;
+      );
+      rkth_dd_n > rkth_dd_vis ? (
+        gfx_set(0.45, 0.70, 0.90, 0.8);
+        gfx_rect(rkth_dd_x + rkth_dd_w - 3*rkth_scale, rkth_dd_y + (rkth_dd_h * rkth_dd_sc / rkth_dd_n) | 0, 2*rkth_scale,
+                 max(6*rkth_scale, (rkth_dd_h * rkth_dd_vis / rkth_dd_n) | 0));
+      );
+      gfx_setfont(0);
+    );
+  );
+);
+rkth_vu_pick = -1;
+rkth_dd_hrow = -1;
+rkth_self_applied = 0;
+rkth_local_off = gmem[RKTH_NAT_ALL] == 1;
+rkth_nat_seen = gmem[RKTH_NAT_GEN];
+rkth_nat_restored = rkth_nat_claimed = 0;
+rkth_nb_pick = -1;
+rkth_nb_ok   = 0;
+rkth_sv_pick = -1;
+rkth_sv_ok   = 0;
+rkth_nu_pick = -1;
+rkth_nu_ok   = 0;
+rkth_ns_pick = -1;
+rkth_ns_ok   = 0;
+rkth_clp_nsrow = -1;
+rkth_nf_pick = -1;
+rkth_nf_ok   = 0;
+rkth_clp_nfrow = -1;
+rkth_nf_wsc  = 0;
+rkth_x0_pick = -1; rkth_x1_pick = -1; rkth_x2_pick = -1; rkth_x3_pick = -1; rkth_x4_pick = -1;
+rkth_x5_pick = -1; rkth_x6_pick = -1; rkth_x7_pick = -1; rkth_x8_pick = -1; rkth_x9_pick = -1;
+rkth_x10_pick = -1; rkth_x11_pick = -1; rkth_x12_pick = -1; rkth_x13_pick = -1;
+rkth_x14_pick = -1; rkth_x15_pick = -1; rkth_x16_pick = -1;
+rkth_x0_ok = 0; rkth_x1_ok = 0; rkth_x2_ok = 0; rkth_x3_ok = 0; rkth_x4_ok = 0;
+rkth_x5_ok = 0; rkth_x6_ok = 0; rkth_x7_ok = 0; rkth_x8_ok = 0; rkth_x9_ok = 0;
+rkth_x10_ok = 0; rkth_x11_ok = 0; rkth_x12_ok = 0; rkth_x13_ok = 0;
+rkth_x14_ok = 0; rkth_x15_ok = 0; rkth_x16_ok = 0;
+rkth_clp_x0row = -1; rkth_clp_x1row = -1; rkth_clp_x2row = -1; rkth_clp_x3row = -1; rkth_clp_x4row = -1;
+rkth_clp_x5row = -1; rkth_clp_x6row = -1; rkth_clp_x7row = -1; rkth_clp_x8row = -1; rkth_clp_x9row = -1;
+rkth_clp_x10row = -1; rkth_clp_x11row = -1; rkth_clp_x12row = -1; rkth_clp_x13row = -1;
+rkth_clp_x14row = -1; rkth_clp_x15row = -1; rkth_clp_x16row = -1;
+rkth_pg = 0; rkth_pg_req = 0; rkth_pg_ok = 0; rkth_pg_on = 0; rkth_pg_look = 1; rkth_hid = -1;
+rkth_pg_float = 0;
+rkth_pg_th = 0; rkth_pg_hh = 0; rkth_pg_ex = 0; rkth_pg_tab_y = 0; rkth_pg_hint_y = 0;
+rkth_pg_nl = 0; rkth_pg_ns = 0; rkth_pg_nm = 0; rkth_pg_nt = 2;
+rkth_x0_pg = 0; rkth_x1_pg = 0; rkth_x2_pg = 0; rkth_x3_pg = 0; rkth_x4_pg = 0;
+rkth_x5_pg = 0; rkth_x6_pg = 0; rkth_x7_pg = 0; rkth_x8_pg = 0; rkth_x9_pg = 0;
+rkth_x10_pg = 0; rkth_x11_pg = 0; rkth_x12_pg = 0; rkth_x13_pg = 0;
+rkth_x14_pg = 0; rkth_x15_pg = 0; rkth_x16_pg = 0;
+rkth_x0_hok = 0; rkth_x1_hok = 0; rkth_x2_hok = 0; rkth_x3_hok = 0; rkth_x4_hok = 0;
+rkth_x5_hok = 0; rkth_x6_hok = 0; rkth_x7_hok = 0; rkth_x8_hok = 0; rkth_x9_hok = 0;
+rkth_x10_hok = 0; rkth_x11_hok = 0; rkth_x12_hok = 0; rkth_x13_hok = 0;
+rkth_x14_hok = 0; rkth_x15_hok = 0; rkth_x16_hok = 0;
+rkth_em_ok = 0;
+rkth_clp_emrow = -1;
+rkth_em_pend = 0;
+rkth_fl_polled = 0; rkth_fl_mode = 0; rkth_fl_ask = -100; rkth_fl_shut = -100; rkth_fl_lift = 0;
+rkth_vu_gen_seen = gmem[GS_THEME_VU_GEN];
+rkth_cl_open = 0;
+rkth_cl_paint = 0;
+rkth_cl_hdr_w = 0;
+rkth_cl_h = 15;

@@ -1,0 +1,54 @@
+@init
+function rkm_run(ch) local(res, d, pd, pr, j, press, now, inside, x, y, target)
+(
+  res = 0;
+  rkm_on && (gfx_ext_flags & 1) ? rkm_close();
+  rkm_on ? (
+    now = time_precise();
+    j = 0; loop(rkm_n, rkm_ry[j] = -1; j += 1; );
+    d = 0; loop(rkm_depth, rkm_layout(d); d += 1; );
+    pd = -1; pr = -1; d = rkm_depth - 1;
+    loop(rkm_depth,
+      pd < 0 && rkm_mx >= rkm_dx[d] && rkm_mx < rkm_dx[d] + rkm_dw[d] && rkm_my >= rkm_dy[d] && rkm_my < rkm_dy[d] + rkm_dh[d] ? (
+        pd = d; j = 0;
+        loop(rkm_n,
+          rkm_par[j] == rkm_dhd[d] && rkm_ry[j] >= 0 && rkm_my >= rkm_ry[j] && rkm_my < rkm_ry[j] + rkm_row_h(j) ? pr = j;
+          j += 1;
+        );
+      );
+      d -= 1;
+    );
+    press = !rkm_just && (rkm_lmbd || rkm_rmbd);
+    rkm_just = 0;
+    !rkm_armed && abs(rkm_mx - rkm_ox) + abs(rkm_my - rkm_oy) > 3 * rkm_s ? rkm_armed = 1;
+    target = -2;
+    pr >= 0 && rkm_kind[pr] == 2 && !(rkm_flag[pr] & 2) ? (
+      !(pd + 1 < rkm_depth && rkm_dhd[pd + 1] == pr) ? target = pr;
+    ) : pr >= 0 && pd + 1 < rkm_depth ? target = -1;
+    target != -2 ? (
+      rkm_htrow !== target * 1000 + pd ? ( rkm_htrow = target * 1000 + pd; rkm_ht = now; );
+      now - rkm_ht >= RKM_DELAY || (press && target >= 0) ? (
+        target >= 0 && pd + 1 < RKM_MAXD ? ( rkm_dhd[pd + 1] = target; rkm_dfirst[pd + 1] = 0; rkm_depth = pd + 2; )
+                                           : rkm_depth = pd + 1;
+        rkm_htrow = -1;
+        j = 0; loop(rkm_n, rkm_ry[j] = -1; j += 1; );
+        d = 0; loop(rkm_depth, rkm_layout(d); d += 1; );
+      );
+    ) : rkm_htrow = -1;
+    press ? (
+      pd < 0 ? res = -1 :
+      rkm_armed && pr >= 0 && rkm_kind[pr] == 0 && !(rkm_flag[pr] & 2) ? res = rkm_id[pr];
+    );
+    pd >= 0 && rkm_whl != 0 && rkm_dscr[pd] ? (
+      rkm_dfirst[pd] = max(0, rkm_dfirst[pd] - sign(rkm_whl) * max(1, abs(rkm_whl) | 0));
+      d = pd; loop(rkm_depth - pd, rkm_layout(d); d += 1; );
+    );
+    ch == 27 && res == 0 ? (
+      rkm_depth > 1 ? ( rkm_depth -= 1; rkm_htrow = rkm_dhd[rkm_depth] * 1000 + rkm_depth - 1; rkm_ht = now + 1000000; )
+                    : res = -1;
+    );
+    res == 0 ? ( d = 0; loop(rkm_depth, rkm_draw(d, d == pd ? pr : -1); d += 1; ); );
+    res != 0 ? rkm_close();
+  );
+  res;
+);

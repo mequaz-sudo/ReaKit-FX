@@ -1,0 +1,134 @@
+EON DISH: THE GUIDE
+
+Dish turns REAPER's mixer into a console. Every track gets a needle, a gain knob and filters at the top and a fader at the
+bottom. Every track adds a little color, the mix bus blends them, and the tracks lean on each other the way they do on a desk.
+
+
+START HERE
+
+1. Save a copy of your song and open the copy.
+2. Open the action list (the ? key) and run "EON Dish - Options window".
+3. Press "Put on".
+
+That is all it takes. REAPER stands still while Dish goes on, about a second for every four tracks. One undo takes it
+off again, and so does the "Take off" button.
+
+For the full console look, pick the theme Dish 7 in Options > Themes. It is REAPER's own Default 7 theme with one
+thing added: mixer strips that are all Dish. In every other theme Dish works beside REAPER's own fader.
+Dish shows where the mixer shows the plugins of a track. If a theme hides that part of the strip, switch it on or make the
+mixer taller.
+
+You need Windows. Install the free js_ReaScriptAPI extension from ReaPack as well: Dish's own windows, the dock, the mouse
+wheel over a strip and the scroll arrows use it. Without it a click on a strip opens REAPER's plugin window.
+
+
+THE OPTIONS WINDOW
+
+It is laid out like the mixer: your tracks side by side, the master at the right. Turn the mouse wheel to move sideways.
+
+Pick the strip at the left. "REAPER's fader stays" puts one thin row under your plugins. "All Dish" puts Dish's fader in
+place of REAPER's fader, pan and buttons, and needs the Dish 7 theme.
+
+Each strip has four marks. The lit one is what Dish makes of that track; click another to change it, then press
+"Update".
+  Track        Dish first (after an instrument), its fader last.
+  Bus          for a folder, or a track that others send to.
+  Master       the console ends on this track instead of REAPER's master.
+  Leave alone  no Dish here, and it stays that way.
+
+The switches:
+  Blank tracks get Dish       a song can start out as a console.
+  Record row at the bottom    record, input, FX and monitor at the foot of the strip instead of the top.
+  Start with the color on     off, and a song sounds as it did until you turn the color on.
+  New tracks get Dish         every track you add to a song with Dish gets it by itself.
+  Sends                       how big the sends are on the faders: full, small or hidden.
+
+"Update" also puts each track's plugins in order: Dish first, the fader last, yours in between. Add plugins anywhere and
+press it.
+
+
+THE SOUND
+
+WARM is the color of one track: at the top as the sound comes in, and again on the fader. Click it to switch it on or off;
+Shift-click any WARM to switch every track at once.
+
+How much color is in a menu. Open the strip's window and click the word with the small arrow beside the name DISH (INPUT or
+FADER): under COLOR stand LOW, MED and HIGH. CLEAN, in the same menu, keeps the color off that track, also when you switch all
+of them at once.
+
+CONSOLE, on the master, is the blending of all tracks. GLUE sets how much they lean on each other: turn it up
+and a loud kick moves the whole mix a little. At OFF the tracks still blend.
+
+To hear what Dish does, press "Turn cold" in the options window, or Shift-click CONSOLE on the master. Everything Dish does to
+the sound goes off and the key says COLD. Press it again and all is back as you set it.
+
+
+THE STRIP
+
+Click an empty part of a strip to open its window, and click again to close it. Every track can have its windows open at once.
+
+Use Dish's fader or REAPER's: they move together, both ways, automation too. A double click on a knob or the fader sets it back.
+In a low mixer the fader becomes a volume knob.
+
+Phase, FX, I/O, automation, mute and solo on the fader work REAPER's own. Which ones show is set in the THEME panel of the
+fader's window. The THEME panel of the master's window sets the meter for every track.
+
+The master shows LOUDNESS and PEAK. Click a number to clear it. They are read where Dish stands, so a limiter after it is not in
+them.
+
+
+SENDS
+
+The dark bar at the top of a fader opens the list of where the track goes. Drag along a row to set its level; 100 % is 0 dB. Ctrl
+is finer, Shift finer still, a double click goes to 100 %.
+
+The three dots open the send's own window: level, pan, mute, mono, phase, channels, before or after the fader, remove. It also
+picks sliders or knobs for every track.
+
+The + makes a new send: pick a track, type to find one, or make a new one. A track that receives sends shows them the same way
+under its needle.
+
+
+THE DOCK
+
+Double click the name DISH at the top left of a Dish window, or run "EON Dish - Dock (open or close)". One tab then follows the
+track you click, top and fader together. PIN keeps it on one track.
+
+
+THE HEADPHONE TRACK
+
+"Headphone track" in the options window makes a track with a copy of every track from before its fader, so your faders do not
+move it. Give it a hardware output of its own; the send levels are its mix. Press the button again to remove it.
+
+
+FROM GAINKIT TO DISH
+
+"EON Dish - Replace GainKit with Dish" turns the GainKits of a song into Dish with everything you set on them. It says which
+ones it left, and why.
+
+
+SHORTCUTS
+
+Everything is an action. Search the action list for "EON Dish" and give any of them a key or a toolbar button.
+
+
+THE HELPER
+
+A small script runs in the background and keeps Dish and REAPER's mixer together. "Put on" starts it, and from then on it starts
+with REAPER; the switch is at the top of the options window. If the faders do not follow each other, or keys are missing from the
+strips, the helper is not running: press Start there.
+
+
+GOOD TO KNOW
+
+Up to four open songs can carry Dish at once.
+Dish adds no delay to the sound.
+Add a plugin to a track with Dish and it moves into its place by itself, between the top and the fader. That move is an undo of
+its own, so taking the plugin off again with undo takes two.
+Record arm and the monitor button are in the record row of an all-Dish strip, and in REAPER's track list as always.
+Taking Dish off puts every track setting it changed back as it was.
+
+
+Dish is free to use in any work: LICENSE-EON-FREE.md, in the plugin's folder. The theme stays under the licence of REAPER's
+Default 7 theme (LGPL).
+EON Audio

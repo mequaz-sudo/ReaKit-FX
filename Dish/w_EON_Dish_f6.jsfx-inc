@@ -1,0 +1,250 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function gk_strip_face_in(sw, sh, live) (
+  live && rk_srf_in() && (gfx_ext_flags & 0x200) ? gfx_ext_flags -= 0x200;
+  emb_widget_active = 0;
+  gk_cur = 0;
+  live && gk_ne_on ? gk_ne_commit();
+  gk_w = sw; gk_h = sh;
+  gk_bg(0, 1, 0.22, 0.24, 0.27); gfx_rect(0, 0, gk_w, gk_h);
+  gk_lv = GK_LONG && gk_h >= gk_w * 1.6 && gk_w >= 56 * ret;
+  gk_ph = gk_lv ? gk_h - floor(gk_w * 1.2 + 0.5) : 0;
+  gk_h -= gk_ph;
+  gk_lvok = gk_long_ok();
+  gk_lay = gk_h < gk_w * 0.55 && gk_h < 75 * ret ? 0 : gk_h < gk_w * 1.45 ? 1 : 2;
+  gk_top = strlen(#gk_dname) > 0 && ct_name_style != 2 && gk_lay > 0
+         ? floor(min(max(gk_w * 0.22, 14 * ret), 24 * ret) + 0.5) : 0;
+  gk_vukey = ct_strip_view == 2 && gk_lay > 0;
+  gk_band = gk_vukey && !ct_key_hide ? floor(min(max(gk_w * 0.2, 13 * ret), 22 * ret) + 0.5) : 0;
+  gk_hh = gk_h - gk_top - gk_band;
+  gk_sfb = (ct_strip_filt || GK_LONG) && gk_lay > 0 && !gk_lv;
+  gk_fbr = gk_sfb ? floor(min(max(gk_w * 0.12, 10 * ret), 16 * ret) + 0.5) : 0;
+  gk_hh -= gk_fbr;
+  gk_g0 = slider7;
+  gk_pl_col > 0 && gk_top == 0 ? ( gk_plus_col(); gfx_rect(0, 0, gk_w, max(1, floor(2 * ret + 0.5))); );
+  frame_wheel != 0 ? ( mx = _srf_hx; my = _srf_hy; );
+  ct_strip_view == 1 ? (
+    gk_vw = 0;
+    gk_lay == 0 ? (
+      gk_dw = 110; gk_dh = 44;
+      gk_kx = 55;  gk_ky = 22;  gk_kr = 16;
+      gk_tx = 79;  gk_ty = 22;  gk_tf = 9;  gk_ta = 0; gk_tdb = 0;
+      gk_mx0 = 3;  gk_my0 = 16; gk_mw = 30; gk_mh = 12; gk_mf = 8;
+      gk_dx = 8;   gk_dy = 7;
+      gk_bx = 101; gk_by = 1;   gk_bs = 8;
+    ) : (
+      gk_dw = 84;  gk_dh = 97;
+      gk_kx = 42;  gk_ky = 40;  gk_kr = 26;
+      gk_tx = 42;  gk_ty = 75;  gk_tf = 10; gk_ta = 1; gk_tdb = 1;
+      gk_mx0 = 24; gk_my0 = 84; gk_mw = 36; gk_mh = 11; gk_mf = 8;
+      gk_dx = 6;   gk_dy = 6;
+      gk_bx = 75;  gk_by = 2;   gk_bs = 7;
+    );
+  ) : ct_strip_view == 2 ? (
+    gk_vukey ? (
+      gk_dw = 100; gk_dh = 78;
+      gk_vx = 1;   gk_vy = 1;   gk_vw = 98; gk_vh = 61.25;
+      gk_kr = 0;   gk_tf = 0;
+      gk_mx0 = 0;  gk_my0 = 0;  gk_mw = 0;  gk_mh = 0;  gk_mf = 0;
+      gk_dx = 7;   gk_dy = 70.5;
+      gk_bx = 90;  gk_by = 67;  gk_bs = 7;
+    ) : (
+      gk_dw = 100; gk_dh = 70;
+      gk_vx = 1;   gk_vy = 1;   gk_vw = 98; gk_vh = 61.25;
+      gk_kr = 0;   gk_tf = 0;
+      gk_mx0 = 3;  gk_my0 = 63; gk_mw = 6;  gk_mh = 6;  gk_mf = 0;
+      gk_dx = 14;  gk_dy = 66;
+      gk_bx = 92;  gk_by = 63;  gk_bs = 7;
+    );
+  ) : gk_lay == 0 ? (
+    gk_dw = 110; gk_dh = 44;
+    gk_vx = 1;   gk_vy = 1;   gk_vw = 66; gk_vh = 42;
+    gk_kx = 88;  gk_ky = 15;  gk_kr = 11;
+    gk_tf = 0;
+    gk_mx0 = 75; gk_my0 = 31; gk_mw = 26; gk_mh = 11; gk_mf = 8;
+    gk_dx = 71;  gk_dy = 5;
+    gk_bx = 102; gk_by = 35;  gk_bs = 7;
+  ) : gk_lay == 1 ? (
+    gk_dw = 84;  gk_dh = 97;
+    gk_vx = 1;   gk_vy = 1;   gk_vw = 82; gk_vh = 49;
+    gk_kx = 42;  gk_ky = 67;  gk_kr = 14;
+    gk_tx = 61;  gk_ty = 67;  gk_tf = 8;  gk_ta = 0; gk_tdb = 0;
+    gk_mx0 = 24; gk_my0 = 84; gk_mw = 36; gk_mh = 11; gk_mf = 8;
+    gk_dx = 10;  gk_dy = 67;
+    gk_bx = 76;  gk_by = 89;  gk_bs = 7;
+  ) : (
+    gk_dw = 100; gk_dh = 180;
+    gk_vx = 2;   gk_vy = 2;   gk_vw = 96; gk_vh = 60;
+    gk_kx = 50;  gk_ky = 102; gk_kr = 24;
+    gk_tx = 50;  gk_ty = 140; gk_tf = 11; gk_ta = 1; gk_tdb = 1;
+    gk_mx0 = 32; gk_my0 = 153; gk_mw = 36; gk_mh = 12; gk_mf = 8;
+    gk_dx = 8;   gk_dy = 76;
+    gk_bx = 2;   gk_by = 170; gk_bs = 8;
+  );
+  gk_s  = min(gk_w / gk_dw, gk_hh / gk_dh);
+  gk_ox = (gk_w - gk_dw * gk_s) * 0.5;
+  gk_oy = ct_strip_view == 2 ? gk_top + gk_band
+                             : gk_top + (gk_hh - gk_dh * gk_s) * 0.5;
+  gk_strims = ct_strip_trims && gk_sp_pair() && ct_strip_view == 0 && gk_lay > 0 && (gk_lay == 1 ? 7 : 9) * gk_s >= 5 * ret;
+  gk_strims && gk_lay == 1 ? ( gk_tf = 0; gk_dx = 12; gk_dy = 89.5; );
+  gk_vw > 0 ? (
+    gk_vu_face(gk_sp_trk());
+    vu_ct.rk_vu_set_readout(0);
+    vu_ct.rk_vu_set_numbers(!ct_strip_nums);
+    gk_fl = ct_strip_view == 0 && gk_lay == 1;
+    vu_ct.rk_vu_set_flat(gk_fl);
+    gk_spair = gk_sp_pair();
+    gk_spair ? (
+      gk_smx = gk_fl ? gk_s : gk_x(gk_vx); gk_smw = gk_fl ? gk_w - 2 * gk_s : gk_vw * gk_s;
+      gk_sgw = (gk_smw - gk_smw * 0.025) * 0.5;
+      vu_ct.rk_vu_draw_side(gk_smx, gk_y(gk_vy), gk_sgw, gk_vh * gk_s, 0, -1, "L", 0);
+      gk_vukey && ct_vu_drag ? gk_face_fill();
+      vu_ct.rk_vu_draw_side(gk_smx + gk_smw - gk_sgw, gk_y(gk_vy), gk_sgw, gk_vh * gk_s, 0, -1, "R", 1);
+      gk_vukey && ct_vu_drag ? gk_face_fill();
+    ) : (
+      gk_fl ? vu_ct.rk_vu_draw(gk_s, gk_y(gk_vy), gk_w - 2 * gk_s, gk_vh * gk_s, 0, -1, "")
+            : vu_ct.rk_vu_draw(gk_x(gk_vx), gk_y(gk_vy), gk_vw * gk_s, gk_vh * gk_s, 0, -1, "");
+      gk_vukey && ct_vu_drag ? gk_face_fill();
+    );
+    !ct_vu_drag ? gk_mdrag = 0;
+    gk_mrx = gk_fl ? gk_s : gk_x(gk_vx); gk_mrw = gk_fl ? gk_w - 2 * gk_s : gk_vw * gk_s;
+    gk_mhov = ct_vu_drag && mx >= gk_mrx && mx < gk_mrx + gk_mrw && my >= gk_y(gk_vy) && my < gk_y(gk_vy) + gk_vh * gk_s;
+    gk_mhov ? ( emb_widget_active = 1; gk_cur = 32645; );
+    gk_mhov && rmb_down ? ( gk_gain_set(0); rmb_down = 0; );
+    gk_mhov && lmb_down ? (
+      timer - gk_mclk < RK_DBLCLICK_T ? ( gk_gain_set(0); gk_mdrag = 0; gk_mclk = 0; )
+                                      : ( gk_mdrag = 1; gk_mdy = my; gk_mclk = timer; gk_gflash = timer; );
+      lmb_down = 0;
+    );
+    gk_mdrag ? (
+      LMB ? (
+        emb_widget_active = 1; gk_cur = 32645;
+        gk_gain_set(slider7 + (gk_mdy - my) * 48 / (CTRL ? 1000 : SHIFT ? 4000 : 100));
+        gk_mdy = my;
+      ) : gk_mdrag = 0;
+    );
+    gk_mhov && frame_wheel != 0 ? (
+      gk_gain_set(slider7 + frame_wheel * 48 * (CTRL ? 0.005 : SHIFT ? 0.002 : 0.02));
+      frame_wheel = 0;
+    );
+    !gk_spair ? gk_vu_corner();
+  );
+  gk_kr > 0 ? (
+    gk_kcx = gk_x(gk_kx); gk_kcy = gk_y(gk_ky); gk_krp = gk_kr * gk_s;
+    m = km + 6 * KS;
+    nv = ssl_knob_interact(m, gk_kcx, gk_kcy, gk_krp, slider7, -24, 24, 0, 0);
+    emb_widget_active |= m[6];
+    nv != slider7 ? ( slider7 = nv; dsw_say(slider7); atomic_set(dsp_dirty, 1); );
+    gk_ink(3, 1, 0.50, 0.53, 0.58);
+    gk_legend(gk_kcx, gk_kcy, gk_krp);
+    rk_knob_draw(sk_kp, gk_kcx, gk_kcy, gk_krp, slider7, -24, 24, 1, m[0], dsf_kr, dsf_kg, dsf_kb, 0, _th_bg_r, _th_bg_g, _th_bg_b);
+    emb_widget_active |= dsf_strip_lamp(live);
+  );
+  gk_strims ? (
+    gk_trp = (gk_lay == 1 ? 7 : 9) * gk_s;
+    gk_tdx = gk_lay == 1 ? 28 : 39;
+    gk_strim(km + 2 * KS, gk_x(gk_kx - gk_tdx), gk_kcy, gk_trp, 0);
+    gk_strim(km + 3 * KS, gk_x(gk_kx + gk_tdx), gk_kcy, gk_trp, 1);
+    gk_tf == 0 && (km[6 * KS + 1] || slider7 != gk_g0) ? ( gk_gain_str(1); strcpy(#gk_kv, #gk_gv); gk_kv_t = timer; );
+  );
+  gk_tfp = floor(gk_tf * gk_s);
+  gk_tfp >= 6 * ret ? (
+    rkth_font(1, gk_tfp, gk_wt(gk_tfp));
+    gk_ink(2, 1, 0.85, 0.88, 0.90);
+    gk_gain_str(gk_tdb);
+    gfx_measurestr(#gk_gv, tw, th);
+    gfx_x = gk_ta ? gk_x(gk_tx) - tw * 0.5 : gk_x(gk_tx);
+    gfx_y = gk_y(gk_ty) - th * 0.5;
+    gfx_drawstr(#gk_gv);
+  );
+  gk_sfb ? (
+    gk_fbm = max(5 * ret, floor(gk_w * 0.09));
+    gk_fb_ytop = gk_h - gk_fbr;
+    gk_ltw = gk_lvok ? max(8 * ret, floor(gk_fbr * 0.9)) : 0;
+    gk_ltw > 0 ? emb_widget_active |= gk_lv_tab(gk_w - max(2 * ret, floor(gk_fbm * 0.5)) - gk_ltw,
+                                                gk_h - (gk_fbr + gk_ltw) * 0.5, gk_ltw, !GK_LONG);
+    emb_widget_active |= gk_fbar(gk_fbm, gk_w - gk_fbm - (gk_ltw > 0 ? gk_ltw + 6 * ret : 0), gk_h - gk_fbr * 0.5,
+                                 max(2 * ret, floor(gk_fbr * 0.25)), max(4 * ret, floor(gk_fbr * 0.38)),
+                                 max(2 * ret, floor(gk_fbr * 0.19)), 20, 20000, 1);
+    gk_fb_ytop = -1000000;
+  );
+  gk_lv ? emb_widget_active |= gk_plate(0, gk_h, gk_w, gk_ph);
+  gk_kv_on = gk_kv_t > 0 && timer - gk_kv_t < 1.0;
+  ct_key_hide ? (
+    slider12 == 1 ? (
+      gfx_set(0.00, 0.70, 0.85, 1);
+      gk_vukey ? gfx_circle(gk_x(gk_dx + 7), gk_y(gk_dy), max(1.5, 2 * gk_s), 1, 1)
+               : gfx_circle(gk_x(gk_mx0 + gk_mw * 0.5), gk_y(gk_my0 + gk_mh * 0.5), max(1.5, 2 * gk_s), 1, 1);
+    );
+  ) : gk_vukey ? (
+    gk_kw = floor(gk_w * 0.44); gk_kh = floor(gk_band * 0.72);
+    gk_kf = floor(min(gk_kh * 0.68, gk_w * 0.095));
+    gk_kf >= 6 * ret ? (
+      emb_widget_active |= gk_mono_btn(bm + 6 * BS, floor((gk_w - gk_kw) * 0.5), gk_top + floor((gk_band - gk_kh) * 0.5),
+                                       gk_kw, gk_kh, gk_kf);
+    ) : slider12 == 1 ? (
+      gfx_set(0.00, 0.70, 0.85, 1);
+      gfx_circle(gk_w * 0.5, gk_top + gk_band * 0.5, max(1.5, 2 * gk_s), 1, 1);
+    );
+  ) : floor(gk_mf * gk_s) >= 6 * ret ? (
+    emb_widget_active |= gk_mono_btn(bm + 6 * BS, gk_x(gk_mx0), gk_y(gk_my0),
+                                     gk_mw * gk_s, gk_mh * gk_s, floor(gk_mf * gk_s));
+  ) : slider12 == 1 ? (
+    gfx_set(0.00, 0.70, 0.85, 1);
+    gfx_circle(gk_x(gk_mx0 + gk_mw * 0.5), gk_y(gk_my0 + gk_mh * 0.5), max(1.5, 2 * gk_s), 1, 1);
+  );
+  gk_legacy_strip() ? (
+    gfx_set(0.91, 0.66, 0.16, 1);
+    gfx_circle(gk_x(gk_dx), gk_y(gk_dy), max(2, 2.5 * gk_s), 1, 1);
+  );
+  gk_bsp = gk_bs * gk_s;
+  gk_bcx = gk_x(gk_bx) + gk_bsp * 0.5; gk_bcy = gk_y(gk_by) + gk_bsp * 0.5;
+  (mx - gk_bcx) * (mx - gk_bcx) + (my - gk_bcy) * (my - gk_bcy) <= (gk_bsp * 0.5 + 2) * (gk_bsp * 0.5 + 2) ? emb_widget_active = 1;
+  rk_link_draw_badge(gk_x(gk_bx), gk_y(gk_by), gk_bsp, 0.00, 0.70, 0.85, mx, my, lmb_down);
+  live ? rk_link_on_gfx_change();
+  gk_top > 0 ? gk_name_row(gk_top, 0);
+  ct_strip_view == 2 && (ct_val_mode == 1 || timer - gk_gflash < 1.5) ? (
+    gk_vukey ? gk_gain_strip(gk_y(63), gk_y(78)) : gk_gain_strip(gk_y(70), gk_h - gk_s);
+  );
+  live ? dsw_click();
+  live && ((mx >= 0 && mx < gk_w && my >= 0 && my < gk_h + gk_ph) || gk_mdrag) ? gfx_setcursor(gk_cur > 0 ? gk_cur : 32512);
+);
+function gk_kc_word(i) (
+  i == 0 ? "THEME" : i == 1 ? "TRACK" : i == 2 ? "ORANGE" : i == 3 ? "RED" : i == 4 ? "YELLOW" : i == 5 ? "GREEN" :
+  i == 6 ? "TEAL" : i == 7 ? "BLUE" : i == 8 ? "PURPLE" : i == 9 ? "PINK" : i == 10 ? "CREAM" : i == 11 ? "GREY" : "BLACK";
+);
+function gk_kc_rgb(i) local(c) (
+  i == 1 && gk_pl_col > 0 ? (
+    c = gk_pl_col - 1; gk_kc_r = floor(c / 65536) / 255; gk_kc_g = (floor(c / 256) % 256) / 255; gk_kc_b = (c % 256) / 255;
+  ) : i == 2  ? ( gk_kc_r = 0.90; gk_kc_g = 0.35; gk_kc_b = 0.15; )
+    : i == 3  ? ( gk_kc_r = 0.84; gk_kc_g = 0.16; gk_kc_b = 0.16; )
+    : i == 4  ? ( gk_kc_r = 0.95; gk_kc_g = 0.78; gk_kc_b = 0.18; )
+    : i == 5  ? ( gk_kc_r = 0.30; gk_kc_g = 0.70; gk_kc_b = 0.30; )
+    : i == 6  ? ( gk_kc_r = 0.10; gk_kc_g = 0.64; gk_kc_b = 0.64; )
+    : i == 7  ? ( gk_kc_r = 0.20; gk_kc_g = 0.45; gk_kc_b = 0.90; )
+    : i == 8  ? ( gk_kc_r = 0.56; gk_kc_g = 0.36; gk_kc_b = 0.86; )
+    : i == 9  ? ( gk_kc_r = 0.92; gk_kc_g = 0.42; gk_kc_b = 0.65; )
+    : i == 10 ? ( gk_kc_r = 0.93; gk_kc_g = 0.89; gk_kc_b = 0.78; )
+    : i == 11 ? ( gk_kc_r = 0.55; gk_kc_g = 0.57; gk_kc_b = 0.60; )
+    : i == 12 ? ( gk_kc_r = 0.13; gk_kc_g = 0.13; gk_kc_b = 0.14; )
+    : ( gk_kc_r = gk_kc_tr; gk_kc_g = gk_kc_tg; gk_kc_b = gk_kc_tb; );
+);
+function gk_kc_set(i) ( gk_kc_rgb(i); knb_o_r = gk_kc_r; knb_o_g = gk_kc_g; knb_o_b = gk_kc_b; );
+function gk_kc_pick(i) (
+  i = min(max(i | 0, 0), GK_KC_N - 1);
+  i != ct_knob_col ? ( ct_knob_col = i; dsw_say(ct_knob_col); );
+  gk_kc_set(ct_knob_col);
+);
+function gk_kc_at(x, y) local(c, r, i) (
+  i = -1;
+  (gk_kc_vis || gk_kc_was) && x >= gk_kc_x0 && y >= gk_kc_y0 ? (
+    c = floor((x - gk_kc_x0) / (gk_kc_s + gk_kc_gp)); r = floor((y - gk_kc_y0) / (gk_kc_s + gk_kc_gp)); i = r * gk_kc_pr + c;
+    c >= gk_kc_pr || i >= GK_KC_N || x - gk_kc_x0 - c * (gk_kc_s + gk_kc_gp) >= gk_kc_s
+      || y - gk_kc_y0 - r * (gk_kc_s + gk_kc_gp) >= gk_kc_s ? i = -1;
+  );
+  i;
+);
+function gk_kc_pk(slot, r, g, b) (
+  rkth_setcol(slot, r, g, b, 1);
+  floor(gfx_r * 255 + 0.5) * 65536 + floor(gfx_g * 255 + 0.5) * 256 + floor(gfx_b * 255 + 0.5);
+);

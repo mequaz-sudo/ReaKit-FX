@@ -1,0 +1,75 @@
+@init
+function sp_knob_draw(cx, cy, r, value, vmin, vmax, ht, is_sym, cr, cg, cb, bgr, bgg, bgb)
+local(kr, kg, kb, heat, anc, margin, w, inner, inner_pulse, arc_fill, knob_rad,
+      kas, a_lo, a_hi, a_ctr, a_val, arc_steps, ir, i, rr, polar, xo_, yo_,
+      nthick, steps, s, off_x, off_y, bg_luma, ring, glow_a, j,
+      ex_, ey_, rw_, a_full, _vn)
+(
+  _vn = (value - vmin) / max(vmax - vmin, 0.0001);
+  anc = is_sym ? (is_sym < 1 ? is_sym : 0.5) : 0;
+  heat = is_sym ? min(1, abs(_vn - anc) / max(max(anc, 1 - anc), 0.0001)) : _vn;
+  kr = cr * lerp(0.55, 1.0, heat);
+  kg = cg * lerp(0.55, 1.0, heat);
+  kb = cb * lerp(0.55, 1.0, heat);
+  kr += (1 - kr) * 0.25 * ht;
+  kg += (1 - kg) * 0.25 * ht;
+  kb += (1 - kb) * 0.25 * ht;
+  margin = r * 12 / 55;
+  w = r * 18 / 55;
+  arc_fill = 3;
+  knob_rad = 0.6;
+  kas = -tau * (1 + knob_rad / 2);
+  inner = r - w - margin;
+  inner_pulse = lerp(0, 2, ht);
+  a_val = _vn * tau * knob_rad + kas;
+  a_ctr = anc * tau * knob_rad + kas;
+  is_sym ? (
+    a_lo = min(a_ctr, a_val); a_hi = max(a_ctr, a_val);
+  ) : (
+    a_lo = kas; a_hi = a_val;
+  );
+  arc_steps = (w * arc_fill) | 0;
+  rw_ = r - w;
+  a_full = tau * knob_rad + kas;
+  gfx_set(cr * 0.15, cg * 0.15, cb * 0.15, 0.8);
+  i = 0;
+  while (i < arc_steps) (
+    gfx_arc(cx, cy, rw_ + i / arc_fill, kas, a_full);
+    i += 1;
+  );
+  gfx_set(kr, kg, kb, 1);
+  i = 0;
+  while (i < arc_steps) (
+    gfx_arc(cx, cy, rw_ + i / arc_fill, a_lo, a_hi);
+    i += 1;
+  );
+  glow_a = lerp(0.05, 0.22, max(heat * 0.8, ht));
+  j = 1;
+  loop(4,
+    gfx_set(kr, kg, kb, glow_a * (1 - j * 0.22));
+    gfx_arc(cx, cy, r + j, a_lo, a_hi, 1);
+    j += 1;
+  );
+  bg_luma = 0.299 * bgr + 0.587 * bgg + 0.114 * bgb;
+  ring = bg_luma > 0.5 ? 0.22 : 0.8;
+  ir = inner + inner_pulse;
+  gfx_set(ring, ring, ring, 1);
+  gfx_circle(cx, cy, ir, 0, 1);
+  gfx_circle(cx, cy, ir - 0.5, 0, 1);
+  gfx_circle(cx, cy, ir - 1, 0, 1);
+  polar = (_vn * 1.01) * tau * knob_rad + kas;
+  xo_ = sin(polar + tau / 2) * -1;
+  yo_ = cos(polar + tau / 2);
+  gfx_set(kr, kg, kb, 1);
+  nthick = r * 0.15;
+  steps = max(6, 2 * ceil(nthick * 1.5));
+  ex_ = xo_ * (ir - 1);
+  ey_ = yo_ * (ir - 1);
+  s = -steps / 2;
+  while (s <= steps / 2) (
+    off_x = s / steps * yo_ * nthick;
+    off_y = -s / steps * xo_ * nthick;
+    gfx_line(cx + off_x, cy + off_y, cx + off_x + ex_, cy + off_y + ey_);
+    s += 1;
+  );
+);

@@ -1,0 +1,230 @@
+@init
+function rk_link_draw_menu(menu_x, menu_y, sc, ar, ag, ab, _mx, _my, _lmb)
+  local(mw, mh, pad, rr, gap, i, cell_w, cell_x, cell_y, use_l, use_r, a,
+        hov, g, changed, tw, th, pill_w, pill_h, pill_x,
+        pill_gap, ps_y, py, inside, off_w, off_h, off_x, off_y,
+        grp_y, grp2_y, title_font, font_sz, base, stamp, dot_r)
+(
+  (gfx_ext_flags & 1) ? ( changed = 0; ) : (
+  changed = 0;
+  use_l = rk_link_gate_on ? rk_link_raw_lmb : _lmb;
+  use_r = rk_link_gate_on ? rk_link_raw_rmb : rmb_down;
+  rk_menu_open ? (
+    rk_menu_anim = min(rk_menu_anim + (rk_link_dt > 0 ? rk_link_dt : 1/60) * 8, 1);
+  ) : (
+    rk_menu_anim = max(rk_menu_anim - (rk_link_dt > 0 ? rk_link_dt : 1/60) * 8, 0);
+  );
+  rk_menu_open || rk_menu_anim > 0.02 ? (
+    a = rk_menu_anim;
+    mw = floor(216 * sc);
+    mh = floor((118 + rk_menu_more) * sc);
+    pad = floor(8 * sc);
+    rr = floor(4 * sc);
+    gap = max(1, floor(sc));
+    font_sz = max(8, floor(10 * sc));
+    title_font = max(7, floor(8 * sc));
+    rk_menu_from_badge ? (
+      menu_x = rk_badge_menu_x - mw + floor(10 * sc);
+      menu_y = rk_badge_menu_y;
+    );
+    menu_x = min(menu_x, gfx_w - mw - 4);
+    menu_x = max(menu_x, 4);
+    menu_y = min(menu_y, gfx_h - mh - 4);
+    menu_y = max(menu_y, 4);
+    menu_y -= floor((1 - a) * 4 * sc);
+    rk_menu_px = menu_x; rk_menu_py = menu_y; rk_menu_pw = mw;
+    inside = (_mx >= menu_x && _mx <= menu_x + mw &&
+              _my >= menu_y && _my <= menu_y + mh);
+    rk_menu_just_opened ? (
+      rk_menu_just_opened = 0;
+    ) : (
+      (use_l || use_r) && !inside && rk_menu_open ? (
+        rk_menu_open = 0;
+        rk_menu_from_badge = 0;
+      );
+    );
+    gfx_set(0, 0, 0, 0.45 * a);
+    rk_link_fill_rrect(menu_x + 2, menu_y + 2, mw, mh, rr);
+    gfx_set(0.05, 0.05, 0.07, 0.96 * a);
+    rk_link_fill_rrect(menu_x, menu_y, mw, mh, rr);
+    g = slider(rk_link_group_slider) | 0;
+    g >= 1 ? (
+      rk_link_group_color(g);
+      gfx_set(rk_gc_r * 0.45, rk_gc_g * 0.45, rk_gc_b * 0.45, 0.7 * a);
+    ) : (
+      gfx_set(ar * 0.4, ag * 0.4, ab * 0.4, 0.6 * a);
+    );
+    gfx_roundrect(menu_x, menu_y, mw - 1, mh - 1, rr, 1);
+    gfx_set(0.55, 0.55, 0.58, a);
+    gfx_setfont(1, "Arial", title_font, 'b');
+    gfx_x = menu_x + pad; gfx_y = menu_y + pad;
+    gfx_drawstr("LINK GROUP");
+    off_w = floor(30 * sc); off_h = floor(16 * sc);
+    off_x = menu_x + mw - pad - off_w;
+    off_y = menu_y + floor(6 * sc);
+    hov = (_mx >= off_x && _mx < off_x + off_w &&
+           _my >= off_y && _my < off_y + off_h);
+    g == 0 ? (
+      gfx_set(0.28, 0.28, 0.30, 0.9 * a);
+      rk_link_fill_rrect(off_x, off_y, off_w, off_h, floor(3 * sc));
+      gfx_set(0.80, 0.80, 0.82, a);
+    ) : hov ? (
+      gfx_set(0.18, 0.18, 0.22, 0.6 * a);
+      rk_link_fill_rrect(off_x, off_y, off_w, off_h, floor(3 * sc));
+      gfx_set(0.65, 0.65, 0.68, a);
+    ) : (
+      gfx_set(0.11, 0.11, 0.14, 0.6 * a);
+      rk_link_fill_rrect(off_x, off_y, off_w, off_h, floor(3 * sc));
+      gfx_set(0.42, 0.42, 0.45, a);
+    );
+    gfx_measurestr("OFF", tw, th);
+    gfx_x = off_x + (off_w - tw) / 2;
+    gfx_y = off_y + (off_h - th) / 2;
+    gfx_drawstr("OFF");
+    use_l && hov && rk_menu_open && g != 0 ? (
+      slider(rk_link_group_slider) = 0;
+      slider_automate(slider(rk_link_group_slider));
+      changed |= 1;
+    );
+    cell_w = floor(24 * sc);
+    grp_y  = menu_y + floor(30 * sc);
+    grp2_y = menu_y + floor(55 * sc);
+    dot_r  = max(1, floor(2 * sc));
+    gfx_setfont(1, "Arial", font_sz, font_sz >= 10 ? 'b' : 0);
+    i = 1;
+    loop(16,
+      cell_x = menu_x + pad + ((i - 1) % 8) * (cell_w + gap);
+      cell_y = i <= 8 ? grp_y : grp2_y;
+      hov = (_mx >= cell_x && _mx < cell_x + cell_w &&
+             _my >= cell_y && _my < cell_y + cell_w);
+      rk_link_group_color(i);
+      g == i ? (
+        gfx_set(rk_gc_r * 0.22, rk_gc_g * 0.22, rk_gc_b * 0.22, 0.95 * a);
+        gfx_rect(cell_x, cell_y, cell_w, cell_w);
+        gfx_set(rk_gc_r, rk_gc_g, rk_gc_b, 0.90 * a);
+        gfx_rect(cell_x, cell_y, 2, cell_w);
+        gfx_set(rk_gc_r, rk_gc_g, rk_gc_b, a);
+      ) : hov ? (
+        gfx_set(rk_gc_r * 0.10, rk_gc_g * 0.10, rk_gc_b * 0.10, 0.70 * a);
+        gfx_rect(cell_x, cell_y, cell_w, cell_w);
+        gfx_set(rk_gc_r * 0.70, rk_gc_g * 0.70, rk_gc_b * 0.70, a);
+      ) : (
+        gfx_set(rk_gc_r * 0.55, rk_gc_g * 0.55, rk_gc_b * 0.55, a);
+      );
+      sprintf(#rk_cell_num, "%d", i);
+      gfx_measurestr(#rk_cell_num, tw, th);
+      gfx_x = cell_x + (cell_w - tw) / 2;
+      gfx_y = cell_y + (cell_w - th) / 2;
+      gfx_drawstr(#rk_cell_num);
+      stamp = gmem[rk_link_base + (i - 1) * rk_link_blk + rk_link_blk - 1];
+      stamp > 0 && time_precise() - stamp < 1.5 ? (
+        gfx_set(rk_gc_r, rk_gc_g, rk_gc_b, 0.9 * a);
+        gfx_circle(cell_x + cell_w - dot_r - 3, cell_y + dot_r + 3, dot_r, 1, 1);
+      );
+      use_l && hov && rk_menu_open && g != i ? (
+        slider(rk_link_group_slider) = i;
+        slider_automate(slider(rk_link_group_slider));
+        rk_link_join_group();
+        changed |= 1;
+      );
+      i += 1;
+    );
+    gfx_set(0.22, 0.22, 0.25, 0.5 * a);
+    gfx_line(menu_x + pad, menu_y + floor(85 * sc),
+             menu_x + mw - pad, menu_y + floor(85 * sc));
+    ps_y = menu_y + floor(90 * sc);
+    gfx_set(0.50, 0.50, 0.53, a);
+    gfx_setfont(1, "Arial", title_font, 'b');
+    gfx_x = menu_x + pad; gfx_y = ps_y;
+    gfx_drawstr("ACTIVE");
+    pill_h = floor(18 * sc);
+    pill_w = floor(44 * sc);
+    pill_gap = floor(5 * sc);
+    pill_x = menu_x + floor(48 * sc);
+    py = ps_y - floor(2 * sc);
+    rr = floor(3 * sc);
+    gfx_setfont(1, "Arial", max(7, floor(9 * sc)), 'b');
+    hov = (_mx >= pill_x && _mx < pill_x + pill_w &&
+           _my >= py && _my < py + pill_h);
+    rk_ps_en_play ? (
+      gfx_set(ar * 0.30, ag * 0.30, ab * 0.30, 0.9 * a);
+      rk_link_fill_rrect(pill_x, py, pill_w, pill_h, rr);
+      gfx_set(ar, ag, ab, a);
+    ) : (
+      hov ? gfx_set(0.20, 0.20, 0.24, 0.6 * a) : gfx_set(0.14, 0.14, 0.18, 0.5 * a);
+      rk_link_fill_rrect(pill_x, py, pill_w, pill_h, rr);
+      gfx_set(0.40, 0.40, 0.42, a);
+    );
+    gfx_measurestr("PLAY", tw, th);
+    gfx_x = pill_x + (pill_w - tw) / 2;
+    gfx_y = py + (pill_h - th) / 2;
+    gfx_drawstr("PLAY");
+    use_l && hov && rk_menu_open ? (
+      rk_ps_en_play = !rk_ps_en_play;
+      g = slider(rk_link_group_slider) | 0;
+      g >= 1 && g <= 16 ? (
+        base = rk_link_base + (g - 1) * rk_link_blk;
+        gmem[base + 34] = rk_ps_en_play;
+        gmem[base + 37] += 1;
+        rk_link_last_ps_counter = gmem[base + 37];
+      );
+      changed |= 2;
+    );
+    pill_x += pill_w + pill_gap;
+    hov = (_mx >= pill_x && _mx < pill_x + pill_w &&
+           _my >= py && _my < py + pill_h);
+    rk_ps_en_rec ? (
+      gfx_set(0.70, 0.12, 0.10, 0.9 * a);
+      rk_link_fill_rrect(pill_x, py, pill_w, pill_h, rr);
+      gfx_set(1.0, 0.30, 0.25, a);
+    ) : (
+      hov ? gfx_set(0.20, 0.20, 0.24, 0.6 * a) : gfx_set(0.14, 0.14, 0.18, 0.5 * a);
+      rk_link_fill_rrect(pill_x, py, pill_w, pill_h, rr);
+      gfx_set(0.40, 0.40, 0.42, a);
+    );
+    gfx_measurestr("REC", tw, th);
+    gfx_x = pill_x + (pill_w - tw) / 2;
+    gfx_y = py + (pill_h - th) / 2;
+    gfx_drawstr("REC");
+    use_l && hov && rk_menu_open ? (
+      rk_ps_en_rec = !rk_ps_en_rec;
+      g = slider(rk_link_group_slider) | 0;
+      g >= 1 && g <= 16 ? (
+        base = rk_link_base + (g - 1) * rk_link_blk;
+        gmem[base + 35] = rk_ps_en_rec;
+        gmem[base + 37] += 1;
+        rk_link_last_ps_counter = gmem[base + 37];
+      );
+      changed |= 2;
+    );
+    pill_x += pill_w + pill_gap;
+    hov = (_mx >= pill_x && _mx < pill_x + pill_w &&
+           _my >= py && _my < py + pill_h);
+    rk_ps_en_stop ? (
+      gfx_set(ar * 0.30, ag * 0.30, ab * 0.30, 0.9 * a);
+      rk_link_fill_rrect(pill_x, py, pill_w, pill_h, rr);
+      gfx_set(ar, ag, ab, a);
+    ) : (
+      hov ? gfx_set(0.20, 0.20, 0.24, 0.6 * a) : gfx_set(0.14, 0.14, 0.18, 0.5 * a);
+      rk_link_fill_rrect(pill_x, py, pill_w, pill_h, rr);
+      gfx_set(0.40, 0.40, 0.42, a);
+    );
+    gfx_measurestr("STOP", tw, th);
+    gfx_x = pill_x + (pill_w - tw) / 2;
+    gfx_y = py + (pill_h - th) / 2;
+    gfx_drawstr("STOP");
+    use_l && hov && rk_menu_open ? (
+      rk_ps_en_stop = !rk_ps_en_stop;
+      g = slider(rk_link_group_slider) | 0;
+      g >= 1 && g <= 16 ? (
+        base = rk_link_base + (g - 1) * rk_link_blk;
+        gmem[base + 36] = rk_ps_en_stop;
+        gmem[base + 37] += 1;
+        rk_link_last_ps_counter = gmem[base + 37];
+      );
+      changed |= 2;
+    );
+  );
+  );
+  changed;
+);

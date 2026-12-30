@@ -1,0 +1,98 @@
+@init
+function encoder_draw(cx, cy, radius, value, vmin, vmax, hover_t, cr, cg, cb)
+local(ht, t, pos, i, a, b, wr, k, r0, r1, w, SW)
+(
+  ht = hover_t * hover_t;
+  t = min(max((value - vmin) / (vmax - vmin), 0), 1);
+  SW = 140 * $pi / 180;
+  wr = radius * 1.38;
+  r0 = radius * 1.02; r1 = radius * 1.31; w = max(1.2, radius * 0.11);
+  pos = t * 12;
+  gfx_set(0, 0, 0, 0.38); gfx_circle(cx, cy, wr, 1, 1);
+  gfx_set(0, 0, 0, 0.55); gfx_circle(cx, cy, wr, 0, 1);
+  i = 0;
+  loop(13,
+    a = -SW + i * (2 * SW / 12);
+    b = min(max(pos - i + 1, 0), 1);
+    gfx_set(cr * 0.20, cg * 0.20, cb * 0.20, 1);
+    rk_kn_pill(cx, cy, a, r0, r1, w);
+    b > 0.02 ? (
+      gfx_set(cr, cg, cb, 0.10 * b);
+      gfx_circle(cx + sin(a) * (r0 + r1) * 0.5, cy - cos(a) * (r0 + r1) * 0.5, (r1 - r0) * 0.80, 1, 1);
+      gfx_set(cr, cg, cb, 0.14 * b);
+      gfx_circle(cx + sin(a) * (r0 + r1) * 0.5, cy - cos(a) * (r0 + r1) * 0.5, (r1 - r0) * 0.55, 1, 1);
+      gfx_set(cr * 0.20 + (min(cr * 0.45 + 0.55, 1) - cr * 0.20) * b,
+              cg * 0.20 + (min(cg * 0.45 + 0.55, 1) - cg * 0.20) * b,
+              cb * 0.20 + (min(cb * 0.45 + 0.55, 1) - cb * 0.20) * b, 1);
+      rk_kn_pill(cx, cy, a, r0, r1, w);
+    );
+    i += 1;
+  );
+  k = radius * 0.73 * (1 + 0.06 * ht);
+  rk_lt();
+  rk_lt_shadow(cx, cy, k * 0.05, k * 0.09, k, 0.35, 1);
+  gfx_set(0.08, 0.08, 0.08, 1); gfx_circle(cx, cy, k, 1, 1);
+  rk_lt_vdisc(cx, cy, k * 0.85, 0.52, 0.52, 0.52, 0.10, 0.10, 0.10);
+  gfx_set(0.29 + 0.04 * ht, 0.29 + 0.04 * ht, 0.29 + 0.04 * ht, 1); gfx_circle(cx, cy, k * 0.55, 1, 1);
+  gfx_set(0.05, 0.05, 0.05, 1); gfx_circle(cx, cy, k, 0, 1);
+);
+function mpc_knob_draw(cx, cy, radius, value, vmin, vmax, is_sym, hover_t,
+                        cr, cg, cb, bgr, bgg, bgb)
+local(ht, scale, voffset, val_deg, val_rad, bevel_r, cap_r, dome_r,
+      ind_x1, ind_y1, ind_x2, ind_y2, n_passes, i, RAD130_, start_rad,
+      arc_step, rr, glow_a)
+(
+  ht = pow(hover_t, 2);
+  RAD130_ = 130 * $pi / 180;
+  scale    = 260 / (vmax - vmin);
+  voffset  = -vmin * 260 / (vmax - vmin) - 130;
+  val_deg  = value * scale + voffset;
+  val_rad  = val_deg * $pi / 180;
+  n_passes = max(2, floor(radius / 6));
+  gfx_set(bgr, bgg, bgb, 1);
+  i = 0; loop(n_passes,
+    gfx_arc(cx, cy, radius - i * 0.6, -RAD130_, RAD130_, 1);
+    i += 1;
+  );
+  gfx_set(cr, cg, cb, lerp(0.75, 1.0, ht));
+  start_rad = is_sym ? (is_sym < 1 ? (is_sym * 2 - 1) * RAD130_ : 0) : -RAD130_;
+  i = 0; loop(n_passes,
+    gfx_arc(cx, cy, radius - i * 0.6, start_rad, val_rad, 1);
+    i += 1;
+  );
+  bevel_r = radius * 0.80;
+  gfx_set(0.10, 0.10, 0.11, 1);
+  gfx_circle(cx, cy, bevel_r, 1);
+  gfx_set(lerp(0.28, 0.38, ht), lerp(0.28, 0.38, ht), lerp(0.30, 0.40, ht), 1);
+  gfx_circle(cx, cy, bevel_r, 0);
+  gfx_circle(cx, cy, bevel_r - 0.5, 0);
+  cap_r  = bevel_r * 0.82;
+  dome_r = cap_r  * 0.60;
+  gfx_set(lerp(cr*0.35, cr*0.50, ht), lerp(cg*0.35, cg*0.50, ht), lerp(cb*0.35, cb*0.50, ht), 1);
+  gfx_circle(cx, cy, cap_r, 1);
+  rk_lt();
+  rk_lt_turn(-cap_r * 0.18, -cap_r * 0.18);
+  gfx_set(rk_lt_mix(lerp(cr*0.35, cr*0.50, ht), lerp(cr*0.65, cr*0.85, ht)),
+          rk_lt_mix(lerp(cg*0.35, cg*0.50, ht), lerp(cg*0.65, cg*0.85, ht)),
+          rk_lt_mix(lerp(cb*0.35, cb*0.50, ht), lerp(cb*0.65, cb*0.85, ht)), 1);
+  gfx_circle(cx + rk_lt_x, cy + rk_lt_y, dome_r, 1);
+  rk_lt_turn(cap_r * 0.08, cap_r * 0.08);
+  gfx_set(cr*0.12, cg*0.12, cb*0.12, 1);
+  gfx_circle(cx + rk_lt_x, cy + rk_lt_y, dome_r * 0.55, 1);
+  ind_x1 = cx + sin(val_rad) * cap_r * 0.30;
+  ind_y1 = cy - cos(val_rad) * cap_r * 0.30;
+  ind_x2 = cx + sin(val_rad) * cap_r * 0.88;
+  ind_y2 = cy - cos(val_rad) * cap_r * 0.88;
+  gfx_set(0.92, 0.92, 0.92, lerp(0.80, 1.0, ht));
+  gfx_line(ind_x1, ind_y1, ind_x2, ind_y2, 1);
+  gfx_line(ind_x1 + cos(val_rad) * 0.5, ind_y1 + sin(val_rad) * 0.5,
+           ind_x2 + cos(val_rad) * 0.5, ind_y2 + sin(val_rad) * 0.5, 1);
+  gfx_line(ind_x1 - cos(val_rad) * 0.5, ind_y1 - sin(val_rad) * 0.5,
+           ind_x2 - cos(val_rad) * 0.5, ind_y2 - sin(val_rad) * 0.5, 1);
+  glow_a = 0.25 * ht;
+  glow_a > 0.01 ? (
+    gfx_set(cr, cg, cb, glow_a);
+    gfx_circle(cx, cy, bevel_r + 1.5, 0);
+    gfx_circle(cx, cy, bevel_r + 2.5, 0);
+  );
+);

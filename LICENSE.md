@@ -7,6 +7,14 @@ free in any work; don't sell, redistribute or reuse their code. So are the **Gai
 Plus** and ReaKit FX scripts, **EON Floatter**, the templates and the track icons.
 Versions released before 2026-11-04 keep the MIT licence they came with.
 
+**Dish** (the plugins and scripts in `Dish/`) is under the EON Free Licence 1.0 too. Two
+ideas in it follow work by Chris Johnson (Airwindows) and Joep Vanlier (Saike), both MIT;
+their notices are in `Dish/NOTICES.txt`. The ReaKit library files beside the plugins stay
+MIT. Its theme, `Dish/Theme/Dish 7.ReaperThemeZip`, is REAPER's Default 7 theme with mixer
+layouts added. The whole theme stays under that theme's licence, LGPL version 2 or later;
+the copy in `Dish/Theme/LGPL-3.0.md` is version 3, which builds on the GPL text in
+`Eon_JSFX/FX/DeEsser_ReaKit.GPL-3.0.md`.
+
 Quezy's bands run on the filter engine of Justin Johnson's ReEQ 2 (MIT), shipped unchanged
 as the six `ReaKit/reeq2_*.jsfx-inc` files; that engine is built on Yuriy Ivantsov's filter
 model (MIT). Quezy's gestures follow ReEQ, and its detector filters follow Ivantsov's maps.

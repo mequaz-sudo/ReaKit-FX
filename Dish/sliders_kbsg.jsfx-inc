@@ -1,0 +1,73 @@
+// sliders_kbsg.jsfx-inc — KBSG Slider Library (17 Types)
+// ═══════════════════════════════════════════════════════════════════════════
+// Types included:
+//   1.  Standard Horizontal  — flat track with rounded thumb cap
+//   2.  Vertical Fader       — console-style tall fader with knurled cap
+//   3.  Filled Bar           — horizontal bar that fills left-to-right
+//   4.  Stepped/Notched      — snaps to discrete values with detent marks
+//   5.  Bipolar              — center-zero, fills left or right from center
+//   6.  Mini/Compact         — thin inline slider for tight UI spaces
+//   7.  Arc/Curved           — 240° knob-style arc track with dot thumb
+//   8.  Range Slider         — two thumbs defining a min/max range
+//   9.  Vertical LED Strip   — segmented LED bar, bottom-to-top
+//  10.  Vertical Groove      — recessed slot with metallic capsule thumb
+//  11.  Vertical SSL         — SSL 4000: coarse-rib grey cap, dotted dB scale
+//  12.  Vertical Neve        — Neve V: smooth grey cap, white center line
+//  13.  Vertical API         — dark slot, chrome capsule, LED dots
+//  14.  Vertical Tube        — amber gradient tube fill, brass cap
+//  15.  Vertical Pro Tools   — chrome spool/I-beam cap, uneven dB scale (unipolar)
+//  16.  Vertical MPC         — wide slotted track, chunky grooved cap (bipolar)
+//  17.  Vertical Console 4K  — tall chrome fine-ribbed cap (unipolar)
+//
+// COLOR SYSTEM:
+//   Call sld_set_accent(r, g, b) to change the fill/accent color for all
+//   slider types. Default is blue (0.35, 0.55, 0.85).
+//   Call sld_set_accent2(r, g, b) for a secondary color (used by bipolar
+//   negative side, range hi-thumb, etc). Default is orange (0.80, 0.45, 0.25).
+//
+// REQUIRED GLOBALS (set by caller each frame):
+//   mx, my        — mouse_x, mouse_y
+//   LMB           — mouse_cap & 1
+//   lmb_down      — LMB && !prev_LMB (edge detect, computed ONCE per frame)
+//   rmb_down      — RMB && !prev_RMB (right-click resets to the default; unset
+//                   reads 0 in EEL2, so a host that never sets it loses only that)
+//   CTRL          — mouse_cap & 4
+//   SHIFT         — mouse_cap & 8
+//   dt            — frame delta time
+//   hv_speed      — hover animation speed (typ. 11)
+//   frame_wheel   — mouse_wheel / 120 (caller zeroes mouse_wheel after)
+//
+// MODIFIER CONVENTION — matches knobs_kbsg, deliberately:
+//   plain drag  = coarse      wheel = 2% of range per tick
+//   CTRL        = fine (4x)   wheel = 0.5%
+//   SHIFT       = extra-fine  wheel = 0.2%
+// A fader that learns differently from the knob beside it is the complaint
+// this exists to prevent. (Two exceptions: the stepped slider's wheel moves
+// one step per tick and takes no modifier, and the mini slider's wheel runs
+// 1.5x -- 3% / 0.75% / 0.3% per tick.)
+//
+// MEMORY CONVENTION (16 slots per instance):
+//   [0]  hover_t        [1]  is_dragging     [2]  drag_ref (mouse pos)
+//   [3]  drag_start_val [4]  last_click_time  [5]  automate_flag
+//   [6]  is_active      [7]  aux_value        [8..9] type-specific
+//   [10] default_set    [11] default (0..1)   [12..15] free
+//
+//   Range slider: [7]=which_thumb (0=lo,1=hi), [8]=the published HI value (read
+//   it after the call -- the interact returns lo), [9]=hi drag anchor
+//
+// RESET: a double-click or a right-click puts the slider at its default. The
+//   default is 0.5 unless the host says otherwise, once, after allocating:
+//     sld_set_default(mem, v)     v in 0..1, the same units the interact returns
+//   (a unity fader whose 0 dB sits at 0.75 says sld_set_default(fm, 0.75)).
+//   The range slider resets to 0.25 / 0.75.
+//
+// INTERACT RETURN: new slider value (0..1). Caller checks change, calls
+//                  slider_automate (which also does sliderchange's job).
+// ═══════════════════════════════════════════════════════════════════════════
+
+@init
+function _sld_mods() ( (CTRL ? 1 : 0) + (SHIFT ? 2 : 0); );
+RK_DBLCLICK_T = 0.3;
+sld_ac_r = 0.35;  sld_ac_g = 0.55;  sld_ac_b = 0.85;
+sld_ac2_r = 0.80; sld_ac2_g = 0.45; sld_ac2_b = 0.25;
+sld_track_r = 0.14; sld_track_g = 0.14; sld_track_b = 0.16;

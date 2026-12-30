@@ -1,0 +1,55 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function dsw_pull() local(i, n, v, t, w) (
+  d_id = dsf_id;
+  n = gmem[dsf_box + 9]; dsw_b = DSF_WN + n * DSF_WNW; t = time_precise();
+  n < 1 || n > DSF_WNN || gmem[dsw_b + 1] !== dsf_id || gmem[dsw_b + 2] < 1 ? ( dsw_was = -1; t - dsw_ok < 0.4 ? -1 : 0; ) : (
+    dsw_ok = t;
+    w = gmem[dsw_b] !== dsw_was;
+    w ? (
+      dsw_was = gmem[dsw_b]; dsw_seen = gmem[dsw_b + 10]; dsw_look_in(dsw_b + 256);
+      i = 0; loop(96, dsw_mt[i] = 0; i += 1; );
+      rkth_cl_open = 0; rkm_on = 0; rk_menu_open = 0; gk_ne_on = 0; dsf_hb = -1; dsf_hbt = 0; dsf_dg = 0; dsf_tct = -9; dsf_l0s = 0; dsf_l0r = 0;
+      dsf_m0 = 0; dsf_m1 = 0; dsf_push = 0; prev_LMB = 1; dsw_lmb = 0;
+    );
+    i = 0;
+    loop(DSW_N,
+      n = dsw_row[i];
+      n != DSW_SKIP ? (
+        v = gmem[dsw_b + 64 + i];
+        dsw_mt[i] > 0 && (v === dsw_sh[i] || t - dsw_mt[i] > 0.5) ? dsw_mt[i] = 0;
+        dsw_mt[i] == 0 && v !== slider(n) ? slider(n) = v;
+        dsw_sh[i] = slider(n);
+      );
+      i += 1;
+    );
+    !w && gmem[dsw_b + 8] === gmem[dsw_b + 9] && gmem[dsw_b + 10] !== dsw_seen && !gk_ne_on ? ( dsw_seen = gmem[dsw_b + 10]; dsw_look_in(dsw_b + 256); );
+    rkth_local_off = ct_native;
+    rk_link_group = slider(rk_link_group_slider) | 0;
+    dsw_trk = gmem[dsw_b + 40]; n = max(0, min(120, gmem[dsw_b + 42])); strcpy(#dsw_name, ""); i = 0;
+    loop(n, str_setchar(#dsw_name, i, gmem[dsw_b + 896 + i], 'cu'); i += 1; ); str_setlen(#dsw_name, n);
+    df_pk0 = gmem[dsw_b + 16]; gmem[dsw_b + 16] = 0; df_pk1 = gmem[dsw_b + 17]; gmem[dsw_b + 17] = 0; di_pk = gmem[dsw_b + 18]; gmem[dsw_b + 18] = 0;
+    mt_lufs = gmem[dsw_b + 19]; mt_peak = gmem[dsw_b + 20];
+    ct_vu_ref != gk_ref_seen ? ( gk_ref_seen = ct_vu_ref; vu_ct.rk_vu_set_ref(ct_vu_ref == 1 ? -20 : ct_vu_ref == 2 ? -14 : -18); );
+    vu_ct.pos_l = gmem[dsw_b + 21]; vu_ct.pos_r = gmem[dsw_b + 22]; vu_ct.hold_l = gmem[dsw_b + 23]; vu_ct.hold_r = gmem[dsw_b + 24]; vu_ct.over_l = gmem[dsw_b + 25]; vu_ct.over_r = gmem[dsw_b + 26];
+    vu_ct.pos = gmem[dsw_b + 27]; vu_ct.hold = gmem[dsw_b + 28]; vu_ct.over = gmem[dsw_b + 29]; vu_ct.pk_cur = gmem[dsw_b + 30]; vu_ct.pk_max = gmem[dsw_b + 31];
+    gk_sw_last = gmem[dsw_b + 44]; gk_sh_last = gmem[dsw_b + 45]; gk_sr_last = max(0.5, gmem[dsw_b + 46]);
+    1;
+  );
+);
+function dsw_push() local(i, n, m, t) (
+  t = time_precise(); i = 0; m = 0;
+  loop(DSW_N,
+    n = dsw_row[i];
+    n != DSW_SKIP && slider(n) !== dsw_sh[i] ? ( dsw_sh[i] = slider(n); gmem[dsw_b + 160 + i] = slider(n); gmem[dsw_b + 512 + i] += 1; dsw_mt[i] = t; m = 1; );
+    i += 1;
+  );
+  gmem[dsw_b + 5] = mouse_cap & 1;
+  m ? gmem[dsw_b + 4] += 1;
+  i = 0; loop(128, dsw_ln[i] = 0; i += 1; ); dsw_look(dsw_ln); i = 0; m = 0;
+  n = 64 + max(dsw_ln[10], dsw_ls[10]); loop(n, dsw_ln[i] !== dsw_ls[i] ? m = 1; i += 1; );
+  m ? ( i = 0; loop(128, gmem[dsw_b + 384 + i] = dsw_ln[i]; dsw_ls[i] = dsw_ln[i]; i += 1; ); gmem[dsw_b + 8] += 1; );
+  gk_pk_clear ? ( gk_pk_clear = 0; gmem[dsw_b + 12] += 1; );
+  mt_clear ? ( mt_clear = 0; gmem[dsw_b + 13] += 1; );
+  gmem[dsw_b + 3] += 1;
+);

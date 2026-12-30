@@ -1,0 +1,10 @@
+@init
+__buttons_kbsg_loaded = 1;
+function clamp(x, lo, hi) ( min(max(x, lo), hi); );
+function lerp(a, b, t) ( a + (b - a) * t; );
+function dist(x1, y1, x2, y2) ( sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)); );
+function sign_of(x) ( x < 0 ? -1 : x > 0 ? 1 : 0; );
+btn_body_r    = 0.22; btn_body_g    = 0.22; btn_body_b    = 0.24;
+btn_body_hi_r = 0.28; btn_body_hi_g = 0.28; btn_body_hi_b = 0.30;
+btn_housing_r = 0.12; btn_housing_g = 0.12; btn_housing_b = 0.14;
+btn_frame_r   = 0.35; btn_frame_g   = 0.35; btn_frame_b   = 0.38;

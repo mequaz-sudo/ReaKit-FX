@@ -1,0 +1,63 @@
+@init
+function rkth_fl_state() ( !(gfx_ext_flags & 1) && rkth_em_alive() ? (gmem[RKTH_EM_BASE + 5] | 0) : 0; );
+function rkth_fl_send(mode) local(_g) (
+  gmem[RKTH_EM_BASE + 8] = mode; gmem[RKTH_EM_BASE + 9] = 0; gmem[RKTH_EM_BASE + 10] = 0; gmem[RKTH_EM_BASE + 11] = 0;
+  _g = (gmem[RKTH_EM_BASE + 12] | 0) + 1;
+  gmem[RKTH_EM_BASE + 12] = _g;
+);
+function rkth_fl_box() local(_s, _now, _r, _tw, _th, _pad, _gap) (
+  _s = rkth_fl_state(); _now = time_precise();
+  rkth_fl_mode = rkth_cl_open || _now - rkth_fl_shut < 3 ? 0 :
+                 _s == 3 ? (_now - rkth_fl_ask < 4 ? 2 : 1) :
+                 _s == 1 && _now - rkth_fl_ask < 8 ? 3 : 0;
+  rkth_fl_mode ? (
+    _r = max(1, gfx_ext_retina);
+    gfx_setfont(1, "Arial", floor(10 * _r + 0.5), 'b');
+    _pad = floor(8 * _r); _gap = floor(10 * _r);
+    gfx_measurestr(rkth_fl_mode == 1 ? "EON FLOATTER IS OFF" : rkth_fl_mode == 2 ? "STARTING EON FLOATTER" : "EON FLOATTER IS ON", _tw, _th);
+    rkth_fl_tw = _tw; rkth_fl_h = _th + floor(8 * _r);
+    rkth_fl_sw = 0; rkth_fl_xw = 0;
+    rkth_fl_mode == 1 ? (
+      gfx_measurestr("START", _tw, _th); rkth_fl_sw = _tw + 2 * _pad;
+      rkth_fl_xw = rkth_fl_h;
+      rkth_fl_w = _pad + rkth_fl_tw + _gap + rkth_fl_sw + rkth_fl_xw;
+      rkth_fl_w > gfx_w - 2 * _pad ? ( rkth_fl_tw = 0; rkth_fl_w = rkth_fl_sw + rkth_fl_xw; );
+    ) : rkth_fl_w = rkth_fl_tw + 2 * _pad;
+    rkth_fl_w > gfx_w - 2 * _pad ? rkth_fl_mode = 0 : (
+      rkth_fl_x = floor((gfx_w - rkth_fl_w) * 0.5); rkth_fl_y = gfx_h - rkth_fl_h - floor(6 * _r) - rkth_fl_lift;
+      rkth_fl_xx = rkth_fl_x + rkth_fl_w - rkth_fl_xw; rkth_fl_sx = rkth_fl_xx - rkth_fl_sw;
+    );
+  );
+  rkth_fl_mode;
+);
+function rkth_fl_poll() (
+  rkth_fl_polled = 1;
+  rkth_fl_box() && lmb_down && mx >= rkth_fl_x && mx < rkth_fl_x + rkth_fl_w && my >= rkth_fl_y && my < rkth_fl_y + rkth_fl_h ? (
+    rkth_fl_mode == 1 ? (
+      mx >= rkth_fl_xx ? ( rkth_fl_send(8); rkth_fl_shut = time_precise(); ) :
+      mx >= rkth_fl_sx ? ( rkth_fl_send(7); rkth_fl_ask = time_precise(); );
+    );
+    lmb_down = 0; rkth_consumed = 1;
+  );
+);
+function rkth_fl_draw() local(_r, _ty, _hov) (
+  rkth_fl_polled && rkth_fl_box() ? (
+    _r = max(1, gfx_ext_retina);
+    gfx_set(0.11, 0.12, 0.15, 0.96); gfx_rect(rkth_fl_x, rkth_fl_y, rkth_fl_w, rkth_fl_h);
+    gfx_set(0.34, 0.37, 0.44, 1); gfx_rect(rkth_fl_x, rkth_fl_y, rkth_fl_w, rkth_fl_h, 0);
+    _ty = rkth_fl_y + floor((rkth_fl_h - gfx_texth) * 0.5);
+    rkth_fl_tw > 0 ? (
+      gfx_set(0.90, 0.92, 0.95, 1); gfx_x = rkth_fl_x + floor(8 * _r); gfx_y = _ty;
+      gfx_drawstr(rkth_fl_mode == 1 ? "EON FLOATTER IS OFF" : rkth_fl_mode == 2 ? "STARTING EON FLOATTER" : "EON FLOATTER IS ON");
+    );
+    rkth_fl_mode == 1 ? (
+      _hov = my >= rkth_fl_y && my < rkth_fl_y + rkth_fl_h;
+      gfx_set(0.95, 0.65, 0.15, _hov && mx >= rkth_fl_sx && mx < rkth_fl_xx ? 1 : 0.88);
+      gfx_rect(rkth_fl_sx, rkth_fl_y + 1, rkth_fl_sw, rkth_fl_h - 2);
+      gfx_set(0.10, 0.10, 0.12, 1); gfx_x = rkth_fl_sx + floor(8 * _r); gfx_y = _ty; gfx_drawstr("START");
+      gfx_set(0.80, 0.82, 0.86, _hov && mx >= rkth_fl_xx && mx < rkth_fl_xx + rkth_fl_xw ? 1 : 0.70);
+      gfx_x = rkth_fl_xx + floor((rkth_fl_xw - gfx_texth * 0.5) * 0.5); gfx_y = _ty; gfx_drawstr("x");
+    );
+  );
+  rkth_fl_polled = 0;
+);

@@ -1,0 +1,206 @@
+// a part of EON_Dish.jsfx, cut out so REAPER loads it quicker
+@init
+function dsf_led1(x, y, w, h, caph, lv) local(n, i, sh, pl, pp, hh, hb, p0, p6, yy) (
+  hh = h - caph; hb = hh + caph * 0.5;
+  gfx_set(0.06, 0.06, 0.07, 1); gfx_rect(x, y, w, h);
+  pl = lv > 0.0000001 ? dsf_led_h(dsf_db2p(20 * log10(lv)), hh, caph) : 0;
+  p0 = dsf_led_h(dsf_db2p(0), hh, caph); p6 = dsf_led_h(dsf_db2p(-6), hh, caph);
+  sh = max(3, floor(4 * max(1, ret)));
+  n = max(4, floor(hb / sh));
+  i = 0;
+  loop(n,
+    pp = (i + 0.5) * hb / n;
+    pp <= pl ? (
+      pp > p0 ? gfx_set(0.92, 0.26, 0.20, 1) : pp > p6 ? gfx_set(0.95, 0.72, 0.22, 1) : gfx_set(0.30, 0.78, 0.42, 1);
+      yy = floor(y + h - (i + 1) * hb / n) + 1; gfx_rect(x + 1, yy, w - 2, max(1, floor(y + h - i * hb / n) - yy));
+    );
+    i += 1;
+  );
+);
+function dsf_ledn(x, y, w, h, caph) local(n, i, k, kp, k6, k0, hh, hb, u, xa, xb, g, yb) (
+  hh = h - caph; hb = hh + caph * 0.5; n = max(4, floor(hb / max(3, floor(4 * max(1, ret))))); u = n / hb;
+  gfx_set(0.06, 0.06, 0.07, 1); gfx_rect(x, y, w, h);
+  k0 = floor(dsf_led_h(dsf_db2p(0), hh, caph) * u + 0.5); k6 = floor(dsf_led_h(dsf_db2p(-6), hh, caph) * u + 0.5); yb = y + h;
+  g = w / dsf_cn >= 3 ? 1 : 0; i = 0;
+  loop(dsf_cn,
+    xa = floor(x + i * w / dsf_cn); xb = floor(x + (i + 1) * w / dsf_cn) - (i < dsf_cn - 1 ? g : 0);
+    k = dsf_cv[i] > 0.0000001 ? min(n, floor(dsf_led_h(dsf_db2p(20 * log10(dsf_cv[i])), hh, caph) * u + 0.5)) : 0;
+    k > 0 ? ( kp = min(k, k6); gfx_set(0.30, 0.78, 0.42, 1); gfx_rect(xa, floor(yb - kp / u), xb - xa, floor(yb) - floor(yb - kp / u)); );
+    k > k6 ? ( kp = min(k, k0); gfx_set(0.95, 0.72, 0.22, 1); gfx_rect(xa, floor(yb - kp / u), xb - xa, floor(yb - k6 / u) - floor(yb - kp / u)); );
+    k > k0 ? ( gfx_set(0.92, 0.26, 0.20, 1); gfx_rect(xa, floor(yb - k / u), xb - xa, floor(yb - k0 / u) - floor(yb - k / u)); );
+    i += 1;
+  );
+  gfx_set(0.06, 0.06, 0.07, 1); i = 1;
+  loop(n, gfx_rect(x, floor(yb - i / u), w, 1); i += 1; );
+);
+function dsf_led(x, y, w, w2, h, caph, xl, xr) local(g, tw) (
+  dsf_cn > 2 ? (
+    tw = floor(min(xr - xl, dsf_cn * w2)); g = max(1, floor(w2 * 0.25));
+    dsf_ledn(floor(max(xl, min(xr - tw, x + w2 + g * 0.5 - tw * 0.5))), floor(y), tw, floor(h), caph);
+  ) : df_bars > 0.5 ? (
+    g = max(1, floor(w2 * 0.25));
+    dsf_led1(x, y, w2, h, caph, dsf_m0);
+    dsf_led1(x + w2 + g, y, w2, h, caph, dsf_m1);
+  ) : dsf_led1(x, y, w, h, caph, max(dsf_m0, dsf_m1));
+);
+function dsf_key(id, x, y, w, h, what, word, lit, tint, live) local(mem, hov, ht, hit, f, tw, th, cx, cy, r, rt, lw, q) (
+  rt = max(1, gfx_ext_retina);
+  mem = dsf_km + id * 2;
+  live ? ( q = dsf_kp + id * 4; q[0] = x; q[1] = y; q[2] = w; q[3] = h; );
+  hov = live && mx >= x && mx < x + w && my >= y && my < y + h;
+  mem[0] = hov ? min(mem[0] + dt * hv_speed, 1) : max(mem[0] - dt * hv_speed, 0);
+  ht = mem[0] * mem[0];
+  hov ? emb_widget_active = 1;
+  hit = hov && lmb_down; hit ? lmb_down = 0;
+  lit == 1 ? gfx_set(0.18 + 0.05 * ht, 0.62 + 0.05 * ht, 0.33, 1) : lit == 2 ? gfx_set(0.88, 0.63 + 0.05 * ht, 0.19, 1)
+  : lit == 3 ? gfx_set(0.85 + 0.05 * ht, 0.33, 0.29, 1) : lit == 4 ? gfx_set(0.91, 0.75 + 0.05 * ht, 0.25, 1)
+  : lit == 5 ? gfx_set(0.10, 0.62 + 0.05 * ht, 0.82, 1) : lit == 6 ? gfx_set(0.56 + 0.05 * ht, 0.42, 0.86, 1)
+  : gfx_set(min(1, btn_body_hi_r + 0.06 * ht), min(1, btn_body_hi_g + 0.06 * ht), min(1, btn_body_hi_b + 0.06 * ht), 1);
+  gfx_rect(x, y, w, h);
+  lit ? gfx_set(0, 0, 0, 0.35) : gk_ink(7, 0.55 + 0.35 * ht, 0.45, 0.45, 0.48);
+  gfx_rect(x, y, w, h, 0);
+  lit == 4 ? gfx_set(0.16, 0.14, 0.10, 1) : lit ? gfx_set(1, 1, 1, 1)
+  : tint == 1 ? gfx_set(0.86 + 0.10 * ht, 0.42, 0.36, 1) : tint == 2 ? gfx_set(0.86 + 0.08 * ht, 0.72 + 0.08 * ht, 0.30, 1)
+  : gk_ink(2, 0.80 + 0.20 * ht, 0.80, 0.83, 0.86);
+  cx = x + w * 0.5; cy = y + h * 0.5;
+  what == 0 ? (
+    f = max(8 * rt, floor(min(h * 0.62, 12 * rt))); rkth_font(1, f, 'b'); gfx_measurestr(word, tw, th);
+    while (f > 7 * rt && tw > w - 3 * rt) ( f -= 1; rkth_font(1, f, 'b'); gfx_measurestr(word, tw, th); );
+    gfx_x = cx - tw * 0.5; gfx_y = cy - th * 0.5; gfx_drawstr(word);
+  ) : what == 1 ? (
+    r = max(3 * rt, floor(min(w, h) * 0.26));
+    gfx_circle(cx, cy, r, 0, 1); r >= 4 * rt ? gfx_circle(cx, cy, r - 1, 0, 1);
+    gfx_line(cx - r * 0.95, cy + r * 1.35, cx + r * 0.95, cy - r * 1.35, 1);
+    gfx_line(cx - r * 0.95 + 1, cy + r * 1.35, cx + r * 0.95 + 1, cy - r * 1.35, 1);
+  ) : (
+    lw = min(w * 0.30, h * 0.9); r = h * 0.22;
+    gfx_line(cx - lw, cy + r, cx - lw * 0.33, cy - r, 1); gfx_line(cx - lw * 0.33, cy - r, cx + lw * 0.33, cy + r * 0.5, 1);
+    gfx_line(cx + lw * 0.33, cy + r * 0.5, cx + lw, cy - r, 1);
+    q = max(1, floor(1.5 * rt));
+    gfx_circle(cx - lw, cy + r, q, 1, 1); gfx_circle(cx - lw * 0.33, cy - r, q, 1, 1);
+    gfx_circle(cx + lw * 0.33, cy + r * 0.5, q, 1, 1); gfx_circle(cx + lw, cy - r, q, 1, 1);
+  );
+  hit;
+);
+function dsf_auto_lit(m) ( m == 1 ? 1 : m == 2 ? 2 : m == 3 ? 3 : m == 4 ? 6 : m == 5 ? 5 : 0; );
+function dsf_auto_next(m) ( m == 0 ? 1 : m == 1 ? 2 : m == 2 ? 4 : 0; );
+function dsf_vol_str() local(v) (
+  df_vol <= -150 ? strcpy(#dsf_vs, "-inf") : (
+    v = floor(df_vol * 10 + 0.5) / 10; v == 0 ? v = 0;
+    sprintf(#dsf_vs, "%.1f dB", v);
+  );
+);
+function dsf_pan_str() local(v) (
+  v = floor(abs(df_pan) + 0.5);
+  v < 1 ? strcpy(#dsf_ps, "C") : sprintf(#dsf_ps, df_pan < 0 ? "L%d" : "R%d", v);
+);
+function dsf_pan_knob(m, cx, cy, r, live) local(nv) (
+  nv = ssl_knob_interact(m, cx, cy, r, df_pan, -100, 100, 0, 0);
+  live && nv != df_pan ? ( df_pan = abs(nv) < 0.5 ? 0 : floor(nv + 0.5); slider_automate(df_pan); );
+  rk_knob_draw(sk_kp, cx, cy, r, df_pan, -100, 100, 1, m[0], 0.56, 0.58, 0.63, 0, _th_bg_r, _th_bg_g, _th_bg_b);
+  m[6];
+);
+function dsf_p2k(p) local(z) ( z = dsf_db2p(0); p <= z ? 0.5 * p / z : 0.5 + 0.5 * (p - z) / (1 - z); );
+function dsf_k2p(k) local(z) ( z = dsf_db2p(0); k <= 0.5 ? 2 * k * z : z + (2 * k - 1) * (1 - z); );
+function dsf_vol_knob(m, cx, cy, r, live) local(p, np) (
+  p = dsf_p2k(dsf_db2p(df_vol));
+  np = ssl_knob_interact(m, cx, cy, r, p, 0, 1, 0.5, 0);
+  live && np != p ? (
+    df_vol = np <= 0 ? -150 : np == 0.5 ? 0 : floor(dsf_p2db(dsf_k2p(np)) * 100 + 0.5) * 0.01;
+    slider_automate(df_vol);
+  );
+  rk_knob_draw(sk_kp, cx, cy, r, dsf_p2k(dsf_db2p(df_vol)), 0, 1, 1, m[0], 0.80, 0.82, 0.86, 0, _th_bg_r, _th_bg_g, _th_bg_b);
+  m[6];
+);
+function dsf_sreq(code, arg) (
+  gmem[dsf_snb + 7] = code; gmem[dsf_snb + 8] = arg; gmem[dsf_snb + 9] = SHIFT ? 1 : 0; gmem[dsf_snb + 6] += 1; gmem[dsf_snb + 12] += 1;
+);
+function dsf_lat(rcv, k) ( dsf_snb + (rcv ? 528 : 16) + 16 * k; );
+function dsf_lcol(c, a) local(q) (
+  c > 0 ? ( c -= 1; dsf_er = (floor(c / 65536) & 255) / 255; dsf_eg = (floor(c / 256) & 255) / 255; dsf_eb = (c & 255) / 255; )
+        : ( dsf_er = 0.62; dsf_eg = 0.66; dsf_eb = 0.72; );
+  q = dsf_er * 0.299 + dsf_eg * 0.587 + dsf_eb * 0.114;
+  q < 0.38 ? ( q = (0.38 - q) / (1 - q); dsf_er += (1 - dsf_er) * q; dsf_eg += (1 - dsf_eg) * q; dsf_eb += (1 - dsf_eb) * q; );
+  gfx_set(dsf_er, dsf_eg, dsf_eb, a);
+);
+function dsf_lcol_of(rcv, e, a) (
+  (gmem[e + 2] & 2) ? ( dsf_er = 1; dsf_eg = 0.745; dsf_eb = 0.333; gfx_set(1, 0.745, 0.333, a); ) : dsf_lcol(rcv ? dsf_col : gmem[e + 1], a);
+);
+function dsf_l2p(v) ( v > 0.00000001 ? dsf_db2p(20 * log10(v)) / dsf_db2p(0) : 0; );
+function dsf_p2l(p) ( p <= 0 ? 0 : p == 1 ? 1 : 10 ^ (dsf_p2db(p * dsf_db2p(0)) / 20); );
+function dsf_lname(e, wmax) local(i, n, v, tw, th) (
+  n = min(32, gmem[e + 4]); #dsf_ln2 = ""; i = 0;
+  loop(n, (i & 3) == 0 ? v = gmem[e + 5 + (i / 4 | 0)]; str_setchar(#dsf_ln2, i, v & 255, 'cu'); v = floor(v / 256); i += 1; );
+  gfx_measurestr(#dsf_ln2, tw, th);
+  tw > wmax ? (
+    strcpy(#dsf_ln3, #dsf_ln2);
+    while (n > 1 && tw > wmax) (
+      n -= 1; while (n > 1 && (str_getchar(#dsf_ln3, n, 'cu') & 0xC0) == 0x80) ( n -= 1; );
+      strcpy_substr(#dsf_ln2, #dsf_ln3, 0, n); strcat(#dsf_ln2, "."); gfx_measurestr(#dsf_ln2, tw, th);
+    );
+  );
+);
+function dsf_lgeo(win, u) (
+  dsf_lwin = win; dsf_lu = u; dsf_lsz = win ? 0 : gmem[DSF_SB + 9] | 0; dsf_lsz > 2 ? dsf_lsz = 0;
+  dsf_lkn = dsf_lsz == 2 || (dsf_lsz == 0 && gmem[DSF_SB] > 0.5); dsf_lpr = win && dsf_lkn ? 3 : dsf_lsz == 2 ? 4 : 1;
+  dsf_lrh = floor((win ? (dsf_lkn ? 74 : 27) : dsf_lsz == 1 ? 14 : dsf_lsz == 2 ? 25 : dsf_lkn ? 23 : 17) * u); dsf_llh = floor((win ? 11 : 8) * u);
+  dsf_lft = floor((win ? 21 : 14) * u); dsf_lpd = floor((win ? 5 : 3) * u);
+);
+function dsf_lline(rcv, k) local(a, b) (
+  rcv || dsf_lsz == 2 ? 0 : ( a = gmem[dsf_lat(0, k) + 2]; b = k + 1 < dsf_sn ? gmem[dsf_lat(0, k + 1) + 2] : 0;
+    (a & 8) && !(b & 8) ? 2 : (a & 4) && !(b & 4) ? 1 : 0; );
+);
+function dsf_lrow(rcv, k, n) local(i, q) (
+  q = 0; i = k; loop(dsf_lpr, i < n && dsf_lline(rcv, i) ? q = 1; i += 1; ); dsf_lrh + q * dsf_llh;
+);
+function dsf_lrun(rcv, k, n, room) local(c, h, q) (
+  c = 0; h = 0;
+  while (k + c < n && h + (q = dsf_lrow(rcv, k + c, n)) <= room) ( h += q; c += dsf_lpr; );
+  dsf_lhh = h; min(c, n - k);
+);
+function dsf_lfit(rcv, maxh) local(n, r, foot, c) (
+  n = rcv ? dsf_rn : dsf_sn; foot = rcv ? max(1, floor(dsf_lu)) : dsf_lft; r = maxh - dsf_lpd - foot;
+  dsf_l0 = 0; c = dsf_lrun(rcv, 0, n, r);
+  c < n && c > 0 ? (
+    dsf_l0 = max(0, min(rcv ? dsf_l0r : dsf_l0s, n - 1)); dsf_l0 -= dsf_l0 % dsf_lpr;
+    while (dsf_l0 > 0 && dsf_l0 - dsf_lpr + dsf_lrun(rcv, dsf_l0 - dsf_lpr, n, r) >= n) ( dsf_l0 -= dsf_lpr; );
+    c = dsf_lrun(rcv, dsf_l0, n, r);
+  );
+  rcv ? dsf_l0r = dsf_l0 : dsf_l0s = dsf_l0;
+  dsf_lc = c; dsf_lmore = n - c;
+  n > 0 && c < 1 ? 0 : dsf_lpd + dsf_lhh + foot;
+);
+function dsf_lchev(cx, cy, s, up) local(t) (
+  t = up ? -s * 0.5 : s * 0.5;
+  gfx_line(cx - s, cy - t, cx, cy + t, 1); gfx_line(cx, cy + t, cx + s, cy - t, 1);
+  gfx_line(cx - s, cy - t + 1, cx, cy + t + 1, 1); gfx_line(cx, cy + t + 1, cx + s, cy - t + 1, 1);
+);
+function dsf_ldots(cx, cy, u, hov) local(d, i) (
+  hov ? ( gfx_set(0.95, 0.60, 0.24, 1); gfx_rect(floor(cx - 3.5 * u), floor(cy - 7 * u), floor(7 * u), floor(14 * u)); );
+  hov ? gfx_set(0.10, 0.11, 0.13, 1) : gfx_set(1, 1, 1, 0.9);
+  d = max(1, floor(1.6 * u + 0.3)); i = -1; loop(3, gfx_rect(floor(cx - d * 0.5), floor(cy + i * 3.8 * u - d * 0.5), d, d); i += 1; );
+);
+function dsf_lbar(rcv, x, y, w, h, u, open, live) local(hov, n, i, q, c, tw, th, mw) (
+  hov = live && mx >= x && mx < x + w && my >= y && my < y + h;
+  live ? ( dsf_bx = x + w * 0.5; dsf_by = y + h * 0.5; dsf_bw = w; );
+  hov ? gfx_set(0.23, 0.24, 0.27, 1) : gfx_set(0.149, 0.157, 0.176, 1); gfx_rect(x, y, w, h);
+  n = rcv ? dsf_rn : dsf_sn;
+  !open ? (
+    q = max(3, floor(4 * u)); i = 0;
+    loop(min(n, floor((w * 0.5 - 9 * u) / (q + 2 * u))),
+      c = dsf_lat(rcv, i); rcv ? dsf_lcol(gmem[c + 1], 1) : dsf_lcol_of(0, c, 1);
+      gfx_rect(floor(x + 4 * u + i * (q + 2 * u)), y + floor((h - q) * 0.5), q, q); i += 1;
+    );
+  );
+  mw = 0;
+  open && rcv && dsf_lmore > 0 ? (
+    sprintf(#dsf_t, "+%d", dsf_lmore); rkth_font(1, max(9 * max(1, gfx_ext_retina), floor(9 * u)), 'b'); gfx_measurestr(#dsf_t, tw, th);
+    mw = tw + 6 * u; gfx_set(1, 1, 1, 0.85); gfx_x = x + w - tw - 3 * u; gfx_y = y + (h - th) * 0.5; gfx_drawstr(#dsf_t);
+  );
+  gfx_set(1, 1, 1, 1); dsf_lchev(floor(x + w * 0.5), floor(y + h * 0.5) - 1, floor(3.6 * u), open);
+  hov && lmb_down ? (
+    lmb_down = 0;
+    mw > 0 && mx >= x + w - mw ? ( dsf_l0r + dsf_lc >= n ? dsf_l0r = 0 : dsf_l0r += dsf_lc; ) : dsf_sreq((rcv ? 3 : 1) + dsf_lwin, 0);
+  );
+  hov;
+);

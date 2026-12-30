@@ -1,0 +1,264 @@
+@init
+function _rk_vu_label(s, fsz) local(tw, th, ok, f, n, k, ri, lo, cm, c) (
+  strlen(s) > 0 ? (
+    ri = rkvu_r - _rk_vu_tl(1) - 1;
+    lo = max(rkvu_r * 0.19, rkvu_cy - rkvu_fb) + 1;
+    strcpy(#_rkvu_lb, s);
+    f = floor(fsz * 1.4 + 0.5);
+    n = strlen(s);
+    ok = 0; k = 0;
+    while (!ok && k < 64) (
+      gfx_setfont(1, rkvu_lbl_font ? rkvu_lbl_font : "Arial", f, f >= RKVU_BOLD ? 'b' : 0);
+      tw = 0; th = 0; gfx_measurestr(#_rkvu_lb, tw, th);
+      cm = sqr(ri) - sqr(tw * 0.5);
+      cm = cm > 0 ? sqrt(cm) - th * 0.5 : -1;
+      ok = tw <= rkvu_r && cm >= lo + th * 0.5;
+      !ok ? (
+        f > RKVU_FMIN * rkvu_sc ? (
+          f -= 1;
+        ) : n > 1 ? (
+          n = min(n - 1, max(1, floor(n * rkvu_r / max(tw, 1))));
+          while (n > 1 && (str_getchar(s, n, 'cu') & 0xC0) == 0x80) ( n -= 1; );
+          strcpy_substr(#_rkvu_lb, s, 0, n); strcat(#_rkvu_lb, "..");
+        ) : (
+          k = 64;
+        );
+      );
+      k += 1;
+    );
+    ok ? (
+      c = max(lo + th * 0.5, min(rkvu_r * 0.56, cm));
+      gfx_set(rkvu_ik_r, rkvu_ik_g, rkvu_ik_b, 0.90);
+      gfx_x = rkvu_cx - tw * 0.5;
+      gfx_y = rkvu_cy - c - th * 0.5;
+      gfx_drawstr(#_rkvu_lb);
+    );
+  );
+);
+RKVU_DEC  = 16;
+RKVU_ZETA = 0.813;
+RKVU_WN   = 13.54;
+function rk_vu_init(ref_db) (
+  this.pos = 0; this.vel = 0; this.hold = 0; this.hold_t = 0;
+  this.acc = 0; this.cnt = 0; this.over = 0;
+  this.pos_l = this.vel_l = this.acc_l = 0; this.pos_r = this.vel_r = this.acc_r = 0;
+  this.hold_l = this.hold_t_l = this.over_l = 0; this.hold_r = this.hold_t_r = this.over_r = 0;
+  this.ref = 10 ^ (ref_db / 20);
+  this.ref_db = ref_db;
+  this.dt  = RKVU_DEC / max(srate, 1);
+  this.lim = 10 ^ ((ref_db + 3) / 20);
+  this.zeta = RKVU_ZETA; this.wn = RKVU_WN;
+  this.legacy = 0;
+  this.hold_style = 1;
+  this.readout = 0;
+  this.warn_on = 0;
+  this.pkb = 0; this.pk_cur = 0; this.pk_t = 0; this.pk_max = 0;
+  this.led_hold = 1.6;
+  this.pk_hold  = -1;
+  this.speed    = 1;
+  this.pk_open  = 0;
+  this.gr       = 0;
+  this.nums     = 1;
+  this.flat     = 0;
+);
+function rk_vu_set_warn(db_fs) (
+  this.warn_db = db_fs; this.warn_on = 1;
+  this.legacy ? 0 : this.lim = 10 ^ (db_fs / 20);
+);
+function rk_vu_set_hold_style(style) ( this.hold_style = min(max(floor(style + 0.5), 0), 3); );
+function rk_vu_set_readout(mode) ( this.readout = min(max(floor(mode + 0.5), 0), 4); );
+function rk_vu_reset_peak() ( this.pk_max = 0; this.pk_cur = 0; );
+function rk_vu_set_speed(mult) (
+  this.speed = min(max(mult, 0.2), 5);
+  this.wn = (this.legacy ? 12.12 : RKVU_WN) * this.speed;
+);
+function rk_vu_set_numbers(on) ( this.nums = on ? 1 : 0; );
+function rk_vu_set_label_font(fnt) ( this.lbl_font = fnt; );
+function rk_vu_set_flat(on) ( this.flat = on ? 1 : 0; );
+function rk_vu_set_ref(ref_db) (
+  this.ref = 10 ^ (ref_db / 20);
+  this.ref_db = ref_db;
+  !this.legacy && !this.warn_on ? this.lim = 10 ^ ((ref_db + 3) / 20);
+);
+function rk_vu_sample2(l, r) local(tl, tr, a, dt, peg) (
+  l = abs(l); r = abs(r);
+  l >= 0 ? ( l > 1000000 ? l = 1000000; ) : ( l = 0; );
+  r >= 0 ? ( r > 1000000 ? r = 1000000; ) : ( r = 0; );
+  this.acc_l = this.legacy ? max(this.acc_l, min(l, 16)) : this.acc_l + min(l, 16);
+  this.acc_r = this.legacy ? max(this.acc_r, min(r, 16)) : this.acc_r + min(r, 16);
+  this.pkb = max(this.pkb, max(l, r));
+  max(l, r) > this.lim ? this.over = this.led_hold;
+  l > this.lim ? this.over_l = this.led_hold;
+  r > this.lim ? this.over_r = this.led_hold;
+  this.cnt += 1;
+  this.cnt >= RKVU_DEC ? (
+    dt  = RKVU_DEC / max(srate, 1);
+    peg = this.legacy ? RKVU_PEG_LEGACY : RKVU_PEG;
+    tl = this.legacy ? this.acc_l : (this.acc_l / RKVU_DEC) * ($pi * 0.5) / max(this.ref, 0.0000001);
+    tr = this.legacy ? this.acc_r : (this.acc_r / RKVU_DEC) * ($pi * 0.5) / max(this.ref, 0.0000001);
+    a = this.wn * this.wn * (tl - this.pos_l) - 2 * this.zeta * this.wn * this.vel_l;
+    this.vel_l += a * dt;
+    this.pos_l += this.vel_l * dt;
+    this.pos_l < 0 ? ( this.pos_l = 0; this.vel_l = max(this.vel_l, 0); );
+    this.pos_l > peg ? ( this.pos_l = peg; this.vel_l = min(this.vel_l, 0); );
+    abs(this.vel_l) < 0.0000001 ? this.vel_l = 0;
+    abs(this.pos_l) >= 0 && abs(this.vel_l) >= 0 ? 0 : ( this.pos_l = 0; this.vel_l = 0; );
+    a = this.wn * this.wn * (tr - this.pos_r) - 2 * this.zeta * this.wn * this.vel_r;
+    this.vel_r += a * dt;
+    this.pos_r += this.vel_r * dt;
+    this.pos_r < 0 ? ( this.pos_r = 0; this.vel_r = max(this.vel_r, 0); );
+    this.pos_r > peg ? ( this.pos_r = peg; this.vel_r = min(this.vel_r, 0); );
+    abs(this.vel_r) < 0.0000001 ? this.vel_r = 0;
+    abs(this.pos_r) >= 0 && abs(this.vel_r) >= 0 ? 0 : ( this.pos_r = 0; this.vel_r = 0; );
+    this.pos = max(this.pos_l, this.pos_r);
+    this.vel = this.pos_r > this.pos_l ? this.vel_r : this.vel_l;
+    this.pos_l > this.hold_l ? ( this.hold_l = this.pos_l; this.hold_t_l = RKVU_HOLD_S; );
+    this.hold_t_l > 0 ? this.hold_t_l -= dt : this.hold_l = max(this.hold_l - dt * 0.8, this.pos_l);
+    this.pos_r > this.hold_r ? ( this.hold_r = this.pos_r; this.hold_t_r = RKVU_HOLD_S; );
+    this.hold_t_r > 0 ? this.hold_t_r -= dt : this.hold_r = max(this.hold_r - dt * 0.8, this.pos_r);
+    this.over_l > 0 ? this.over_l -= dt;
+    this.over_r > 0 ? this.over_r -= dt;
+    this.pos > this.hold ? ( this.hold = this.pos; this.hold_t = RKVU_HOLD_S; );
+    this.hold_t > 0 ? this.hold_t -= dt
+                    : this.hold = max(this.hold - dt * 0.8, this.pos);
+    this.over > 0 ? this.over -= dt;
+    this.pkb > this.pk_cur ? ( this.pk_cur = this.pkb; this.pk_t = this.pk_hold >= 0 ? this.pk_hold : RKVU_HOLD_S; )
+                           : ( this.pk_t > 0 ? this.pk_t -= dt : this.pk_cur = this.pkb; );
+    this.pk_max = max(this.pk_max, this.pkb);
+    this.pkb = 0;
+    this.acc_l = 0; this.acc_r = 0; this.cnt = 0;
+  );
+);
+function rk_vu_face(x, y, w, h, mode, theme, label) (
+  theme >= 0 ? rk_vu_theme(theme);
+  rkvu_gmode = mode == 1;
+  rk_vu_geom(x, y, w, h);
+  _rk_vu_plate(rkvu_ox, rkvu_oy, rkvu_ow, rkvu_oh);
+  _rk_vu_scale(mode, rkvu_fsz);
+  _rk_vu_label(label, rkvu_fsz);
+);
+function rk_vu_ink(pos, hold, mode, slot) local(frac, hfrac) (
+  frac  = mode == 1 ? min(max(pos  / 20, 0), 1)
+                    : rk_vu_db2frac(20 * log10(max(pos,  0.0000001)));
+  hfrac = mode == 1 ? min(max(hold / 20, 0), 1)
+                    : rk_vu_db2frac(20 * log10(max(hold, 0.0000001)));
+  _rk_vu_arc_fill(rkvu_hold_style >= 2 ? max(hfrac, frac) : frac, slot);
+  (rkvu_hold_style == 1 || rkvu_hold_style == 3) && RKVU_HOLD_S > 0 && hfrac > frac + 0.005 ?
+    _rk_vu_needle(hfrac, 1, 0.42, rkvu_nd_r, rkvu_nd_g, rkvu_nd_b);
+  _rk_vu_needle(frac, max(2, floor(rkvu_r * 0.018)), 1,
+                rkvu_nd_r, rkvu_nd_g, rkvu_nd_b);
+);
+function _rk_vu_readout(val, is_peak, blank)
+local(bw, bh, bx, by, tw, th, lx, ly, lr, fb) (
+  lr = rkvu_r * 0.040; lx = rkvu_cx + rkvu_r * 0.62; ly = rkvu_cy - rkvu_r * 0.30;
+  gfx_setfont(1, "Arial", max(7 * rkvu_sc, floor(rkvu_fsz * 0.85 + 0.5)));
+  gfx_set(rkvu_ik_r, rkvu_ik_g, rkvu_ik_b, 0.70);
+  gfx_measurestr("PEAK", tw, th);
+  gfx_x = lx - lr * 2.2 - tw; gfx_y = ly - th * 0.5; gfx_drawstr("PEAK");
+  fb = max(8 * rkvu_sc, floor(rkvu_fsz * 0.95 + 0.5));
+  gfx_setfont(1, "Arial", fb, fb >= RKVU_BOLD ? 'b' : 0);
+  blank ? strcpy(#_rkvu_ro, "--") : sprintf(#_rkvu_ro, is_peak ? "%.1f" : "%+.1f", val);
+  gfx_measurestr(is_peak ? "-60.0" : "-20.0", bw, bh);
+  gfx_measurestr(#_rkvu_ro, tw, th);
+  bw = max(rkvu_r * 0.42, max(bw, tw) + 6 * rkvu_sc);
+  bh = max(rkvu_r * 0.16, th + 2 * rkvu_sc);
+  bx = rkvu_fx + rkvu_r * 0.10; by = rkvu_fy + rkvu_fh - bh - rkvu_r * 0.08;
+  gfx_set(0, 0, 0, 0.30);
+  _rk_vu_rrect(bx, by, bw, bh, 3 * rkvu_sc);
+  gfx_set(rkvu_ik_r, rkvu_ik_g, rkvu_ik_b, 1);
+  gfx_x = bx + bw * 0.5 - tw * 0.5; gfx_y = by + bh * 0.5 - th * 0.5;
+  gfx_drawstr(#_rkvu_ro);
+);
+function rk_vu_cap_led(over) ( _rk_vu_cover(); _rk_vu_led(over); _rk_vu_glass(); );
+function rk_vu_legacy_ratio(p) local(l) (
+  l = p <= 0.3389 ? (p - 0.0603) / (0.3389 - 0.0603) * 0.3102
+    : p <= 0.7588 ? 0.3102 + (p - 0.3389) / (0.7588 - 0.3389) * (0.7861 - 0.3102)
+    :               0.7861 + (p - 0.7588) / (0.9553 - 0.7588) * (1.0 - 0.7861);
+  10 ^ ((min(max(l, 0), 1) * 23 - 20) / 20);
+);
+function rk_vu_draw(x, y, w, h, mode, theme, label) local(v, pk) (
+  rkvu_nums = this.nums;
+  rkvu_flat = this.flat;
+  rkvu_lbl_font = this.lbl_font;
+  rk_vu_face(x, y, w, h, mode, theme, label);
+  rkvu_hold_style = this.hold_style;
+  this.legacy && mode == 0
+    ? rk_vu_ink(rk_vu_legacy_ratio(this.pos), rk_vu_legacy_ratio(this.hold), mode, 0)
+    : rk_vu_ink(this.pos, this.hold, mode, 0);
+  rk_vu_cap_led(this.over > 0);
+  this.readout > 0 && mode == 0 && !rkvu_flat_on ? (
+    this.readout <= 2 ? (
+      v = this.readout == 2 ? this.hold : this.pos;
+      this.legacy ? v = rk_vu_legacy_ratio(v);
+      _rk_vu_readout(min(max(20 * log10(max(v, 0.0000001)), -20), 3), 0, v < 0.0000001);
+    ) : (
+      pk = this.readout == 4 ? this.pk_max : this.pk_cur;
+      _rk_vu_readout(20 * log10(max(pk, 0.0000001)), 1, pk < 0.0000001);
+    );
+  );
+  rkvu_nums = 1;
+  rkvu_flat = 0;
+  rkvu_lbl_font = 0;
+);
+function rk_vu_draw_side(x, y, w, h, mode, theme, label, side) local(p, hd) (
+  rkvu_nums = this.nums;
+  rkvu_flat = this.flat;
+  rkvu_lbl_font = this.lbl_font;
+  rk_vu_face(x, y, w, h, mode, theme, label);
+  rkvu_hold_style = this.hold_style;
+  p  = side ? this.pos_r : this.pos_l;
+  hd = side ? this.hold_r : this.hold_l;
+  this.legacy && mode == 0
+    ? rk_vu_ink(rk_vu_legacy_ratio(p), rk_vu_legacy_ratio(hd), mode, 0)
+    : rk_vu_ink(p, hd, mode, 0);
+  rk_vu_cap_led((side ? this.over_r : this.over_l) > 0);
+  rkvu_nums = 1;
+  rkvu_flat = 0;
+  rkvu_lbl_font = 0;
+);
+function rk_vu_picker(x, y, w, h, cur)
+local(chosen, cols, rows, sw, sh, sx, sy, cw, ch, fw, fh, i, cx, cy, hit, hover,
+      hx, hy, hw, hh, tw, th) (
+  chosen = -1;
+  rkvu_gmode = this.gr ? 1 : 0;
+  rkvu_nums = this.nums;
+  rkvu_flat = this.flat;
+  rk_vu_geom(x, y, w, h);
+  rkvu_flat = 0;
+  hw = rkvu_r * 0.38; hx = rkvu_cx - hw * 0.5;
+  hy = min(rkvu_cy, rkvu_fb) - rkvu_r * 0.19; hh = rkvu_oy + rkvu_oh - hy;
+  hover = mx >= hx && mx < hx + hw && my >= hy && my < hy + hh;
+  !this.pk_open ? (
+    hover ? ( gfx_set(1, 1, 1, 0.10);
+              rkvu_cy <= rkvu_fb ? gfx_circle(rkvu_cx, rkvu_cy, rkvu_r * 0.19, 1, 1)
+                                 : gfx_rect(hx, hy, hw, rkvu_fb - hy); );
+    hover && lmb_down ? this.pk_open = 1;
+  ) : (
+    cols = 5; rows = ceil(RKVU_THEMES / cols);
+    sw = max(w, 380 * rkvu_sc); sh = max(h, 264 * rkvu_sc);
+    sx = min(max(x, 0), max(gfx_w - sw, 0)); sy = min(max(y, 0), max(gfx_h - sh, 0));
+    gfx_set(0, 0, 0, 0.72); gfx_rect(0, 0, gfx_w, gfx_h);
+    gfx_set(0.10, 0.10, 0.11, 1); _rk_vu_rrect(sx, sy, sw, sh, 6 * rkvu_sc);
+    cw = (sw - 12 * rkvu_sc) / cols; ch = (sh - 32 * rkvu_sc) / rows;
+    fw = cw - 8 * rkvu_sc; fh = min(fw / 1.6, ch - 16 * rkvu_sc);
+    gfx_setfont(1, "Arial", 11 * rkvu_sc, 'b'); gfx_set(0.85, 0.85, 0.85, 1);
+    gfx_x = sx + 8 * rkvu_sc; gfx_y = sy + 5 * rkvu_sc; gfx_drawstr("THEME");
+    i = 0;
+    loop(RKVU_THEMES,
+      cx = sx + 6 * rkvu_sc + (i % cols) * cw; cy = sy + 20 * rkvu_sc + floor(i / cols) * ch;
+      hit = mx >= cx && mx < cx + cw && my >= cy && my < cy + ch;
+      (hit || i == cur) ? ( gfx_set(1, 1, 1, hit ? 0.18 : 0.09);
+                            _rk_vu_rrect(cx, cy, cw - 2 * rkvu_sc, ch - 2 * rkvu_sc, 4 * rkvu_sc); );
+      rk_vu_face(cx + 4 * rkvu_sc, cy + 2 * rkvu_sc, fw, fh, this.gr ? 1 : 0, i, "");
+      rk_vu_theme_name(i, #_rkvu_pn);
+      gfx_setfont(1, "Arial", 9 * rkvu_sc); gfx_set(0.85, 0.85, 0.85, 1);
+      gfx_measurestr(#_rkvu_pn, tw, th);
+      gfx_x = cx + cw * 0.5 - tw * 0.5; gfx_y = cy + (3 * rkvu_sc) + fh; gfx_drawstr(#_rkvu_pn);
+      hit && lmb_down ? chosen = i;
+      i += 1;
+    );
+    lmb_down ? this.pk_open = 0;
+  );
+  rkvu_nums = 1;
+  chosen;
+);

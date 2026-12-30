@@ -1,0 +1,1196 @@
+desc:EON: Dish Fader row
+// EON Dish: a console for the REAPER mixer. One plugin, four settings: INPUT, FADER, BUS, MASTER.
+// (C) 2026 EON Audio
+// Licence: EON Free Licence 1.0: free to use in any work; not for sale, redistribution or reuse of its code
+// (LICENSE-EON-FREE.md in the plugin's folder).
+// Two ideas follow published work under the MIT License: NOTICES.txt beside this file.
+// Version: 1.0.0
+
+slider1:20<20,20000,1>-HP Freq (Hz)
+slider2:20000<20,20000,1>-LP Freq (Hz)
+slider3:0<-12,12,0.1>-L Trim (dB)
+slider4:0<-12,12,0.1>-R Trim (dB)
+slider7:0<-24,24,0.1>-GAIN (dB)
+slider12:0<0,3,1{Stereo,Mono,Stereo to M/S,M/S to Stereo}>-Format
+slider15:0<0,16,1{Off,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16}>-Link Group
+slider16:0<0,1000000,1>-Embedded view dirty counter (hidden)
+slider17:ct_name_bar=0<0,1,1>-Name bar (internal; the THEME panel's NAME BAR row; 0 = borderless embed, house rule 1; persists via FX chunk, no @serialize touch)
+slider18:ct_strip_view=0<0,2,1{Meter,Knob,VU}>-Strip view (internal; the THEME panel's STRIP row: 0 = VU + knob, 1 = the knob alone, 2 = the VU alone; persists via FX chunk)
+slider19:ct_strip_nums=0<0,1,1{Shown,Hidden}>-Strip numbers (internal; the THEME panel's NUMBERS row: 1 = the strip's VU shows ticks only; persists via FX chunk)
+slider20:ct_native=0<0,1,1>-Native look (internal; the THEME panel's NATIVE row: 1 = this instance ignores the suite theme; persists via FX chunk, rk_theme's hidden-slider pattern)
+slider21:ct_name_font=0<0,8,1{Arial,Arial Black,Impact,Georgia,Times New Roman,Courier New,Consolas,Verdana,Segoe UI}>-Name font (internal; the THEME panel's FONT row: the face of the name on the meter and under the strip's; persists via FX chunk)
+slider22:ct_name_style=0<0,2,1{Row,Band,Off}>-Name style (internal; the THEME panel's NAME row: the strip's name row as text, as a band in the track's colour, or none; persists via FX chunk)
+slider23:ct_vu_track=0<0,1,1{Face,Track}>-Meter colour (internal; the THEME panel's VU COLOR row: 1 = the meter's face takes the track's colour, from GainKit Plus; persists via FX chunk)
+slider24:ct_val_mode=0<0,1,1{Touch,Always}>-Gain number (internal; the THEME panel's VALUE row: the VU strip's gain number under the meter, while the gain is being set or always; persists via FX chunk)
+slider25:ct_vu_pair=0<0,1,1{One,Two}>-VU meters (internal; the THEME panel's METERS row: 1 = two meters, the left and the right, in the window and the strip (its METER and VU views); one needle is the default; persists via FX chunk)
+slider26:ct_vu_drag=0<0,1,1{Off,On}>-VU drag (internal; the THEME panel's VU DRAG row: 1 = the strip's meter sets the gain -- drag it, the wheel over it, double-click for 0 dB -- and the VU view shows the gain as a fill of its face; 0, the default, = the strip's meter only reads; persists via FX chunk)
+slider27:ct_key_hide=0<0,1,1{Shown,Hidden}>-Stereo key (internal; the THEME panel's ST/MONO row: 1 = the strip shows no STEREO / MONO key -- MONO still shows, as a cyan dot while it is on, and the VU view drops the key's band; the window keeps its MONO button; persists via FX chunk)
+slider28:ct_vu_ref=0<0,2,1{-18,-20,-14}>-0 VU (internal; the THEME panel's METER tab, 0 VU row: the level in dBFS that reads 0 VU; persists via FX chunk)
+slider29:ct_vu_speed=0<0,2,1{Normal,Fast,Slow}>-VU speed (internal; the METER tab's SPEED row: the needle at the standard 300 ms, twice as fast, or half; persists via FX chunk)
+slider30:ct_vu_hold=0<0,2,1{Needle,Arc,Off}>-VU hold (internal; the METER tab's HOLD row: the last high held by a second needle, by the arc, or not at all; persists via FX chunk)
+slider31:ct_vu_peak=0<0,2,1{VU,Peak,Max}>-VU readout (internal; the METER tab's READOUT row: the number on the window's meter, the VU now, the peak in dBFS held, or the highest peak since a click on it; persists via FX chunk)
+slider32:ct_vu_warn=0<0,2,1{-6,-3,-1}>-Peak light (internal; the METER tab's PEAK LIGHT row: the meter's PEAK light comes on above -6, -3 or -1 dBFS; persists via FX chunk)
+slider33:ct_filt_view=0<0,2,1{Off,Drawer,Bar}>-Filters view (internal; the THEME panel's FILTERS row: the window shows the HP and LP in a drawer under the face, as a bar along its bottom, or not at all, the default; persists via FX chunk)
+slider34:ct_drawer=0<0,1,1>-Filter drawer (internal; 1 = open, shut by default and whenever FILTERS is not DRAWER; written BARE by the face, read by EON Floatter; persists via FX chunk; rk_drawer)
+slider35:ct_trims_hide=0<0,1,1{Shown,Hidden}>-Trims (internal; the THEME panel's TRIMS row: 1 = the two-meter window shows no L / R TRIM knobs, a trim set away from 0 then shows as a badge; persists via FX chunk)
+slider36:ct_strip_filt=0<0,1,1{Off,On}>-Strip filters (internal; the FILTERS row on the STRIP page of the THEME panel: 1 = the strip shows the HP / LP bar in a row along its bottom; off by default; persists via FX chunk)
+slider37:ct_strip_trims=0<0,1,1{Off,On}>-Strip trims (internal; the TRIMS row on the STRIP page of the THEME panel: 1 = the METER view of a two-meter strip shows small L / R trims beside the gain knob where they fit; off by default; persists via FX chunk)
+slider38:ct_vu_face_req=0<0,40,1>-VU face request (internal; 0 = none, else a VU face + 1 for this GainKit to take, then it reads 0 again: GainKit Plus's Copy look to all sends the face this way, which reaches a GainKit on a hidden track too, where a sibling's >ALL does not; 2026-12-16)
+slider39:ct_strip_pair=0<0,2,1{Window,One,Two}>-Strip meters (internal; the METERS row on the STRIP page: 0 = as the window's METERS row, as every strip was before 2026-12-16, 1 = one meter, 2 = two; persists via FX chunk)
+slider40:ct_strip_vucol=0<0,2,1{Window,Face,Track}>-Strip meter colour (internal; the VU COLOR row on the STRIP page: 0 = as the window's VU COLOR row, as every strip was before 2026-12-16, 1 = the face, 2 = the track's colour; persists via FX chunk)
+slider41:ct_win_knob=0<0,1,1{Shown,Hidden}>-Window gain knob (internal; the GAIN KNOB row on the FLOAT page: 1 = the floating window shows the meter alone, no GAIN knob and no trims, a gain or trim set away from 0 then shows as a badge; the strip is unchanged; persists via FX chunk; 2026-12-17)
+slider42:ct_knob_col=0<0,12,1>-Knob colour (internal; GainKit Pro's KNOB COLOR swatches and the GAIN knob's right-click menu: 0 = the theme's colour, as before, 1 = the track's (GainKit Plus; the theme's without it), 2..12 = orange, red, yellow, green, teal, blue, purple, pink, cream, grey, black; the window's and the strip's GAIN knob; persists via FX chunk; 2026-12-17)
+slider50:d_role=1<0,3,1{INPUT (first on a track),FADER (last on a track - folder - FX return),BUS (first on a folder or FX return),MASTER (first on the master)}>-Setting
+slider51:d_hp=0<0,1,1{no,HEADPHONES}>-HEADPHONES track (BUS and FADER; picking it sets CLEAN once)
+slider52:df_clean=0<0,1,1{off,CLEAN}>-CLEAN (the whole track: its INPUT and its FADER follow each other)
+slider54:df_vol=0<-150,24,0.00000001>-VOLUME (dB)
+slider55:df_pan=0<-100,100,0.00000001>-PAN
+slider56:df_kind=0<0,1,1{Track,Folder / FX return}>-This FADER is on a (the script sets it)
+slider57:df_fol=0<0,2,1{as the MASTER says,still leaks into the others - like a desk,is gone from the others too}>-LEAK: when this track is pulled down
+slider58:df_tied=0<0,1,1{no: this plugin is the fader,yes}>-Tied to REAPER's fader (the link sets it)
+slider59:d_ch=0<0,128,1>-Channel number, 0 = none (the script sets it)
+slider60:d_song=1<1,4,1>-Song number (the script sets it)
+slider61:df_ready=0<0,1,1{no: leak stays silent,yes}>-"No anticipative FX" is set (the script says so)
+slider62:d_warm=1<0,1,1{off,WARM}>-WARM (the color of this INPUT or FADER)
+slider63:d_cset=0<0,2,1{LOW,MED,HIGH}>-COLOR (how much, on this INPUT or FADER)
+slider64:d_fpre=0<0,1,1{AFTER GAIN,BEFORE GAIN}>-FILTERS sit (INPUT)
+slider65:dm_con=1<0,1,1{OFF,ON}>-MASTER CONSOLE (the blending and GLUE)
+slider66:dm_trick=1<0,1,1{off,ON}>-MASTER 2. TRICK
+slider67:dm_s=1.6<1.3,2,0.05>-MASTER    TRICK steepness (S)
+slider68:dm_power=0<0,1,1{off,ON}>-MASTER 3. POWER
+slider69:dm_pamt=1.5<0,6,0.1>-MASTER    POWER amount (dB of highs, at most)
+slider70:dm_leak=1<0,1,1{off,ON}>-MASTER 4. LEAK
+slider71:dm_ldb=-65<-90,-40,1>-MASTER    LEAK amount (dB at 10 kHz)
+slider72:dm_all=0<0,1,1{as set above,ALL OFF}>-MASTER COMPARE
+slider73:dm_match=0<-24,24,0.1>-MASTER MATCH (output level, dB)
+slider74:dm_say=0<0,6,1{off,running,waiting: run the script,silent: audio buffer too big,silent: two tracks share a number,no track takes part,running - but a track's plugin delay is too long for it}>-MASTER LEAK says
+slider75:dm_glue=40<0,100,1>-MASTER GLUE (%, 0 = off): shared power, crosstalk and the amount of leak
+slider76:dm_gsrc=0<0,1,1{the GLUE knob,by hand (rows 3 - 5)}>-MASTER    Amounts come from
+slider77:dm_xt=0<0,1,1{off,ON}>-MASTER 5. CROSSTALK (left and right of the mix bus)
+slider78:dm_xdb=-60<-90,-30,1>-MASTER    CROSSTALK amount (dB at 10 kHz)
+slider79:dm_lfol=0<0,1,1{still leaks into the others - like a desk,is gone from the others too}>-MASTER    LEAK: a track pulled down (each FADER can say otherwise)
+slider80:df_bars=1<0,2,1{ONE BAR,LEFT + RIGHT,EVERY CHANNEL}>-METER bars (FADER)
+slider81:df_slot=0<0,2047,1>-Link slot, 0 = none (the link sets it)
+slider82:d_hide=0<0,32767,1>-Hidden buttons (a FADER's own; on the MASTER: every track's)
+slider83:df_mine=0<0,1,1{follows every track,this track's own}>-Buttons list (FADER)
+slider84:d_id=0<0,16777215,1>-Own number (the plugin sets it)
+
+in_pin:left input
+in_pin:right input
+in_pin:3 (passes)
+in_pin:4 (passes)
+out_pin:left output
+out_pin:right output
+out_pin:FADER: the clean copy for headphones, left
+out_pin:FADER: the clean copy for headphones, right
+
+options:gfx_hz=60
+options:no_meter
+options:gmem=EON_Dish
+options:want_all_kb
+
+import utils_kbsg.jsfx-inc
+import knobs_kbsg.jsfx-inc
+import knobs_kbsg_c2.jsfx-inc
+import knobs_kbsg_p2.jsfx-inc
+import knobs_kbsg_p2_c2.jsfx-inc
+import knobs_kbsg_p2_c3.jsfx-inc
+import knobs_kbsg_p3.jsfx-inc
+import knobs_kbsg_p3_c2.jsfx-inc
+import knobs_kbsg_p4.jsfx-inc
+import buttons_kbsg.jsfx-inc
+import sliders_kbsg.jsfx-inc
+import meters_kbsg.jsfx-inc
+import rk_vu.jsfx-inc
+import rk_vu_c2.jsfx-inc
+import rk_vu_c3.jsfx-inc
+import rk_playstate.jsfx-inc
+import rk_gmem_link.jsfx-inc
+import rk_gmem_link_c2.jsfx-inc
+import rk_theme.jsfx-inc
+import rk_theme_c2.jsfx-inc
+import rk_theme_c3.jsfx-inc
+import rk_theme_c4.jsfx-inc
+import rk_theme_p2.jsfx-inc
+import rk_theme_p2_c2.jsfx-inc
+import rk_theme_p3.jsfx-inc
+import rk_theme_p3_c2.jsfx-inc
+import rk_theme_p3_c3.jsfx-inc
+import rk_theme_p4.jsfx-inc
+import rk_theme_p4_c2.jsfx-inc
+import rk_srf.jsfx-inc
+import rk_drawer.jsfx-inc
+import rk_curve.jsfx-inc
+import rk_handoff.jsfx-inc
+import rk_menu.jsfx-inc
+import rk_menu_c2.jsfx-inc
+import dish_core.jsfx-inc
+import dish_glue.jsfx-inc
+import dish_glue_c2.jsfx-inc
+import EON_Dish_f1.jsfx-inc
+import EON_Dish_f2.jsfx-inc
+import EON_Dish_f3.jsfx-inc
+import EON_Dish_f4.jsfx-inc
+import EON_Dish_f5.jsfx-inc
+import EON_Dish_f6.jsfx-inc
+import EON_Dish_f7.jsfx-inc
+import EON_Dish_f8.jsfx-inc
+import EON_Dish_f9.jsfx-inc
+import EON_Dish_f10.jsfx-inc
+import EON_Dish_f11.jsfx-inc
+import EON_Dish_f12.jsfx-inc
+import EON_Dish_f13.jsfx-inc
+import EON_Dish_f14.jsfx-inc
+import EON_Dish_f15.jsfx-inc
+
+@init
+DSF_BAND = 17000000;
+GS_THEME_ID = DSF_BAND + 2649; GS_THEME_BASE = DSF_BAND + 2650; GS_THEME_REQ = DSF_BAND + 2674; GS_THEME_CUR = DSF_BAND + 2675;
+GS_THEME_KNOB_P = DSF_BAND + 2676; GS_THEME_KNOB_S = DSF_BAND + 2677; GS_THEME_ROLE_BASE = DSF_BAND + 2678;
+GS_THEME_KNOB_REQ = DSF_BAND + 2696;
+GS_THEME_VU_REQ = DSF_BAND + 2752; GS_THEME_VU_P = DSF_BAND + 2753; GS_THEME_VU_GEN = DSF_BAND + 2754;
+RKTH_SELF_GEN = DSF_BAND + 2755; RKTH_NAT_ALL = DSF_BAND + 2756; RKTH_NAT_GEN = DSF_BAND + 2757; RKTH_LOOK_ON = DSF_BAND + 2758;
+DSF_CMD = DSF_BAND + 4096; DSF_CMDW = 512;
+DSF_LK = DSF_BAND + 8192; DSF_ST = DSF_BAND + 8192; DSF_RQ = DSF_BAND + 12288; DSF_SLOTS = 2047;
+DSF_TC = DSF_BAND + 16384; DSF_TCM = 1023;
+DSF_SB = DSF_BAND + 32768; DSF_SBW = 2048;
+DSF_MB = DSF_BAND + 4227072; DSF_MBN = 4096;
+DSF_CM = DSF_MB + DSF_MBN * 16 + 16; DSF_CMX = 16;
+DSF_WN = DSF_CM + (DSF_SLOTS + 1) * 32; DSF_WNW = 1024; DSF_WNN = 64;
+DSF_WQ = DSF_WN + (DSF_WNN + 1) * DSF_WNW;
+ext_noinit = 1;
+rkth_free_only = 1;
+ct_native = rkth_local_off;
+tau = 2 * $pi;
+cDenorm = pow(10,-30);
+KS = 16; BS = 8;
+freemem = 500;
+freemem += 4 * KS;
+km = freemem; freemem += 7 * KS;
+bm = freemem; freemem += 9 * BS;
+meter_init(freemem); freemem += 1380;
+freemem = rkth_lock_mem(freemem);
+vu_ct.rk_vu_init(-18);
+gk_ref_seen = gk_spd_seen = gk_warn_seen = -1;
+GK_PLUS_BASE = 31195136; GK_PLUS_STRIDE = 320; GK_PLUS_MAX = 512;
+GK_PLUS_MASTER = 512;
+GK_PLUS_COLOR = 1; GK_PLUS_NAMELEN = 2; GK_PLUS_NAME = 3; GK_PLUS_ICONLEN = 27; GK_PLUS_ICON = 28;
+GK_PLUS_REQ = 290; GK_PLUS_RQLEN = 291; GK_PLUS_RQNAME = 292;
+GK_IMG_ICON = 7;
+GK_IMG_PV = 120;
+GK_PV_NAMEBAR = 14;
+gk_sw_last = 0; gk_sh_last = 0; gk_sr_last = 1;
+gk_pv_on = 0; gk_pv_quiet = -1; gk_pv_btn = 0;
+GK_IMG_LK = 121;
+gk_lk_on = 0; gk_lk_was = 0; gk_lk_rr = 0; gk_lk_dirty = 1;
+gk_pl_track = -3; gk_pl_gen = -1;
+GK_NAME_MAX = 24;
+GK_HP_R = 0.20; GK_HP_G = 0.40; GK_HP_B = 0.90;
+GK_LP_R = 0.90; GK_LP_G = 0.25; GK_LP_B = 0.15;
+GK_SEMI = 2 ^ (1 / 12);
+GK_CV_TOP = 6; GK_CV_BOT = -42;
+GK_CVN = 256;
+GK_BAR_DH = 28;
+gk_fb_ytop = -1000000;
+GK_LONG = 0;
+GK_K24A = 1 / 0.5412;
+GK_K24B = 1 / 1.3066;
+GK_SNAP = 0.0001;
+sm_trim_l = 1; sm_trim_r = 1;
+sm_outgain = 1;
+sm_alpha = 0;
+rk_ho_init(102);
+dsp_dirty = 0;
+ext_tail_size = -1;
+gfx_ext_retina = 1;
+gfx_ext_flags |= 0x400;
+ct_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+rk_ps_init(200);
+rk_link_init(15, 15, freemem);
+rk_link_set_base(31360000);
+rk_link_exclude(15);
+freemem += 64;
+gk_cv = freemem; freemem += GK_CVN;
+gk_ckm = freemem; freemem += 4;
+memset(gk_cv, 0, GK_CVN); memset(gk_ckm, 0, 4);
+GK_LK_SEEN = 48; gk_lk_mem = freemem; freemem += GK_LK_SEEN; memset(gk_lk_mem, 0, GK_LK_SEEN);
+freemem = rkm_setup(freemem);
+gk_cv_ok = 0;
+rkdr_init(160, 20, 240, 546);
+dsf_cn = dsf_csg = 0;
+dsf_tct = -9; dsf_col = 0; dsf_tch = 0; dsf_tcu = 0;
+DSF_TN = 11;
+GK_KC_N = 13;
+GK_LOOK_N = 6;
+recalc_dsp();
+gk_hp_lf = gk_hp_lf_t; gk_lp_lf = gk_lp_lf_t; gk_hp_coefs(); gk_lp_coefs();
+hp_mix = lp_mix = 0; hp_run = lp_run = 0;
+fw0 = 1; fw1 = fw2 = fw3 = 0;
+gk_psm = 0;
+gk_view_seen ? 0 : ( gk_view = 0; gk_view_seen = 1; );
+dv_top = RKVU_DEC - 1; dv_n = 0; dv_sl = 0; dv_sr = 0; dv_pl = 0; dv_pr = 0;
+di_grest = 0; di_rs = 0; df_still = 0;
+df_one = 1;
+dsf_id = 1 + atomic_add(gmem[DSF_MB + DSF_MBN * 16], 1) % 16777214;
+dsf_box = DSF_MB + (dsf_id % DSF_MBN) * 16; dsf_boxq = gmem[dsf_box];
+gmem[dsf_box + 9] = gmem[dsf_box + 10] = 0;
+DSW_N = 68; DSW_SKIP = 84; DSW_NAMEN = 48; dsw_row = dsh_alloc(96);
+dsw_row[0] = 1; dsw_row[1] = 2; dsw_row[2] = 3; dsw_row[3] = 4; dsw_row[4] = 7; dsw_row[5] = 12; dsw_row[6] = 15; dsw_row[7] = 16; dsw_row[8] = 17; dsw_row[9] = 18;
+dsw_row[10] = 19; dsw_row[11] = 20; dsw_row[12] = 21; dsw_row[13] = 22; dsw_row[14] = 23; dsw_row[15] = 24; dsw_row[16] = 25; dsw_row[17] = 26; dsw_row[18] = 27; dsw_row[19] = 28;
+dsw_row[20] = 29; dsw_row[21] = 30; dsw_row[22] = 31; dsw_row[23] = 32; dsw_row[24] = 33; dsw_row[25] = 34; dsw_row[26] = 35; dsw_row[27] = 36; dsw_row[28] = 37; dsw_row[29] = 38;
+dsw_row[30] = 39; dsw_row[31] = 40; dsw_row[32] = 41; dsw_row[33] = 42; dsw_row[34] = 50; dsw_row[35] = 51; dsw_row[36] = 52; dsw_row[37] = 54; dsw_row[38] = 55; dsw_row[39] = 56;
+dsw_row[40] = 57; dsw_row[41] = 58; dsw_row[42] = 59; dsw_row[43] = 60; dsw_row[44] = 61; dsw_row[45] = 62; dsw_row[46] = 63; dsw_row[47] = 64; dsw_row[48] = 65; dsw_row[49] = 66;
+dsw_row[50] = 67; dsw_row[51] = 68; dsw_row[52] = 69; dsw_row[53] = 70; dsw_row[54] = 71; dsw_row[55] = 72; dsw_row[56] = 73; dsw_row[57] = 74; dsw_row[58] = 75; dsw_row[59] = 76;
+dsw_row[60] = 77; dsw_row[61] = 78; dsw_row[62] = 79; dsw_row[63] = 80; dsw_row[64] = 81; dsw_row[65] = 82; dsw_row[66] = 83; dsw_row[67] = 84;
+dsf_cv = dsh_alloc(16);
+MT_BINS = 900;
+mt_cnt = dsh_alloc(MT_BINS + 1); mt_sum = dsh_alloc(MT_BINS + 1);
+mt_q = dsh_alloc(4);
+mt_rate = 0; mt_lufs = -70; mt_peak = -150;
+df_own = dsh_alloc(DSM_RING * 2);
+df_tmp = dsh_alloc(DSM_CHUNK * 2);
+dsh_leak_init(df_own, df_tmp);
+dsh_cards_init(dsh_alloc((DSM_SLOTS + 1) * 2));
+d_rwas = -1; d_hpwas = -1;
+di_rate = 0; di_info_hb = 0;
+df_rate = 0;
+DFC_FLOOR = 0.001;
+DFC_SLEW = 500;
+df_w0 = df_w1 = 1;
+df_c0 = df_c1 = -1;
+dm_rate = 0; dm_puba = -1; dm_pubs = 0;
+gk_psm = 1;
+d_wseq = -1; d_cseq = -1; df_creq = -1; di_cl_was = -1; d_fpos = -1; df_bseq = -1; d_hseq = -1;
+dsf_hb = -1;
+dsf_km = dsh_alloc(8 * 2);
+dsf_kp = dsh_alloc(8 * 4);
+dsf_ryp = dsh_alloc(40 * 2);
+dsf_l0s = 0; dsf_l0r = 0; dsf_dg = 0; dsf_los = 0; dsf_lor = 0;
+dsf_tb = dsh_alloc(DSF_TN * 2);
+dsf_tb[0] = 12;   dsf_tb[1] = 1;
+dsf_tb[2] = 10;   dsf_tb[3] = 0.98;
+dsf_tb[4] = 5;    dsf_tb[5] = 0.86;
+dsf_tb[6] = 0;    dsf_tb[7] = 0.74;
+dsf_tb[8] = -5;   dsf_tb[9] = 0.62;
+dsf_tb[10] = -10; dsf_tb[11] = 0.50;
+dsf_tb[12] = -20; dsf_tb[13] = 0.36;
+dsf_tb[14] = -30; dsf_tb[15] = 0.245;
+dsf_tb[16] = -40; dsf_tb[17] = 0.15;
+dsf_tb[18] = -60; dsf_tb[19] = 0.06;
+dsf_tb[20] = -150; dsf_tb[21] = 0;
+@slider
+recalc_dsp();
+ct_vu_face_req >= 1 ? ( zm_theme = min(floor(ct_vu_face_req + 0.5), rkth_vu_n()) - 1; ct_vu_face_req = 0; );
+rk_link_on_slider();
+rkth_local_off = ct_native;
+di_grest = 0; di_rs = 0; df_still = 0;
+d_id !== dsf_id ? ( d_id = dsf_id; sliderchange(d_id); );
+d_r = max(0, min(3, floor(d_role + 0.5)));
+dl_base = dsh_song_base(d_song);
+d_hpnow = d_hp > 0.5;
+d_hpwas == 0 && d_hpnow ? ( df_clean = 1; sliderchange(df_clean); );
+d_hpwas = d_hpnow;
+d_r === 1 ? dsh_leak_card(d_ch, df_kind > 0.5, df_clean > 0.5 && df_kind < 0.5);
+d_r === 3 ? dm_publish();
+@block
+srate != gk_sr_seen ? ( gk_sr_seen = srate; recalc_dsp(); );
+slider(rk_link_group_slider) >= 1 || rk_link_in || rk_link_watch_g || rk_link_group ? (
+  rk_link_pull() ? atomic_set(dsp_dirty, 1);
+);
+atomic_get(dsp_dirty) ? ( atomic_set(dsp_dirty, 0); recalc_dsp() );
+rk_ps_update_block();
+ct_vu_ref != gk_ref_seen ? ( gk_ref_seen = ct_vu_ref; vu_ct.rk_vu_set_ref(ct_vu_ref == 1 ? -20 : ct_vu_ref == 2 ? -14 : -18); );
+ct_vu_speed != gk_spd_seen ? ( gk_spd_seen = ct_vu_speed; vu_ct.rk_vu_set_speed(ct_vu_speed == 1 ? 2 : ct_vu_speed == 2 ? 0.5 : 1); );
+ct_vu_warn != gk_warn_seen ? ( gk_warn_seen = ct_vu_warn; vu_ct.rk_vu_set_warn(ct_vu_warn == 1 ? -3 : ct_vu_warn == 2 ? -1 : -6); );
+atomic_get(gk_pk_clear) ? ( atomic_set(gk_pk_clear, 0); vu_ct.rk_vu_reset_peak(); );
+rkth_native_tick();
+ct_native != rkth_local_off ? ( ct_native = rkth_local_off; slider_automate(ct_native); );
+rkho_new || rkho_arm_t > 0 || rkho_adopt >= 0 || gmem[RKTH_EM_BASE + 12] != rkho_req_seen ? rk_ho_block();
+rkho_adopt >= 0 ? ( gk_ho_get(rkho_adopt + RKHO_DATA); rk_ho_take(); );
+d_id !== dsf_id ? ( d_id = dsf_id; sliderchange(d_id); );
+gmem[dsf_box + 9] > 0 ? dsw_serve_b(9, df_pk0, df_pk1, di_pk);
+gmem[dsf_box + 10] > 0 ? dsw_serve_b(10, df_pk0, df_pk1, di_pk);
+gmem[dsf_box] !== dsf_boxq ? (
+  dsf_boxq = gmem[dsf_box];
+  gmem[dsf_box + 7] === dsf_id ? (
+    dsf_boxk = gmem[dsf_box + 1] | 0;
+    dsf_boxk & 1 ? ( df_slot = gmem[dsf_box + 2]; sliderchange(df_slot); );
+    dsf_boxk & 2 ? ( df_tied = gmem[dsf_box + 3]; sliderchange(df_tied); );
+    dsf_boxk & 4 ? ( df_vol = gmem[dsf_box + 4]; sliderchange(df_vol); );
+    dsf_boxk & 8 ? ( df_pan = gmem[dsf_box + 5]; sliderchange(df_pan); );
+    dsf_boxk & 16 ? (
+      d_ch = gmem[dsf_box + 8]; sliderchange(d_ch);
+      floor(d_role + 0.5) == 1 ? dsh_leak_card(d_ch, df_kind > 0.5, df_clean > 0.5 && df_kind < 0.5);
+    );
+    gmem[dsf_box + 6] = dsf_boxq;
+  );
+);
+d_r = max(0, min(3, floor(d_role + 0.5)));
+di_grest = 0; di_rs = 0; df_still = 0; di_fa = 0; di_fb = 0;
+d_rnew = d_r !== d_rwas;
+d_hpm = d_hp > 0.5;
+dl_base = dsh_song_base(d_song);
+d_r === 3 ? ( dm_publish(); gmem[dl_base + DSM_HB] += 1; );
+df_born = dl_first || d_rnew;
+dsh_link_block();
+d_new = dl_fresh || d_rnew;
+d_rnew ? (
+  d_rwas == 1 ? dsh_leak_block(0, 1, 0, 0, 0, dl_sv_leakdb, 0);
+  d_r === 3 ? dm_puba = -1;
+  d_rwas = d_r;
+);
+d_new ? d_grace = floor(0.6 * srate);
+d_grace > 0 ? d_grace -= samplesblock;
+d_moff = dl_sv_mid != 0 && dl_sv_color <= 0 && (dl_alive || d_grace > 0);
+d_colv = d_warm > 0.5 && !d_moff ? 2 ^ max(0, min(2, floor(d_cset + 0.5))) : 0;
+d_r < 1.5 ? (
+  d_cm = DSF_CMD + (max(1, min(4, floor(d_song + 0.5))) - 1) * DSF_CMDW;
+  d_cm !== d_cm_was ? ( d_cm_was = d_cm; d_wseq = -1; d_cseq = -1; );
+  d_cv = gmem[d_cm];
+  d_cv !== d_wseq ? (
+    d_wseq >= 0 && df_clean < 0.5 && (gmem[d_cm + 1] > 0.5) != (d_warm > 0.5) ? ( d_warm = gmem[d_cm + 1] > 0.5; sliderchange(d_warm); );
+    d_wseq = d_cv;
+  );
+  d_cv = gmem[d_cm + 2];
+  d_cv !== d_cseq ? (
+    d_cseq >= 0 && df_clean < 0.5 && floor(gmem[d_cm + 3] + 0.5) != floor(d_cset + 0.5) ? (
+      d_cset = max(0, min(2, floor(gmem[d_cm + 3] + 0.5))); sliderchange(d_cset);
+    );
+    d_cseq = d_cv;
+  );
+);
+d_r === 1 || d_r === 3 ? (
+  d_cm = DSF_CMD + (max(1, min(4, floor(d_song + 0.5))) - 1) * DSF_CMDW;
+  d_cm_was2 !== d_cm ? ( d_cm_was2 = d_cm; df_bseq = -1; d_hseq = -1; );
+  d_cv = gmem[d_cm + 4];
+  d_cv !== df_bseq ? (
+    df_bseq >= 0 && (d_r === 1 || d_r === 3) && floor(gmem[d_cm + 5] + 0.5) != floor(df_bars + 0.5) ? ( df_bars = max(0, min(2, floor(gmem[d_cm + 5] + 0.5))); sliderchange(df_bars); );
+    df_bseq = d_cv;
+  );
+  d_cv = gmem[d_cm + 6];
+  d_cv !== d_hseq ? (
+    d_hseq >= 0 && ((d_r === 1 && df_mine < 0.5) || d_r === 3) && floor(gmem[d_cm + 7] + 0.5) != floor(d_hide + 0.5) ? (
+      d_hide = max(0, min(32767, floor(gmem[d_cm + 7] + 0.5))); sliderchange(d_hide);
+    );
+    d_hseq = d_cv;
+  );
+);
+d_r === 0 ? (
+  d_fpos < 0 ? d_fpos = d_fpre > 0.5;
+  (d_fpre > 0.5) != d_fpos ? (
+    hp_mix > 0 || lp_mix > 0 ? ( hp_tgt = 0; lp_tgt = 0; ) : ( d_fpos = d_fpre > 0.5; recalc_dsp(); );
+  );
+  di_new = d_new;
+  di_info = dl_base + DSM_OINFO + max(0, min(DSM_SLOTS, floor(d_ch + 0.5))) * DSM_INFOW;
+  di_h = gmem[di_info + 1];
+  d_ch > 0.5 && di_h !== di_info_hb && gmem[di_info + 3] > 0.5 ? di_clean = gmem[di_info + 3] > 1.5;
+  di_info_hb = di_h;
+  d_ch > 0.5 && (di_clean ? 1 : 0) !== di_cl_was ? (
+    di_cl_was = di_clean ? 1 : 0;
+    (df_clean > 0.5) != di_cl_was ? ( df_clean = di_cl_was; sliderchange(df_clean); );
+  );
+  di_n = floor(0.01 * srate);
+  di_rate !== srate ? ( di_rate = srate; tubel.dsh_tube_set(srate); tuber.dsh_tube_set(srate); di_new = 1; );
+  di_on = d_colv > 0 && !di_clean && df_clean < 0.5;
+  di_new ? (
+    gain.dsh_ramp_snap(dsh_db(slider7)); wet.dsh_ramp_snap(di_on);
+    drv.dsh_ramp_snap(DSH_TUBE_DRV * max(1, d_colv)); tubel.dsh_tube_rest(); tuber.dsh_tube_rest();
+  ) : (
+    gain.dsh_ramp_to(dsh_db(slider7), di_n);
+    dl_start ? ( tubel.dsh_tube_rest(); tuber.dsh_tube_rest(); );
+    di_on && wet.v == 0 && wet.left == 0 ? ( drv.dsh_ramp_snap(DSH_TUBE_DRV * d_colv); tubel.dsh_tube_rest(); tuber.dsh_tube_rest(); );
+    wet.dsh_ramp_to(di_on, di_n * 2);
+    d_colv > 0 ? drv.dsh_ramp_to(DSH_TUBE_DRV * d_colv, di_n * 2);
+  );
+  di_rs = !(gain.left > 0) && !(wet.left > 0) && (!(drv.left > 0) || !(wet.v > 0));
+  di_rs ? ( di_g = gain.v; di_w = wet.v; di_d = drv.v; );
+  !di_same ? di_same = abs(tubel.aa.x1 - tuber.aa.x1) < DSH_REST && abs(tubel.sh.y0 - tuber.sh.y0) < DSH_REST
+    && abs(tubel.sh.d0 - tuber.sh.d0) < DSH_REST && abs(tubel.dx - tuber.dx) < DSH_REST && abs(tubel.dy - tuber.dy) < DSH_REST;
+  di_rest = di_same && tubel.dsh_tube_atrest();
+  di_grest = 0;
+  di_hpon = hp_tgt && hp_mix === 1 && hp_run;
+  di_lpon = lp_tgt && lp_mix === 1 && lp_run;
+  rk_ps_want_active && gk_psm === 1 && !gk_flive
+    && (di_hpon || (!hp_tgt && hp_mix === 0 && !hp_run)) && (di_lpon || (!lp_tgt && lp_mix === 0 && !lp_run)) ? (
+    rk_ps_tick();
+    di_t0 = sm_trim_l + (trim_l_tgt - sm_trim_l) * sm_alpha;
+    di_t1 = sm_trim_r + (trim_r_tgt - sm_trim_r) * sm_alpha;
+    di_t2 = sm_outgain + (out_tgt - sm_outgain) * sm_alpha;
+    di_fm = fmt_tgt;
+    di_grest = rk_ps_active && di_t0 === sm_trim_l && di_t1 === sm_trim_r && di_t2 === sm_outgain
+      && fw0 === (di_fm == 0) && fw1 === (di_fm == 1) && fw2 === (di_fm == 2) && fw3 === (di_fm == 3);
+  );
+  di_fa = di_grest && d_fpos > 0.5 && (di_hpon || di_lpon);
+  di_fb = di_grest && d_fpos < 0.5 && (di_hpon || di_lpon);
+) : d_r === 1 ? (
+  d_ch > 0.5 ? (
+    d_cv = gmem[d_cm + 16 + floor(d_ch + 0.5)];
+    d_cv !== df_creq ? (
+      df_creq >= 0 && ((d_cv & 1) != (df_clean > 0.5)) ? ( df_clean = d_cv & 1; sliderchange(df_clean); );
+      df_creq = d_cv;
+    );
+  );
+  df_new = d_new;
+  df_bus = df_kind > 0.5; df_cln = df_clean > 0.5 && !df_bus;
+  df_rate !== srate ? (
+    df_rate = srate; df_new = 1;
+    df_up = 10 ^ (DFC_SLEW / 20 / srate); df_dn = 1 / df_up;
+    ironl.dsh_iron_set(srate); ironr.dsh_iron_set(srate);
+  );
+  df_v = df_vol <= -150 ? 0 : dsh_db(df_vol); df_pn = max(-1, min(1, df_pan * 0.01));
+  df_gl = df_v * (df_pn > 0 ? 1 - df_pn : 1); df_gr = df_v * (df_pn < 0 ? 1 + df_pn : 1);
+  df_on = d_colv > 0 && df_clean < 0.5;
+  df_cm = max(1, d_colv);
+  df_wd = DSH_IRON_DRV * df_cm;
+  df_wm = dsh_db(df_bus ? dsh_mk_bus(df_cm) : dsh_mk_track(df_cm));
+  df_n = floor(0.01 * srate);
+  df_tie = df_tied > 0.5;
+  df_gn = df_tie ? df_n * 3 : df_n;
+  df_new || !df_tie ? ( df_w0 = max(df_gl, DFC_FLOOR); df_w1 = max(df_gr, DFC_FLOOR); );
+  df_new ? (
+    gl.dsh_ramp_snap(df_gl); gr.dsh_ramp_snap(df_gr); wet.dsh_ramp_snap(df_on); drv.dsh_ramp_snap(df_wd); mk.dsh_ramp_snap(df_wm);
+    ironl.dsh_iron_rest(); ironr.dsh_iron_rest();
+  ) : (
+    gl.dsh_ramp_to(df_gl, df_gn); gr.dsh_ramp_to(df_gr, df_gn);
+    dl_start ? ( ironl.dsh_iron_rest(); ironr.dsh_iron_rest(); );
+    df_on && wet.v == 0 && wet.left == 0 ? ( drv.dsh_ramp_snap(df_wd); mk.dsh_ramp_snap(df_wm); ironl.dsh_iron_rest(); ironr.dsh_iron_rest(); );
+    wet.dsh_ramp_to(df_on, df_n * 2);
+    d_colv > 0 ? ( drv.dsh_ramp_to(df_wd, df_n * 2); mk.dsh_ramp_to(df_wm, df_n * 2); );
+  );
+  df_still = !(gl.left > 0) && !(gr.left > 0) && !(wet.left > 0) && (!(wet.v > 0) || (!(drv.left > 0) && !(mk.left > 0)));
+  df_still && df_tie ? (
+    df_t0 = max(gl.v, DFC_FLOOR); df_t1 = max(gr.v, DFC_FLOOR);
+    df_still = (df_t0 > df_w0 ? min(df_t0, df_w0 * df_up) : max(df_t0, df_w0 * df_dn)) === df_w0
+            && (df_t1 > df_w1 ? min(df_t1, df_w1 * df_up) : max(df_t1, df_w1 * df_dn)) === df_w1;
+  );
+  df_still ? (
+    df_g0 = gl.v; df_g1 = gr.v;
+    df_h0 = df_tie ? df_w0 : df_g0; df_h1 = df_tie ? df_w1 : df_g1;
+    df_w = wet.v; df_d = drv.v; df_m = mk.v;
+  );
+  !df_same ? df_same = abs(ironl.aa.x1 - ironr.aa.x1) < DSH_REST && abs(ironl.sh.y0 - ironr.sh.y0) < DSH_REST
+    && abs(ironl.sh.d0 - ironr.sh.d0) < DSH_REST && abs(ironl.up.c1 - ironr.up.c1) < DSH_REST && abs(ironl.up.c2 - ironr.up.c2) < DSH_REST
+    && abs(ironl.dn.c1 - ironr.dn.c1) < DSH_REST && abs(ironl.dn.c2 - ironr.dn.c2) < DSH_REST;
+  df_rest = df_same && ironl.dsh_iron_atrest();
+  dsh_leak_block(d_ch, df_bus, df_cln, df_ready > 0.5, dl_leakon > 0.5, dl_sv_leakdb, df_born);
+  df_fw = df_fol < 0.5 ? dl_leakfol > 0.5 : df_fol > 1.5;
+  dsh_leak_follow(df_fw, df_n * 2, df_new);
+) : d_r === 3 ? (
+  dm_new = d_new;
+  (dm_wa !== dm_puba || dm_ws !== dm_pubs || d_song !== dm_pubsong) && dl_mode != 1 ? (
+    gmem[dl_base + DSM_A0] = tk.a; gmem[dl_base + DSM_S0] = tk.a > 0 ? tk.s : dm_ws;
+    gmem[dl_base + DSM_A1] = dm_wa; gmem[dl_base + DSM_S1] = dm_ws;
+    gmem[dl_base + DSM_AT] = dl_play && !dm_new && dm_puba >= 0 && d_song === dm_pubsong ? dl_p + samplesblock + floor(0.5 * srate) : DSM_NOW;
+    gmem[dl_base + DSM_SEQ] += 1;
+    dm_puba = dm_wa; dm_pubs = dm_ws; dm_pubsong = d_song;
+    dsh_link_take();
+    dl_mode == 2 && (dm_new || dl_jump) ? dsh_link_steady();
+  );
+  dm_rate !== srate ? ( dm_rate = srate; dm_new = 1; );
+  dm_n = floor(0.01 * srate);
+  dm_wp = !dm_cons ? 0 : dm_byhand ? ( dm_power > 0.5 ? 1 - dsh_db(-dm_pamt) : 0 ) : 1 - dsh_db(-dgm_power);
+  dm_wx = !dm_cons ? 0 : dm_byhand ? ( dm_xt > 0.5 ? dsh_db(dm_xdb) : 0 ) : dm_glued ? dsh_db(dgm_xtalk) : 0;
+  dsh_mglue_block(dm_wp, dm_wx, dm_new);
+  dm_mt = dm_live ? dsh_db(dm_match) : 1;
+  dm_new ? match.dsh_ramp_snap(dm_mt) : match.dsh_ramp_to(dm_mt, dm_n * 2);
+  dm_t = dsh_cards_say(dm_lon);
+  dm_t >= 0 && dm_t !== dm_say ? ( dm_say = dm_t; sliderchange(dm_say); );
+  mt_rate !== srate ? ( mt_rate = srate; sl2.mt_shelf(srate); sr2.mt_shelf(srate); ll2.mt_low(srate); lr2.mt_low(srate); mt_piecelen = floor(srate * 0.1); mt_wipe(); );
+  mt_on = (play_state & 1) != 0;
+  (mt_on && !mt_was) || mt_clear ? ( mt_clear = 0; mt_wait = 0; mt_wipe(); );
+  mt_was = mt_on;
+  mt_bad ? ( mt_bad = 0; sl2.mt_rest(); sr2.mt_rest(); ll2.mt_rest(); lr2.mt_rest(); );
+  (mt_wait -= samplesblock) <= 0 && mt_dirty ? (
+    mt_wait = srate * 0.25; mt_dirty = 0;
+    mt_g = mt_total(0);
+    mt_g > -70 ? mt_g = mt_total(ceil((mt_g - 10 + 70) * 10));
+    mt_lufs = floor(mt_g * 10 + 0.5) / 10; mt_peak = mt_pk > 0 ? floor(200 * log10(mt_pk) + 0.5) / 10 : -150;
+  );
+);
+@sample
+d_r === 1 ? (
+  !df_still ? (
+    df_g0 = gl.dsh_ramp(); df_g1 = gr.dsh_ramp();
+    df_tie ? (
+      df_t0 = max(df_g0, DFC_FLOOR); df_t1 = max(df_g1, DFC_FLOOR);
+      df_w0 = df_t0 > df_w0 ? min(df_t0, df_w0 * df_up) : max(df_t0, df_w0 * df_dn);
+      df_w1 = df_t1 > df_w1 ? min(df_t1, df_w1 * df_up) : max(df_t1, df_w1 * df_dn);
+      df_h0 = df_w0; df_h1 = df_w1;
+    ) : ( df_h0 = df_g0; df_h1 = df_g1; );
+    df_w = wet.dsh_ramp();
+    df_w > 0 ? ( df_d = drv.dsh_ramp(); df_m = mk.dsh_ramp(); );
+  );
+  df_x0 = spl0; df_x1 = spl1;
+  dsh_leak_in(spl0, spl1, df_g0, df_g1);
+  dg_act ? ( spl0 += dg_l0; spl1 += dg_l1; );
+  spl0 *= df_h0; spl1 *= df_h1;
+  df_w > 0 ? (
+    df_same && abs(spl0 - spl1) < DSH_SAME ? (
+      !(df_rest && abs(spl0) < DSH_QUIET) ? (
+        df_rest = 0;
+        spl0 += df_w * (ironl.dsh_iron(spl0, df_d) * df_m - spl0);
+      );
+      spl1 = spl0;
+    ) : (
+      df_same ? (
+        df_same = df_rest = 0;
+        ironr.aa.x1 = ironl.aa.x1; ironr.aa.f1 = ironl.aa.f1; ironr.sh.y0 = ironl.sh.y0; ironr.sh.d0 = ironl.sh.d0;
+        ironr.up.c1 = ironl.up.c1; ironr.up.c2 = ironl.up.c2; ironr.dn.c1 = ironl.dn.c1; ironr.dn.c2 = ironl.dn.c2;
+      );
+      dsh_iron2(ironl, ironr, spl0, spl1, df_d);
+      spl0 += df_w * (ironl.o * df_m - spl0);
+      spl1 += df_w * (ironr.o * df_m - spl1);
+    );
+  );
+  dsh_link_sample();
+  !(df_w > 0) && !dg_act && (!(tk.a > 0) || d_hpm) ? (
+    spl2 = df_x0 * df_one; spl3 = df_x1 * df_one;
+    df_tie ? ( spl0 = df_x0 * df_one; spl1 = df_x1 * df_one; );
+  ) : (
+    df_h0 !== df_c0 ? ( df_c0 = df_h0; df_i0 = 1 / max(df_h0, DFC_FLOOR); );
+    df_h1 !== df_c1 ? ( df_c1 = df_h1; df_i1 = 1 / max(df_h1, DFC_FLOOR); );
+    spl2 = df_x0 + (spl0 - df_x0 * df_h0) * df_i0;
+    spl3 = df_x1 + (spl1 - df_x1 * df_h1) * df_i1;
+    !d_hpm ? (
+      spl0 === spl1 ? spl0 = spl1 = tk.dsh_bend(spl0) : (
+        spl0 = tk.dsh_bend(spl0);
+        spl1 = tk.dsh_bend(spl1);
+      );
+    );
+    df_tie ? (
+      spl0 = df_x0 + (spl0 - df_x0 * df_h0) * df_i0;
+      spl1 = df_x1 + (spl1 - df_x1 * df_h1) * df_i1;
+    );
+  );
+  dsf_a = abs(spl0) * (df_tie ? gl.v : 1); dsf_a > df_pk0 ? df_pk0 = dsf_a;
+  dsf_a = abs(spl1) * (df_tie ? gr.v : 1); dsf_a > df_pk1 ? df_pk1 = dsf_a;
+) : d_r === 0 ? (
+  di_grest ? (
+    rkho_gone ? ( gk_ho0 = spl0; gk_ho1 = spl1; );
+    di_fa ? (
+      di_hpon ? (
+        spl0 = hpL2.gk_svf_hp(hpL1.gk_svf_hp(spl0 + cDenorm, hpa_a1, hpa_a2, hpa_a3, GK_K24A), hpb_a1, hpb_a2, hpb_a3, GK_K24B);
+        spl1 = hpR2.gk_svf_hp(hpR1.gk_svf_hp(spl1 + cDenorm, hpa_a1, hpa_a2, hpa_a3, GK_K24A), hpb_a1, hpb_a2, hpb_a3, GK_K24B);
+      );
+      di_lpon ? (
+        spl0 = lpL2.gk_svf_lp(lpL1.gk_svf_lp(spl0 + cDenorm, lpa_a1, lpa_a2, lpa_a3), lpb_a1, lpb_a2, lpb_a3);
+        spl1 = lpR2.gk_svf_lp(lpR1.gk_svf_lp(spl1 + cDenorm, lpa_a1, lpa_a2, lpa_a3), lpb_a1, lpb_a2, lpb_a3);
+      );
+    );
+    spl0 *= sm_trim_l;
+    spl1 *= sm_trim_r;
+    di_fm ? (
+      fw1 >= 1 ? (
+        mono_out = (spl0 + spl1) * 0.5;
+        spl0 = mono_out; spl1 = mono_out;
+      ) : fw2 >= 1 ? (
+        mid_tmp = (spl0 + spl1) * 0.5;
+        side_tmp = (spl0 - spl1) * 0.5;
+        spl0 = mid_tmp; spl1 = side_tmp;
+      ) : fw3 >= 1 ? (
+        dec_l = spl0 + spl1;
+        dec_r = spl0 - spl1;
+        spl0 = dec_l; spl1 = dec_r;
+      ) : fw0 < 1 ? (
+        mono_out = (spl0 + spl1) * 0.5;
+        side_tmp = (spl0 - spl1) * 0.5;
+        fws = fw0 + fw1 + fw2 + fw3;
+        spl0 = (spl0 * fw0 + mono_out * (fw1 + fw2 + 2 * fw3)) / fws;
+        spl1 = (spl1 * fw0 + mono_out * fw1 + side_tmp * (fw2 + 2 * fw3)) / fws;
+      );
+    );
+  ) : (
+    rk_ps_tick();
+    rkho_gone ? ( gk_ho0 = spl0; gk_ho1 = spl1; );
+    gk_psm = rk_ps_active ? min(gk_psm + fade_step, 1) : max(gk_psm - fade_step, 0);
+    gk_psm > 0 ? (
+      gk_d0 = spl0; gk_d1 = spl1;
+      gk_flive ? (
+        gk_fcn = (gk_fcn + 1) & 3;
+        gk_hp_lf !== gk_hp_lf_t ? (
+          gk_hp_lf += (gk_hp_lf_t - gk_hp_lf) * gk_glide; abs(gk_hp_lf_t - gk_hp_lf) < GK_SNAP ? gk_hp_lf = gk_hp_lf_t;
+          (gk_fcn == 0 || gk_hp_lf === gk_hp_lf_t) ? gk_hp_coefs();
+        ) : gk_fforce ? gk_hp_coefs();
+        gk_lp_lf !== gk_lp_lf_t ? (
+          gk_lp_lf += (gk_lp_lf_t - gk_lp_lf) * gk_glide; abs(gk_lp_lf_t - gk_lp_lf) < GK_SNAP ? gk_lp_lf = gk_lp_lf_t;
+          (gk_fcn == 0 || gk_lp_lf === gk_lp_lf_t) ? gk_lp_coefs();
+        ) : gk_fforce ? gk_lp_coefs();
+        gk_fforce = 0;
+        gk_hp_lf === gk_hp_lf_t && gk_lp_lf === gk_lp_lf_t ? gk_flive = 0;
+      );
+      d_fpos > 0.5 ? (
+        hp_mix = hp_tgt ? min(hp_mix + fade_step, 1) : max(hp_mix - fade_step, 0);
+        hp_mix > 0 ? (
+          !hp_run ? (
+            hpL1.gk_svf_clear(); hpL2.gk_svf_clear(); hpR1.gk_svf_clear(); hpR2.gk_svf_clear();
+            gk_hp_lf = gk_hp_lf_t; gk_hp_coefs();
+            hp_run = 1;
+          );
+          hp_d0 = spl0; hp_d1 = spl1;
+          spl0 = hpL2.gk_svf_hp(hpL1.gk_svf_hp(spl0 + cDenorm, hpa_a1, hpa_a2, hpa_a3, GK_K24A), hpb_a1, hpb_a2, hpb_a3, GK_K24B);
+          spl1 = hpR2.gk_svf_hp(hpR1.gk_svf_hp(spl1 + cDenorm, hpa_a1, hpa_a2, hpa_a3, GK_K24A), hpb_a1, hpb_a2, hpb_a3, GK_K24B);
+          hp_mix < 1 ? (
+            spl0 = hp_d0 + (spl0 - hp_d0) * hp_mix;
+            spl1 = hp_d1 + (spl1 - hp_d1) * hp_mix;
+          );
+        ) : ( hp_run = 0; );
+        lp_mix = lp_tgt ? min(lp_mix + fade_step, 1) : max(lp_mix - fade_step, 0);
+        lp_mix > 0 ? (
+          !lp_run ? (
+            lpL1.gk_svf_clear(); lpL2.gk_svf_clear(); lpR1.gk_svf_clear(); lpR2.gk_svf_clear();
+            gk_lp_lf = gk_lp_lf_t; gk_lp_coefs();
+            lp_run = 1;
+          );
+          lp_d0 = spl0; lp_d1 = spl1;
+          spl0 = lpL2.gk_svf_lp(lpL1.gk_svf_lp(spl0 + cDenorm, lpa_a1, lpa_a2, lpa_a3), lpb_a1, lpb_a2, lpb_a3);
+          spl1 = lpR2.gk_svf_lp(lpR1.gk_svf_lp(spl1 + cDenorm, lpa_a1, lpa_a2, lpa_a3), lpb_a1, lpb_a2, lpb_a3);
+          lp_mix < 1 ? (
+            spl0 = lp_d0 + (spl0 - lp_d0) * lp_mix;
+            spl1 = lp_d1 + (spl1 - lp_d1) * lp_mix;
+          );
+        ) : ( lp_run = 0; );
+      );
+      sm_trim_l += (trim_l_tgt - sm_trim_l) * sm_alpha;
+      sm_trim_r += (trim_r_tgt - sm_trim_r) * sm_alpha;
+      sm_outgain += (out_tgt - sm_outgain) * sm_alpha;
+      spl0 *= sm_trim_l;
+      spl1 *= sm_trim_r;
+      fw0 = fmt_tgt == 0 ? min(fw0 + fade_step, 1) : max(fw0 - fade_step, 0);
+      fw1 = fmt_tgt == 1 ? min(fw1 + fade_step, 1) : max(fw1 - fade_step, 0);
+      fw2 = fmt_tgt == 2 ? min(fw2 + fade_step, 1) : max(fw2 - fade_step, 0);
+      fw3 = fmt_tgt == 3 ? min(fw3 + fade_step, 1) : max(fw3 - fade_step, 0);
+      fw1 >= 1 ? (
+        mono_out = (spl0 + spl1) * 0.5;
+        spl0 = mono_out; spl1 = mono_out;
+      ) : fw2 >= 1 ? (
+        mid_tmp = (spl0 + spl1) * 0.5;
+        side_tmp = (spl0 - spl1) * 0.5;
+        spl0 = mid_tmp; spl1 = side_tmp;
+      ) : fw3 >= 1 ? (
+        dec_l = spl0 + spl1;
+        dec_r = spl0 - spl1;
+        spl0 = dec_l; spl1 = dec_r;
+      ) : fw0 < 1 ? (
+        mono_out = (spl0 + spl1) * 0.5;
+        side_tmp = (spl0 - spl1) * 0.5;
+        fws = fw0 + fw1 + fw2 + fw3;
+        spl0 = (spl0 * fw0 + mono_out * (fw1 + fw2 + 2 * fw3)) / fws;
+        spl1 = (spl1 * fw0 + mono_out * fw1 + side_tmp * (fw2 + 2 * fw3)) / fws;
+      );
+    );
+  );
+  gk_psm > 0 ? (
+    !di_rs ? ( di_g = gain.dsh_ramp(); di_w = wet.dsh_ramp(); di_w > 0 ? di_d = drv.dsh_ramp(); );
+    spl0 *= di_g; spl1 *= di_g;
+    dsf_a = max(abs(spl0), abs(spl1)); dsf_a > di_pk ? di_pk = dsf_a;
+    di_w > 0 ? (
+      di_same && abs(spl0 - spl1) < DSH_SAME ? (
+        !(di_rest && abs(spl0) < DSH_QUIET) ? (
+          di_rest = 0;
+          spl0 += di_w * (tubel.dsh_tube(spl0, di_d) - spl0);
+        );
+        spl1 = spl0;
+      ) : (
+        di_same ? (
+          di_same = di_rest = 0;
+          tuber.aa.x1 = tubel.aa.x1; tuber.aa.f1 = tubel.aa.f1; tuber.sh.y0 = tubel.sh.y0; tuber.sh.d0 = tubel.sh.d0;
+          tuber.dx = tubel.dx; tuber.dy = tubel.dy;
+        );
+        dsh_tube2(tubel, tuber, spl0, spl1, di_d);
+        spl0 += di_w * (tubel.o - spl0);
+        spl1 += di_w * (tuber.o - spl1);
+      );
+    );
+    !di_grest ? (
+      d_fpos < 0.5 ? (
+        hp_mix = hp_tgt ? min(hp_mix + fade_step, 1) : max(hp_mix - fade_step, 0);
+        hp_mix > 0 ? (
+          !hp_run ? (
+            hpL1.gk_svf_clear(); hpL2.gk_svf_clear(); hpR1.gk_svf_clear(); hpR2.gk_svf_clear();
+            gk_hp_lf = gk_hp_lf_t; gk_hp_coefs();
+            hp_run = 1;
+          );
+          hp_d0 = spl0; hp_d1 = spl1;
+          spl0 = hpL2.gk_svf_hp(hpL1.gk_svf_hp(spl0 + cDenorm, hpa_a1, hpa_a2, hpa_a3, GK_K24A), hpb_a1, hpb_a2, hpb_a3, GK_K24B);
+          spl1 = hpR2.gk_svf_hp(hpR1.gk_svf_hp(spl1 + cDenorm, hpa_a1, hpa_a2, hpa_a3, GK_K24A), hpb_a1, hpb_a2, hpb_a3, GK_K24B);
+          hp_mix < 1 ? (
+            spl0 = hp_d0 + (spl0 - hp_d0) * hp_mix;
+            spl1 = hp_d1 + (spl1 - hp_d1) * hp_mix;
+          );
+        ) : ( hp_run = 0; );
+        lp_mix = lp_tgt ? min(lp_mix + fade_step, 1) : max(lp_mix - fade_step, 0);
+        lp_mix > 0 ? (
+          !lp_run ? (
+            lpL1.gk_svf_clear(); lpL2.gk_svf_clear(); lpR1.gk_svf_clear(); lpR2.gk_svf_clear();
+            gk_lp_lf = gk_lp_lf_t; gk_lp_coefs();
+            lp_run = 1;
+          );
+          lp_d0 = spl0; lp_d1 = spl1;
+          spl0 = lpL2.gk_svf_lp(lpL1.gk_svf_lp(spl0 + cDenorm, lpa_a1, lpa_a2, lpa_a3), lpb_a1, lpb_a2, lpb_a3);
+          spl1 = lpR2.gk_svf_lp(lpR1.gk_svf_lp(spl1 + cDenorm, lpa_a1, lpa_a2, lpa_a3), lpb_a1, lpb_a2, lpb_a3);
+          lp_mix < 1 ? (
+            spl0 = lp_d0 + (spl0 - lp_d0) * lp_mix;
+            spl1 = lp_d1 + (spl1 - lp_d1) * lp_mix;
+          );
+        ) : ( lp_run = 0; );
+      );
+      gk_psm < 1 ? (
+        spl0 = gk_d0 + (spl0 - gk_d0) * gk_psm;
+        spl1 = gk_d1 + (spl1 - gk_d1) * gk_psm;
+      );
+    ) : di_fb ? (
+      di_hpon ? (
+        spl0 = hpL2.gk_svf_hp(hpL1.gk_svf_hp(spl0 + cDenorm, hpa_a1, hpa_a2, hpa_a3, GK_K24A), hpb_a1, hpb_a2, hpb_a3, GK_K24B);
+        spl1 = hpR2.gk_svf_hp(hpR1.gk_svf_hp(spl1 + cDenorm, hpa_a1, hpa_a2, hpa_a3, GK_K24A), hpb_a1, hpb_a2, hpb_a3, GK_K24B);
+      );
+      di_lpon ? (
+        spl0 = lpL2.gk_svf_lp(lpL1.gk_svf_lp(spl0 + cDenorm, lpa_a1, lpa_a2, lpa_a3), lpb_a1, lpb_a2, lpb_a3);
+        spl1 = lpR2.gk_svf_lp(lpR1.gk_svf_lp(spl1 + cDenorm, lpa_a1, lpa_a2, lpa_a3), lpb_a1, lpb_a2, lpb_a3);
+      );
+    );
+  );
+  rkho_x ? (
+    rkho_gone ? ( spl0 = gk_ho0; spl1 = gk_ho1; );
+    rk_ho_due() ? ( gk_ho_put(rkho_slot + RKHO_DATA); rk_ho_seal(); );
+  );
+) : d_r === 3 ? (
+  dsh_link_sample();
+  spl0 = tk.dsh_unbend(spl0);
+  spl1 = tk.dsh_unbend(spl1);
+  dsh_mglue(spl0, spl1);
+  dm_g = match.dsh_ramp();
+  spl0 = dg_ol * dm_g; spl1 = dg_or * dm_g;
+  mt_on ? (
+    mt_a = ll2.mt_bq(sl2.mt_bq(spl0)); mt_b = lr2.mt_bq(sr2.mt_bq(spl1));
+    mt_e += mt_a * mt_a + mt_b * mt_b; mt_n += 1;
+    mt_pk = max(mt_pk, max(abs(spl0), abs(spl1)));
+    mt_n >= mt_piecelen ? mt_piece();
+  );
+) : (
+  dsh_link_sample();
+  !d_hpm ? (
+    spl0 = tk.dsh_unbend(spl0);
+    spl1 = tk.dsh_unbend(spl1);
+  );
+);
+d_r !== 1 ? (
+  dv_n < dv_top ? (
+    dv_a = abs(spl0); dv_b = abs(spl1);
+    dv_sl += dv_a; dv_sr += dv_b;
+    dv_a > dv_pl ? dv_pl = dv_a;
+    dv_b > dv_pr ? dv_pr = dv_b;
+    dv_n += 1;
+  ) : (
+    abs(dv_sl) >= 0 && abs(dv_sr) >= 0 ? (
+      dv_pl > 16 ? ( dv_sl = min(dv_sl, 16 * dv_top); dv_pl = min(dv_pl, 1000000); );
+      dv_pr > 16 ? ( dv_sr = min(dv_sr, 16 * dv_top); dv_pr = min(dv_pr, 1000000); );
+    ) : ( dv_sl = 0; dv_sr = 0; dv_pl = 0; dv_pr = 0; );
+    vu_ct.acc_l = dv_sl; vu_ct.acc_r = dv_sr;
+    vu_ct.pkb = max(dv_pl, dv_pr);
+    dv_pl > vu_ct.lim ? vu_ct.over_l = vu_ct.led_hold;
+    dv_pr > vu_ct.lim ? vu_ct.over_r = vu_ct.led_hold;
+    vu_ct.pkb > vu_ct.lim ? vu_ct.over = vu_ct.led_hold;
+    vu_ct.cnt = dv_top;
+    vu_ct.rk_vu_sample2(spl0, spl1);
+    dv_n = 0; dv_sl = 0; dv_sr = 0; dv_pl = 0; dv_pr = 0;
+  );
+);
+@gfx 450 150
+dsf_row = 1;
+dsf_text_picks();
+rkth_text_rows(15, 16, 350, 546);
+gfx_clear = 0x443D38;
+rkth_self_tick();
+rkth_native_tick();
+ct_native != rkth_local_off ? ( ct_native = rkth_local_off; slider_automate(ct_native); );
+RK_DBLCLICK_T = (gfx_ext_flags & 1) ? 0.6 : 0.3;
+rk_link_key = gfx_getchar();
+gk_ne_c0 = gk_ne_on ? rk_link_key : 0;
+gk_ne_on ? rk_link_key = 0;
+mx = mouse_x; my = mouse_y;
+LMB       = mouse_cap & 1;
+RMB       = mouse_cap & 2;
+is_embedded = (gfx_ext_flags & 1);
+rk_srf_load();
+CTRL      = _srf_cap & 4;
+SHIFT     = _srf_cap & 8;
+lmb_down  = LMB && !prev_LMB;
+_ct_pk_lmb = 0;
+!(gfx_ext_flags & 1) && vu_ct.pk_open ? ( _ct_pk_lmb = lmb_down; lmb_down = 0; );
+rmb_down  = RMB && !prev_RMB;
+frame_wheel = rk_srf_wheel();
+gk_kc_ch = rk_link_key;
+rkm_on ? ( rk_link_key = 0; _ct_pk_lmb = 0; );
+rkm_gate();
+timer = time_precise();
+dt = min(timer - frame_last_timer, 0.05);
+frame_last_timer = timer;
+hv_speed = 11;
+rk_link_menu_gate();
+gk_plus_read();
+dsf_col_read();
+vu_ct.rk_vu_set_label_font(ct_name_font ? gk_font() : 0);
+vu_ct.rk_vu_set_hold_style(ct_vu_hold == 1 ? 2 : ct_vu_hold == 2 ? 0 : 1);
+rkth_vu_f = rkth_vu_follow(zm_theme);
+rkth_vu_f >= 0 ? ( zm_theme = rkth_vu_f; );
+ret = max(1, gfx_ext_retina);
+theme_on = rkth_active();
+theme_on ? (
+  btn_body_r = rkth_band(3); btn_body_g = rkth_band(4); btn_body_b = rkth_band(5);
+  btn_body_hi_r = min(1, btn_body_r + 0.06); btn_body_hi_g = min(1, btn_body_g + 0.06); btn_body_hi_b = min(1, btn_body_b + 0.06);
+  sk_kp = (rkth_locked && rkth_lk_ok) ? max(1, rkth_lk_buf[RKTH_LK_KP] | 0)
+                                      : (gmem[GS_THEME_KNOB_P] > 0 ? (gmem[GS_THEME_KNOB_P] | 0) : 1);
+  _th_bg_r = rkth_band(0); _th_bg_g = rkth_band(1); _th_bg_b = rkth_band(2);
+  knb_o_r = rkth_band(12); knb_o_g = rkth_band(13); knb_o_b = rkth_band(14);
+) : (
+  sk_kp = 1;
+  _th_bg_r = 0.22; _th_bg_g = 0.24; _th_bg_b = 0.27;
+  knb_o_r = 0.90; knb_o_g = 0.35; knb_o_b = 0.15;
+);
+gk_kc_tr = knb_o_r; gk_kc_tg = knb_o_g; gk_kc_tb = knb_o_b;
+gk_kc_set(ct_knob_col);
+gk_bg_lum = theme_on ? rkth_band(0) * 0.299 + rkth_band(1) * 0.587 + rkth_band(2) * 0.114
+                     : 0.22 * 0.299 + 0.24 * 0.587 + 0.27 * 0.114;
+vu_mono_db = 20 * log10(max(vu_ct.pos, 0.0000001));
+dsf_frame();
+gk_skip = rk_embed_idle(gk_idle_extra() + dsf_idle()) && frame_wheel == 0;
+is_embedded = (gfx_ext_flags & 1);
+is_embedded ? (
+  !gk_skip ? (
+    gk_sw_last = gfx_w; gk_sh_last = gfx_h + (ct_name_bar ? floor(GK_PV_NAMEBAR * ret + 0.5) : 0); gk_sr_last = ret;
+    gk_strip_face(gfx_w, gfx_h, 1);
+  );
+) : (
+  !(gfx_ext_flags & 2) ? gfx_ext_flags |= 0x200;
+  WIN_W = gfx_w; WIN_H = gfx_h;
+  gk_pv_on && rkth_cl_open && !rkth_dd_open && !rkth_open && (lmb_down || rmb_down || frame_wheel != 0) &&
+    mx >= gk_pv_x && mx < gk_pv_x + gk_pv_w && my >= gk_pv_y && my < gk_pv_y + gk_pv_h ? (
+    lmb_down ? ( gk_lk_n = gk_lk_at(mx, my); gk_lk_n >= 0 ? gk_look_apply(gk_lk_n, rkth_pg == 1 ? 2 : 1); );
+    lmb_down ? ( gk_kc_hit = gk_kc_at(mx, my); gk_kc_hit >= 0 ? gk_kc_pick(gk_kc_hit); );
+    lmb_down = rmb_down = 0; frame_wheel = 0;
+  );
+  rkth_nb_pick >= 0 ? (
+    ct_name_bar = rkth_nb_pick; slider_automate(ct_name_bar); rkth_nb_pick = -1;
+  );
+  rkth_sv_pick >= 0 ? (
+    ct_strip_view = rkth_sv_pick; slider_automate(ct_strip_view); rkth_sv_pick = -1;
+  );
+  rkth_nu_pick >= 0 ? (
+    ct_strip_nums = rkth_nu_pick; slider_automate(ct_strip_nums); rkth_nu_pick = -1;
+  );
+  rkth_nf_pick >= 0 ? (
+    ct_name_font = rkth_nf_pick; slider_automate(ct_name_font); rkth_nf_pick = -1;
+  );
+  rkth_ns_pick >= 0 ? (
+    ct_name_style = rkth_ns_pick; slider_automate(ct_name_style); rkth_ns_pick = -1;
+  );
+  dsf_list_picks();
+  (gk_xp = rkth_xpick(0)) >= 0 ? ( rkth_pg == 1 ? ( ct_strip_vucol = gk_xp + 1; slider_automate(ct_strip_vucol); )
+                                                  : ( gk_strip_pin(); ct_vu_track = gk_xp; slider_automate(ct_vu_track); ); );
+  (gk_xp = rkth_xpick(1)) >= 0 ? ( ct_val_mode = gk_xp; slider_automate(ct_val_mode); );
+  (gk_xp = rkth_xpick(2)) >= 0 ? ( rkth_pg == 1 ? ( ct_strip_pair = gk_xp + 1; slider_automate(ct_strip_pair); )
+                                                  : ( gk_strip_pin(); ct_vu_pair = gk_xp; slider_automate(ct_vu_pair); ); );
+  (gk_xp = rkth_xpick(3)) >= 0 ? ( ct_vu_drag = gk_xp; slider_automate(ct_vu_drag); );
+  (gk_xp = rkth_xpick(4)) >= 0 ? ( ct_key_hide = gk_xp; slider_automate(ct_key_hide); );
+  (gk_xp = rkth_xpick(5)) >= 0 ? ( ct_vu_ref = gk_xp; slider_automate(ct_vu_ref); );
+  (gk_xp = rkth_xpick(6)) >= 0 ? ( ct_vu_speed = gk_xp; slider_automate(ct_vu_speed); );
+  (gk_xp = rkth_xpick(7)) >= 0 ? ( ct_vu_hold = gk_xp; slider_automate(ct_vu_hold); );
+  (gk_xp = rkth_xpick(8)) >= 0 ? (
+    ct_vu_peak = gk_xp; slider_automate(ct_vu_peak);
+    gk_xp == 2 ? atomic_set(gk_pk_clear, 1);
+  );
+  (gk_xp = rkth_xpick(9)) >= 0 ? ( ct_vu_warn = gk_xp; slider_automate(ct_vu_warn); );
+  (gk_xp = rkth_xpick(10)) >= 0 ? ( ct_filt_view = gk_xp; slider_automate(ct_filt_view); );
+  (gk_xp = rkth_xpick(11)) >= 0 ? ( ct_trims_hide = gk_xp; slider_automate(ct_trims_hide); );
+  (gk_xp = rkth_xpick(12)) >= 0 ? ( ct_strip_filt = gk_xp; slider_automate(ct_strip_filt); );
+  (gk_xp = rkth_xpick(13)) >= 0 ? ( ct_strip_trims = gk_xp; slider_automate(ct_strip_trims); );
+  (gk_xp = rkth_xpick(14)) >= 0 ? ( ct_win_knob = gk_xp; slider_automate(ct_win_knob); );
+  (gk_xp = dsf_p15) >= 0 ? ( dsf_p15 = -1; dsf_r == 3 ? ( dm_leak = gk_xp; slider_automate(dm_leak); )
+                                              : ( d_cset = gk_xp; slider_automate(d_cset); SHIFT ? dsf_all(1, gk_xp); ); );
+  (gk_xp = dsf_p16) >= 0 ? ( dsf_p16 = -1; d_fpre = gk_xp; slider_automate(d_fpre); );
+  gk_win_layout(WIN_W, WIN_H, 1);
+  gk_win_header(WIN_W, 1);
+  !(rkth_cl_open && WIN_W == gk_th_w && WIN_H == gk_th_h) ? (
+    gk_th_sc = min(ret, (WIN_H - hdr_h * 0.5) / (rkth_need1(dsf_r != 1) + 11));
+    gk_th_x = gk_hx; gk_th_w = WIN_W; gk_th_h = WIN_H;
+  );
+  rkth_scale = gk_th_sc; gk_hx = gk_th_x;
+  dsf_rows();
+  rkth_pg_float = 1;
+  rkth_pages();
+  dsf_row_on(0) ? rkth_xrow(0, "VU COLOR", rkth_pg == 1 ? gk_sp_trk() : ct_vu_track, 2, "FACE", "TRACK", "");
+  rkth_xpage(0, rkth_pg == 1 ? 1 : 0);
+  rkth_pg == 1 ? rkth_xhint(0, "TRACK: the strip's meter takes", "the track's colour") : rkth_xhint(0, "TRACK: the window's meter", "takes the track's colour");
+  dsf_row_on(1) ? rkth_xrow(1, "VALUE", ct_val_mode, 2, "TOUCH", "ALWAYS", "");
+  rkth_xpage(1, 1); rkth_xhint(1, "The gain under the VU: while", "you set it, or ALWAYS");
+  dsf_row_on(2) ? rkth_xrow(2, "METERS", rkth_pg == 1 ? gk_sp_pair() : ct_vu_pair, 2, "ONE", "TWO", "");
+  rkth_xpage(2, rkth_pg == 1 ? 1 : 0);
+  rkth_pg == 1 ? rkth_xhint(2, "The strip: ONE needle, the", "louder side, or TWO, L and R") : rkth_xhint(2, "The window: ONE needle, the", "louder side, or TWO, L and R");
+  dsf_row_on(3) ? rkth_xrow(3, "VU DRAG", ct_vu_drag, 2, "OFF", "ON", "");
+  rkth_xpage(3, 1); rkth_xhint(3, "ON: drag the strip's meter", "to set the gain");
+  dsf_row_on(4) ? rkth_xrow(4, "ST/MONO", ct_key_hide, 2, "SHOWN", "HIDDEN", "");
+  rkth_xpage(4, 1); rkth_xhint(4, "Hide the STEREO / MONO key;", "MONO then shows as a dot");
+  dsf_row_on(5) ? rkth_xrow(5, "0 VU", ct_vu_ref, 3, "-18", "-20", "-14");
+  rkth_xpage(5, 2); rkth_xhint(5, "The level that reads 0 VU:", "-18, -20 or -14 dBFS");
+  dsf_row_on(6) ? rkth_xrow(6, "SPEED", ct_vu_speed, 3, "NORMAL", "FAST", "SLOW");
+  rkth_xpage(6, 2); rkth_xhint(6, "NORMAL is the VU standard;", "FAST twice that, SLOW half");
+  dsf_row_on(7) ? rkth_xrow(7, "HOLD", ct_vu_hold, 3, "NEEDLE", "ARC", "OFF");
+  rkth_xpage(7, 2); rkth_xhint(7, "What marks the last high:", "a NEEDLE, the ARC, or none");
+  dsf_row_on(8) ? rkth_xrow(8, "READOUT", ct_vu_peak, 3, "VU", "PEAK", "MAX");
+  rkth_xpage(8, 2); rkth_xhint(8, "The number on the meter: VU,", "PEAK or MAX (click clears)");
+  dsf_row_on(9) ? rkth_xrow(9, "PEAK LIGHT", ct_vu_warn, 3, "-6 dB", "-3 dB", "-1 dB");
+  rkth_xpage(9, 2); rkth_xhint(9, "The PEAK light comes on", "above -6, -3 or -1 dBFS");
+  dsf_row_on(10) ? rkth_xrow(10, "FILTERS", ct_filt_view, 3, "OFF", "DRAWER", "BAR");
+  rkth_xhint(10, "The window's low / high cut:", "a DRAWER, a BAR, or none");
+  dsf_row_on(11) ? rkth_xrow(11, "TRIMS", ct_trims_hide, 2, "SHOWN", "HIDDEN", "");
+  rkth_xhint(11, "Hide the window's L / R", "trims (with TWO meters)");
+  dsf_row_on(12) ? rkth_xrow(12, "FILTERS", ct_strip_filt, 2, "OFF", "ON", "");
+  rkth_xpage(12, 1); rkth_xhint(12, "A low / high cut bar along", "the strip; arrow = long view");
+  dsf_row_on(13) ? rkth_xrow(13, "TRIMS", ct_strip_trims, 2, "OFF", "ON", "");
+  rkth_xpage(13, 1); rkth_xhint(13, "L / R trims by the knob", "(TWO meters, METER view)");
+  dsf_row_on(14) ? rkth_xrow(14, "GAIN KNOB", ct_win_knob, 2, "SHOWN", "HIDDEN", "");
+  rkth_xhint(14, "Hide the window's knobs:", "the meter alone");
+  dsf_r <= 1 ? ( rkth_xrow(15, "COLOR", d_cset, 3, "LOW", "MED", "HIGH"); rkth_xhint(15, "How strong the color is;", "Shift-click: every track"); )
+  : dsf_r == 3 ? ( rkth_xrow(15, "LEAK", dm_leak, 2, "OFF", "ON", ""); rkth_xhint(15, "Tracks leak a little into", "each other, as on a desk"); );
+  dsf_r == 0 ? ( rkth_xrow(16, "CUTS SIT", d_fpre, 2, "AFTER", "BEFORE", ""); rkth_xhint(16, "The low / high cut AFTER the", "gain and color, or BEFORE"); );
+  dsf_list_rows();
+  rkth_cluster_hdr(gk_hx, (hdr_h - ((RKTH_H_CHIP * rkth_scale) | 0)) * 0.5, dsf_r != 1, zm_theme);
+  gk_pv_on && rkth_cl_open && (lmb_down || rmb_down || frame_wheel != 0) &&
+    mx >= gk_pv_x && mx < gk_pv_x + gk_pv_w && my >= gk_pv_y && my < gk_pv_y + gk_pv_h ? ( lmb_down = rmb_down = 0; frame_wheel = 0; );
+  ct_native != rkth_local_off ? ( ct_native = rkth_local_off; slider_automate(ct_native); );
+  rkth_vu_pick >= 0 ? ( zm_theme = rkth_vu_pick; rkth_vu_pick = -1; );
+  rk_gear_r = max(5 * ret, hdr_h * 0.20);
+  rk_gear_x = WIN_W - rk_gear_r - 8 * ret;
+  rk_gear_y = hdr_h * 0.5;
+  rk_link_draw_gear(rk_gear_x, rk_gear_y, rk_gear_r, 0.00, 0.70, 0.85, mx, my, lmb_down);
+  rk_badge_sz = max(9 * ret, hdr_h * 0.36);
+  rk_link_draw_badge(rk_gear_x - rk_gear_r - 4 * ret - rk_badge_sz, rk_gear_y - rk_badge_sz * 0.5,
+                     rk_badge_sz, 0.00, 0.70, 0.85, mx, my, lmb_down);
+  gk_win_body(WIN_W, WIN_H, 1);
+  gk_lk_was = gk_lk_on; gk_pv_on = 0; gk_lk_on = 0; gk_kc_was = gk_kc_vis; gk_kc_vis = 0;
+  rkth_cl_paint ? (
+    gk_pv_sc = rkth_scale; gk_pv_pad = floor(6 * gk_pv_sc); gk_pv_gap = floor(4 * gk_pv_sc);
+    gk_pv_f = (RKTH_F_CAP * gk_pv_sc) | 0;
+    gk_pv_r0 = max(1, gfx_ext_retina);
+    gk_pv_sw = gk_sw_last > 0 ? gk_sw_last * gk_pv_r0 / gk_sr_last : floor(86 * gk_pv_r0);
+    gk_pv_sh = gk_sw_last > 0 ? gk_sh_last * gk_pv_r0 / gk_sr_last : floor(97 * gk_pv_r0);
+    gk_pv_win = rkth_pg != 1;
+    gk_pv_win ? ( gk_pv_sw = WIN_W; gk_pv_sh = WIN_H; );
+    gk_lk_side = rkth_pg == 1 ? 2 : 1;
+    gk_pv_cn = gk_pv_win ? "THE WINDOW" : "THE STRIP";
+    gk_pv_dt = rkth_pg == 1 ? 2 : 3;
+    rkth_font(1, gk_pv_f, 'b');
+    gk_pv_tw = 0; gk_pv_i = 0;
+    loop(RKTH_PG_IDS,
+      gk_pv_t = gk_pv_tag(gk_pv_i);
+      rkth_pg_rowof(gk_pv_i) >= 0 && gk_pv_t > 0 && gk_pv_t != gk_pv_dt ? (
+        gfx_measurestr(gk_pv_t == 2 ? "STRIP" : gk_pv_t == 1 ? "WINDOW" : "BOTH", gk_pv_cw, gk_pv_th);
+        gk_pv_tw = max(gk_pv_tw, gk_pv_cw);
+      );
+      gk_pv_i += 1;
+    );
+    gk_pv_mw = gk_pv_tw > 0 ? gk_pv_tw + gk_pv_pad : 0;
+    gk_pv_rr = WIN_W - (rkth_clp_x + rkth_clp_w) - gk_pv_gap - 2 * gk_pv_sc;
+    gk_pv_rl = rkth_clp_x - gk_pv_gap - 2 * gk_pv_sc;
+    gk_pv_side = gk_pv_rr >= gk_pv_rl;
+    gk_pv_room = max(gk_pv_rr, gk_pv_rl);
+    gk_pv_ah = rkth_clp_y + rkth_clp_h - gk_pv_pad - rkth_clp_r0;
+    gk_pv_colw = min(gk_pv_room - 2 * gk_pv_pad - gk_pv_mw, 3 * gk_pv_sw);
+    gk_kc_on = rkth_pg != 2 && dsf_r != 2;
+    gk_kc_s = max(8, floor(rkth_clp_ch * 0.8)); gk_kc_gp = max(2, floor(3 * gk_pv_sc));
+    gk_kc_pr = max(1, floor((gk_pv_colw + gk_kc_gp) / (gk_kc_s + gk_kc_gp)));
+    gk_kc_rows = ceil(GK_KC_N / gk_kc_pr);
+    gk_kc_hh = gk_kc_on ? gk_pv_gap + rkth_clp_ch + gk_kc_rows * (gk_kc_s + gk_kc_gp) - gk_kc_gp : 0;
+    gk_pv_ah -= gk_kc_hh;
+    gk_lk_nc = gk_pv_colw >= 120 * gk_pv_r0 ? 3 : 2;
+    gk_lk_cw = (gk_pv_colw + gk_pv_gap) / gk_lk_nc;
+    gk_lk_tw = floor(gk_lk_cw - gk_pv_gap);
+    gk_lk_lf = max(6, floor(gk_pv_f * 0.9));
+    gk_lk_off = 0;
+    gk_pv_win ? (
+      gk_lk_tm = floor(((gk_pv_ah * 0.4 - gk_pv_gap - rkth_clp_ch) / ceil(GK_LOOK_N / gk_lk_nc) - gk_pv_gap - 2 * gk_pv_sc - gk_lk_lf)
+                       * gk_pv_sw / gk_pv_sh);
+      gk_lk_tm < gk_lk_tw ? ( gk_lk_tw = gk_lk_tm; gk_lk_cw = gk_lk_tw + gk_pv_gap;
+                              gk_lk_off = floor((gk_pv_colw - (gk_lk_nc * gk_lk_cw - gk_pv_gap)) * 0.5); );
+    );
+    gk_lk_k = gk_lk_tw / gk_pv_sw;
+    gk_lk_th = floor(gk_pv_sh * gk_lk_k) + 2 * gk_pv_sc + gk_lk_lf;
+    gk_lk_chh = gk_lk_th + gk_pv_gap;
+    gk_lk_g = rkth_pg != 2 && dsf_r != 1 && gk_lk_tw >= 22 * gk_pv_r0 ? gk_pv_gap + rkth_clp_ch + ceil(GK_LOOK_N / gk_lk_nc) * gk_lk_chh : 0;
+    gk_pv_k = min(3, min(gk_pv_colw / gk_pv_sw, (gk_pv_ah - gk_lk_g) / gk_pv_sh));
+    gk_pv_k * gk_pv_sw < 24 * gk_pv_r0 && gk_lk_g > 0 ? (
+      gk_lk_g = 0; gk_pv_k = min(3, min(gk_pv_colw / gk_pv_sw, gk_pv_ah / gk_pv_sh));
+    );
+    gk_pv_k * gk_pv_sw < 24 * gk_pv_r0 ? ( gk_pv_k = 0; gk_lk_g = 0; );
+    gk_pv_pw = gk_pv_k > 0 ? floor(gk_pv_sw * gk_pv_k) : 0;
+    gk_pv_cl = gk_lk_g > 0 ? gk_pv_colw : gk_pv_pw;
+    gk_pv_w = gk_pv_pad + gk_pv_mw + (gk_pv_k > 0 ? gk_pv_cl + gk_pv_pad : 0);
+    (gk_pv_mw > 0 || gk_pv_k > 0) && gk_pv_w <= gk_pv_room ? (
+      gk_pv_on = 1;
+      gk_pv_x = gk_pv_side ? rkth_clp_x + rkth_clp_w + gk_pv_gap : rkth_clp_x - gk_pv_gap - gk_pv_w;
+      gk_pv_y = rkth_clp_y; gk_pv_h = rkth_clp_h;
+      gk_pv_colx = gk_pv_side ? gk_pv_x + gk_pv_pad + gk_pv_mw : gk_pv_x + gk_pv_pad;
+      gk_pv_mx = gk_pv_side ? gk_pv_x + gk_pv_pad : gk_pv_x + gk_pv_w - gk_pv_pad - gk_pv_tw;
+      gk_pv_px = gk_pv_colx + floor((gk_pv_cl - gk_pv_pw) * 0.5); gk_pv_py = rkth_clp_r0;
+      gk_lk_on = gk_pv_k > 0 && gk_lk_g > 0;
+      gk_lk_gx = gk_pv_colx + gk_lk_off; gk_lk_gy = gk_pv_py + floor(gk_pv_sh * gk_pv_k) + gk_pv_gap + rkth_clp_ch;
+      gk_pv_clk = (LMB || RMB) && !gk_pv_btn; gk_pv_btn = LMB || RMB;
+      gk_pv_clk && rkth_hid >= 0 ? gk_pv_quiet = rkth_hid;
+      rkth_hid != gk_pv_quiet ? gk_pv_quiet = -1;
+      gk_pv_id = rkth_hid >= 0 && rkth_hid != gk_pv_quiet && gk_pv_next(rkth_hid) >= 0 ? rkth_hid : -1;
+      gk_lk_hov = gk_lk_on && !rkth_dd_open && !rkth_open ? gk_lk_at(mx, my) : -1;
+      gk_lk_pv = gk_pv_id < 0 && gk_lk_hov >= 0 && !gk_look_is(gk_lk_hov, gk_lk_side) ? gk_lk_hov : -1;
+      gk_kc_hov = !rkth_dd_open && !rkth_open ? gk_kc_at(mx, my) : -1;
+      gk_kc_pv = gk_pv_id < 0 && gk_lk_pv < 0 && gk_kc_hov >= 0 && gk_kc_hov != ct_knob_col ? gk_kc_hov : -1;
+      gfx_set(0, 0, 0, 0.35); gfx_rect(gk_pv_x + 2 * gk_pv_sc, gk_pv_y + 3 * gk_pv_sc, gk_pv_w, gk_pv_h);
+      rkth_setcol(1, 0.14, 0.16, 0.20, 1); gfx_rect(gk_pv_x, gk_pv_y, gk_pv_w, gk_pv_h);
+      rkth_setcol(7, 0.34, 0.37, 0.44, 1); gfx_rect(gk_pv_x, gk_pv_y, gk_pv_w, gk_pv_h, 0);
+      rkth_font(1, gk_pv_f, 'b');
+      gk_pv_i = 0;
+      loop(RKTH_PG_IDS,
+        gk_pv_row = rkth_pg_rowof(gk_pv_i); gk_pv_t = gk_pv_tag(gk_pv_i);
+        gk_pv_row >= 0 && gk_pv_t > 0 && gk_pv_t != gk_pv_dt ? (
+          gk_pv_i == rkth_hid ? rkth_setcol(2, 0.85, 0.87, 0.90, 1) : rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+          gfx_x = gk_pv_mx; gfx_y = rkth_clp_r0 + gk_pv_row * rkth_clp_pitch + (rkth_clp_ch - gk_pv_f) * 0.5;
+          gfx_drawstr(gk_pv_t == 2 ? "STRIP" : gk_pv_t == 1 ? "WINDOW" : "BOTH");
+        );
+        gk_pv_i += 1;
+      );
+      gk_pv_k > 0 ? (
+        gk_pv_cf = gk_pv_f; rkth_font(1, gk_pv_cf, 'b');
+        gfx_measurestr(gk_pv_id >= 0 || gk_lk_pv >= 0 || gk_kc_pv >= 0 ? "IF CLICKED" : gk_pv_cn, gk_pv_cw, gk_pv_th);
+        while (gk_pv_cf > 6 && gk_pv_cw > gk_pv_cl + 2 * gk_pv_pad) (
+          gk_pv_cf -= 1; rkth_font(1, gk_pv_cf, 'b');
+          gfx_measurestr(gk_pv_id >= 0 || gk_lk_pv >= 0 || gk_kc_pv >= 0 ? "IF CLICKED" : gk_pv_cn, gk_pv_cw, gk_pv_th);
+        );
+        gk_pv_id >= 0 || gk_lk_pv >= 0 || gk_kc_pv >= 0 ? rkth_setcol(2, 0.85, 0.87, 0.90, 1) : rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+        gfx_x = gk_pv_colx + (gk_pv_cl - gk_pv_cw) * 0.5; gfx_y = rkth_pg_tab_y + (rkth_clp_ch - gk_pv_cf) * 0.5;
+        gfx_drawstr(gk_pv_id >= 0 || gk_lk_pv >= 0 || gk_kc_pv >= 0 ? "IF CLICKED" : gk_pv_cn);
+        gk_pv_id >= 0 ? ( gk_pv_alt = gk_pv_next(gk_pv_id); gk_pv_swap(gk_pv_id); );
+        gk_lk_pv >= 0 ? ( gk_look_save(); gk_look_draw(gk_lk_pv); );
+        gk_kc_pv >= 0 ? gk_kc_set(gk_kc_pv);
+        gk_pv_win ? gk_pv_wpic(GK_IMG_PV, gk_pv_px, gk_pv_py, gk_pv_k, 1)
+                  : gk_pv_slot(GK_IMG_PV, gk_pv_px, gk_pv_py, gk_pv_k, 1);
+        gk_lk_pv >= 0 ? gk_look_back();
+        gk_kc_pv >= 0 ? gk_kc_set(ct_knob_col);
+        gk_pv_id >= 0 ? gk_pv_swap(gk_pv_id);
+        rkth_setcol(7, 0.34, 0.37, 0.44, 1); gfx_rect(gk_pv_px - 1, gk_pv_py - 1, gk_pv_pw + 2, gk_pv_ph + 2, 0);
+        gk_lk_on ? (
+          rkth_font(1, gk_pv_f, 'b'); rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+          gfx_measurestr("LOOKS", gk_pv_cw, gk_pv_th);
+          gfx_x = gk_pv_colx + (gk_pv_cl - gk_pv_cw) * 0.5; gfx_y = gk_lk_gy - rkth_clp_ch + (rkth_clp_ch - gk_pv_f) * 0.5;
+          gfx_drawstr("LOOKS");
+          gk_lk_j = 0; !gk_lk_was ? gk_lk_dirty = 1;
+          gk_pv_i = 0; loop(21, gk_lk_seen(rkth_band(gk_pv_i)); gk_pv_i += 1; );
+          gk_lk_seen(theme_on); gk_lk_seen(ct_native); gk_lk_seen(sk_kp); gk_lk_seen(zm_theme); gk_lk_seen(ct_name_bar);
+          gk_lk_seen(ct_name_font); gk_lk_seen(slider1); gk_lk_seen(slider2); gk_lk_seen(slider3); gk_lk_seen(slider4);
+          gk_lk_seen(slider7); gk_lk_seen(slider12); gk_lk_seen(slider(rk_link_group_slider)); gk_lk_seen(gk_pl_col); gk_lk_seen(dsf_col);
+          gk_lk_seen(gk_icon_ok); gk_lk_seen(knb_o_r + knb_o_g * 2 + knb_o_b * 4); gk_lk_seen(ct_vu_hold); gk_lk_seen(ct_vu_peak); gk_lk_seen(rkth_pg); gk_lk_seen(gk_pv_sw); gk_lk_seen(gk_pv_sh); gk_lk_seen(gk_lk_k); gk_lk_seen(gfx_ext_retina);
+          strcmp(#gk_dname, #gk_lk_nm) != 0 ? ( strcpy(#gk_lk_nm, #gk_dname); gk_lk_dirty = 1; );
+          gk_lk_rr = (gk_lk_rr + 1) % GK_LOOK_N;
+          gk_lk_cf = gk_lk_lf; gk_pv_i = 0;
+          loop(GK_LOOK_N,
+            rkth_font(1, gk_lk_cf, 'b'); gfx_measurestr(gk_look_word(gk_pv_i), gk_pv_cw, gk_pv_th);
+            while (gk_lk_cf > 6 && gk_pv_cw > gk_lk_tw) (
+              gk_lk_cf -= 1; rkth_font(1, gk_lk_cf, 'b'); gfx_measurestr(gk_look_word(gk_pv_i), gk_pv_cw, gk_pv_th);
+            );
+            gk_pv_i += 1;
+          );
+          gk_pv_i = 0;
+          loop(GK_LOOK_N,
+            gk_lk_x = gk_lk_gx + floor((gk_pv_i % gk_lk_nc) * gk_lk_cw);
+            gk_lk_y = gk_lk_gy + floor(gk_pv_i / gk_lk_nc) * gk_lk_chh;
+            gk_look_save(); gk_look_draw(gk_pv_i);
+            gk_pv_win ? gk_pv_wpic(GK_IMG_LK + gk_pv_i, gk_lk_x, gk_lk_y, gk_lk_k, gk_lk_dirty || gk_pv_i == gk_lk_rr)
+                      : gk_pv_slot(GK_IMG_LK + gk_pv_i, gk_lk_x, gk_lk_y, gk_lk_k, gk_lk_dirty || gk_pv_i == gk_lk_rr);
+            gk_look_back();
+            gk_lk_cur = gk_look_is(gk_pv_i, gk_lk_side);
+            gk_lk_cur ? rkth_setcol(4, 0.95, 0.65, 0.15, 1) : gk_pv_i == gk_lk_hov ? rkth_setcol(2, 0.85, 0.87, 0.90, 1)
+                                                          : rkth_setcol(7, 0.34, 0.37, 0.44, 1);
+            gfx_rect(gk_lk_x - 1, gk_lk_y - 1, gk_lk_tw + 2, gk_pv_ph + 2, 0);
+            gk_lk_cur ? gfx_rect(gk_lk_x - 2, gk_lk_y - 2, gk_lk_tw + 4, gk_pv_ph + 4, 0);
+            rkth_font(1, gk_lk_cf, 'b'); gfx_measurestr(gk_look_word(gk_pv_i), gk_pv_cw, gk_pv_th);
+            gk_lk_cur || gk_pv_i == gk_lk_hov ? rkth_setcol(2, 0.85, 0.87, 0.90, 1) : rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+            gfx_x = gk_lk_x + (gk_lk_tw - gk_pv_cw) * 0.5; gfx_y = gk_lk_y + gk_pv_ph + 2 * gk_pv_sc;
+            gfx_drawstr(gk_look_word(gk_pv_i));
+            gk_pv_i += 1;
+          );
+          gk_lk_dirty = 0;
+        );
+        gk_kc_on ? (
+          gk_kc_pr = ceil(GK_KC_N / gk_kc_rows);
+          gk_kc_s = min(gk_kc_s, floor((gk_pv_cl + gk_kc_gp) / gk_kc_pr) - gk_kc_gp);
+          gk_kc_s >= 6 ? (
+            gk_kc_vis = 1;
+            gk_kc_x0 = gk_pv_colx + floor((gk_pv_cl - (gk_kc_pr * (gk_kc_s + gk_kc_gp) - gk_kc_gp)) * 0.5);
+            gk_kc_y0 = gk_pv_y + gk_pv_h - gk_pv_pad - (gk_kc_rows * (gk_kc_s + gk_kc_gp) - gk_kc_gp);
+            rkth_font(1, gk_pv_f, 'b');
+            gk_kc_hov >= 0 ? rkth_setcol(2, 0.85, 0.87, 0.90, 1) : rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+            gk_kc_hov >= 0 ? ( strcpy(#gk_kc_cap, "KNOB: "); strcat(#gk_kc_cap, gk_kc_word(gk_kc_hov)); )
+                           : strcpy(#gk_kc_cap, "KNOB COLOR");
+            gfx_measurestr(#gk_kc_cap, gk_pv_cw, gk_pv_th);
+            gfx_x = gk_pv_colx + (gk_pv_cl - gk_pv_cw) * 0.5; gfx_y = gk_kc_y0 - rkth_clp_ch + (rkth_clp_ch - gk_pv_f) * 0.5;
+            gfx_drawstr(#gk_kc_cap);
+            gk_pv_i = 0;
+            loop(GK_KC_N,
+              gk_kc_cx = gk_kc_x0 + (gk_pv_i % gk_kc_pr) * (gk_kc_s + gk_kc_gp);
+              gk_kc_cy = gk_kc_y0 + floor(gk_pv_i / gk_kc_pr) * (gk_kc_s + gk_kc_gp);
+              gk_kc_rgb(gk_pv_i);
+              gfx_set(gk_kc_r, gk_kc_g, gk_kc_b, 1); gfx_rect(gk_kc_cx, gk_kc_cy, gk_kc_s, gk_kc_s);
+              gk_pv_i == 1 && gk_pl_col <= 0 ? (
+                rkth_setcol(3, 0.62, 0.65, 0.70, 1);
+                gfx_line(gk_kc_cx, gk_kc_cy + gk_kc_s - 1, gk_kc_cx + gk_kc_s - 1, gk_kc_cy);
+              );
+              gk_pv_i == ct_knob_col ? (
+                rkth_setcol(2, 0.85, 0.87, 0.90, 1);
+                gfx_rect(gk_kc_cx - 2, gk_kc_cy - 2, gk_kc_s + 4, gk_kc_s + 4, 0); gfx_rect(gk_kc_cx - 1, gk_kc_cy - 1, gk_kc_s + 2, gk_kc_s + 2, 0);
+              ) : gk_pv_i == gk_kc_hov ? (
+                rkth_setcol(4, 0.95, 0.65, 0.15, 1); gfx_rect(gk_kc_cx - 1, gk_kc_cy - 1, gk_kc_s + 2, gk_kc_s + 2, 0);
+              ) : ( rkth_setcol(7, 0.34, 0.37, 0.44, 1); gfx_rect(gk_kc_cx, gk_kc_cy, gk_kc_s, gk_kc_s, 0); );
+              gk_pv_i += 1;
+            );
+          );
+        );
+      );
+    );
+  );
+);
+rk_link_draw_menu(WIN_W - 220*ret, hdr_h + 4*ret, ret, 0.00, 0.70, 0.85, mx, my, lmb_down);
+rkth_cluster_overlay();
+!(gfx_ext_flags & 2) ? (
+  ct_name_bar ? ( gfx_ext_flags = (gfx_ext_flags | 0x100) - 0x100; ) : ( gfx_ext_flags |= 0x100; );
+);
+!is_embedded && ct_vu_drawn ? (
+  _ct_pk_lmb ? lmb_down = _ct_pk_lmb;
+  _ct_pk = vu_ct.rk_vu_picker(ct_vu_px, ct_vu_py, ct_vu_pw, ct_vu_ph, zm_theme);
+  _ct_pk >= 0 ? zm_theme = _ct_pk;
+);
+ct_vu_drawn = 0;
+gk_kc_res = rkm_run(gk_kc_ch);
+gk_kc_res > 0 ? ( dsf_menu ? dsf_menu_pick(gk_kc_res) : gk_kc_menu_pick(gk_kc_res); );
+!rkm_on ? dsf_menu = 0;
+rk_link_on_gfx_change();
+rk_srf_store();
+@serialize
+file_var(0, rk_ps_en_play);
+file_var(0, rk_ps_en_rec);
+file_var(0, rk_ps_en_stop);
+file_var(0, rk_ps_inited);
+file_var(0, gk_view);
+file_avail(0) != 0 ? ( file_var(0, zm_theme); );
+rkth_lock_serialize();
+rkth_self_serialize();
+file_avail(0) < 0 ? ser_ver = 2;
+file_avail(0) != 0 ? file_var(0, ser_ver) : ser_ver = 0;
+ser_ver < 1 ? zm_theme = rkth_vu_face_migrate(zm_theme);
+ser_ver >= 2 ? file_string(0, #gk_name) : strcpy(#gk_name, "");
+rkth_text_serialize();
+ser_ver >= 2 ? (
+  d_ser_ver = 1; file_var(0, d_ser_ver);
+  file_var(0, dl_sv_a); file_var(0, dl_sv_s); file_var(0, dl_sv_color); file_var(0, dl_sv_leakon); file_var(0, dl_sv_leakdb);
+  file_var(0, dl_sv_mid);
+  file_var(0, dl_sv_leakfol);
+  file_var(0, di_clean);
+  file_var(0, dm_mid);
+);
+floor(d_role + 0.5) == 3 ? dm_publish();

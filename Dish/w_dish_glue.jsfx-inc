@@ -1,0 +1,23 @@
+// EON Dish: a shared part of the plugin. (C) 2026 EON Audio. EON Free Licence 1.0; notices in NOTICES.txt.
+
+@init
+DGC_MASK = DSM_RING - 1;
+DGC_AHEAD = 8192;
+DGC_DEAD = 48000;
+dg_rate = 0; dg_run = 0; dg_nextp = 0; dg_from = DSM_NOW; dg_wg = 0; dg_rg = 0; dg_act = 0; dg_twin = 0;
+dg_mrate = 0; dg_look = 0; dg_looked = 0; dg_cardat = 0; dg_l0 = 0; dg_l1 = 0;
+dg_quick = 0; dg_mode = 3; dg_go = 0; dg_n = 0; dg_op = 0; dg_oend = 0;
+DSH_PWR_REF = 0.03;
+DSH_PWR_SHARE = 0.7;
+DSH_PWR_UP = 0.002; DSH_PWR_BACK = 0.09; DSH_PWR_SLOW = 0.6;
+DSH_PWR_HZ = 4000;
+DSH_GLUE_AT = 0.4;
+DSH_GLUE_XT = -60; DSH_GLUE_LK = -65;
+DSH_GLUE_LAW = 40;
+DSH_GLUE_P1 = 2.25; DSH_GLUE_P2 = 3.75;
+function dsh_cards_init(mem) global(dg_hbs dg_lts DSM_SLOTS) ( dg_hbs = mem; dg_lts = mem + DSM_SLOTS + 1; );
+function dsh_leak_init(own, tmp) global(dg_own dg_tmp dg_id)
+(
+  dg_own = own; dg_tmp = tmp;
+  dg_id = floor(time_precise() * 1000000) * 1000 + floor(rand(1000));
+);
