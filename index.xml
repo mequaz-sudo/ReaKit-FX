@@ -3181,4 +3181,146 @@ Needs js_ReaScriptAPI (ReaTeam Extensions). The panel needs ReaImGui; without it
       </version>
     </reapack>
   </category>
+  <category name="Dish">
+    <reapack name="Dish" type="effect" desc="Dish - a console for REAPER's mixer: needle, gain and cuts at the top of every strip, a fader at the bottom, and console color on every track and the mix bus">
+      <metadata>
+        <description><![CDATA[Dish turns REAPER's mixer into a console. Every track gets a needle, a gain knob and low and high cuts at the top of its strip and a fader with sends at the bottom. WARM colors each track, CONSOLE blends them on the master, and GLUE sets how much the tracks lean on each other.
+
+Start: run the action "EON Dish - Options window" and press Put on. Work on a copy of your song. One undo, or Take off, removes it again.
+
+For strips that are all Dish, pick the theme Dish 7 in Options > Themes.
+
+Needs REAPER 7 on Windows and js_ReaScriptAPI (ReaTeam Extensions). The guide is DISH GUIDE.txt, in Scripts/ReaKit FX/Dish. Free: EON Free Licence 1.0. The theme: LGPL.]]></description>
+      </metadata>
+      <version name="1.0.0" author="EON Audio" time="2026-12-30T17:28:02Z">
+        <changelog><![CDATA[First release.]]></changelog>
+        <source file="EON_Dish.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish.jsfx</source>
+        <source file="EON_DishFader.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_DishFader.jsfx</source>
+        <source file="EON_DishRow.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_DishRow.jsfx</source>
+        <source file="EON_DishWindow.jsfx">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_DishWindow.jsfx</source>
+        <source file="EON_Dish_f1.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f1.jsfx-inc</source>
+        <source file="EON_Dish_f10.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f10.jsfx-inc</source>
+        <source file="EON_Dish_f11.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f11.jsfx-inc</source>
+        <source file="EON_Dish_f12.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f12.jsfx-inc</source>
+        <source file="EON_Dish_f13.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f13.jsfx-inc</source>
+        <source file="EON_Dish_f14.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f14.jsfx-inc</source>
+        <source file="EON_Dish_f15.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f15.jsfx-inc</source>
+        <source file="EON_Dish_f2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f2.jsfx-inc</source>
+        <source file="EON_Dish_f3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f3.jsfx-inc</source>
+        <source file="EON_Dish_f4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f4.jsfx-inc</source>
+        <source file="EON_Dish_f5.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f5.jsfx-inc</source>
+        <source file="EON_Dish_f6.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f6.jsfx-inc</source>
+        <source file="EON_Dish_f7.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f7.jsfx-inc</source>
+        <source file="EON_Dish_f8.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f8.jsfx-inc</source>
+        <source file="EON_Dish_f9.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/EON_Dish_f9.jsfx-inc</source>
+        <source file="LICENSE-EON-FREE.md">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/LICENSE-EON-FREE.md</source>
+        <source file="NOTICES.txt">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/NOTICES.txt</source>
+        <source file="buttons_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/buttons_kbsg.jsfx-inc</source>
+        <source file="dish_core.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/dish_core.jsfx-inc</source>
+        <source file="dish_glue.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/dish_glue.jsfx-inc</source>
+        <source file="dish_glue_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/dish_glue_c2.jsfx-inc</source>
+        <source file="knobs_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/knobs_kbsg.jsfx-inc</source>
+        <source file="knobs_kbsg_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/knobs_kbsg_c2.jsfx-inc</source>
+        <source file="knobs_kbsg_p2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/knobs_kbsg_p2.jsfx-inc</source>
+        <source file="knobs_kbsg_p2_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/knobs_kbsg_p2_c2.jsfx-inc</source>
+        <source file="knobs_kbsg_p2_c3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/knobs_kbsg_p2_c3.jsfx-inc</source>
+        <source file="knobs_kbsg_p3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/knobs_kbsg_p3.jsfx-inc</source>
+        <source file="knobs_kbsg_p3_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/knobs_kbsg_p3_c2.jsfx-inc</source>
+        <source file="knobs_kbsg_p4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/knobs_kbsg_p4.jsfx-inc</source>
+        <source file="meters_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/meters_kbsg.jsfx-inc</source>
+        <source file="rk_curve.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_curve.jsfx-inc</source>
+        <source file="rk_drawer.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_drawer.jsfx-inc</source>
+        <source file="rk_gmem_link.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_gmem_link.jsfx-inc</source>
+        <source file="rk_gmem_link_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_gmem_link_c2.jsfx-inc</source>
+        <source file="rk_handoff.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_handoff.jsfx-inc</source>
+        <source file="rk_menu.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_menu.jsfx-inc</source>
+        <source file="rk_menu_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_menu_c2.jsfx-inc</source>
+        <source file="rk_playstate.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_playstate.jsfx-inc</source>
+        <source file="rk_srf.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_srf.jsfx-inc</source>
+        <source file="rk_theme.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme.jsfx-inc</source>
+        <source file="rk_theme_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_c2.jsfx-inc</source>
+        <source file="rk_theme_c3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_c3.jsfx-inc</source>
+        <source file="rk_theme_c4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_c4.jsfx-inc</source>
+        <source file="rk_theme_p2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_p2.jsfx-inc</source>
+        <source file="rk_theme_p2_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_p2_c2.jsfx-inc</source>
+        <source file="rk_theme_p3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_p3.jsfx-inc</source>
+        <source file="rk_theme_p3_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_p3_c2.jsfx-inc</source>
+        <source file="rk_theme_p3_c3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_p3_c3.jsfx-inc</source>
+        <source file="rk_theme_p4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_p4.jsfx-inc</source>
+        <source file="rk_theme_p4_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_theme_p4_c2.jsfx-inc</source>
+        <source file="rk_vu.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_vu.jsfx-inc</source>
+        <source file="rk_vu_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_vu_c2.jsfx-inc</source>
+        <source file="rk_vu_c3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/rk_vu_c3.jsfx-inc</source>
+        <source file="sliders_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/sliders_kbsg.jsfx-inc</source>
+        <source file="utils_kbsg.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/utils_kbsg.jsfx-inc</source>
+        <source file="w_EON_Dish_f1.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f1.jsfx-inc</source>
+        <source file="w_EON_Dish_f10.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f10.jsfx-inc</source>
+        <source file="w_EON_Dish_f11.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f11.jsfx-inc</source>
+        <source file="w_EON_Dish_f12.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f12.jsfx-inc</source>
+        <source file="w_EON_Dish_f13.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f13.jsfx-inc</source>
+        <source file="w_EON_Dish_f14.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f14.jsfx-inc</source>
+        <source file="w_EON_Dish_f2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f2.jsfx-inc</source>
+        <source file="w_EON_Dish_f3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f3.jsfx-inc</source>
+        <source file="w_EON_Dish_f4.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f4.jsfx-inc</source>
+        <source file="w_EON_Dish_f5.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f5.jsfx-inc</source>
+        <source file="w_EON_Dish_f6.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f6.jsfx-inc</source>
+        <source file="w_EON_Dish_f7.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f7.jsfx-inc</source>
+        <source file="w_EON_Dish_f8.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f8.jsfx-inc</source>
+        <source file="w_EON_Dish_f9.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_EON_Dish_f9.jsfx-inc</source>
+        <source file="w_dish_core.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_dish_core.jsfx-inc</source>
+        <source file="w_dish_glue.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_dish_glue.jsfx-inc</source>
+        <source file="w_rk_gmem_link.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_gmem_link.jsfx-inc</source>
+        <source file="w_rk_gmem_link_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_gmem_link_c2.jsfx-inc</source>
+        <source file="w_rk_handoff.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_handoff.jsfx-inc</source>
+        <source file="w_rk_playstate.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_playstate.jsfx-inc</source>
+        <source file="w_rk_theme.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_theme.jsfx-inc</source>
+        <source file="w_rk_theme_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_theme_c2.jsfx-inc</source>
+        <source file="w_rk_theme_p2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_theme_p2.jsfx-inc</source>
+        <source file="w_rk_theme_p2_c2.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_theme_p2_c2.jsfx-inc</source>
+        <source file="w_rk_vu_c3.jsfx-inc">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/w_rk_vu_c3.jsfx-inc</source>
+        <source type="script" file="DISH GUIDE.txt">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/DISH%20GUIDE.txt</source>
+        <source main="main" type="script" file="EON Dish - All tracks - input WARM on or off.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20All%20tracks%20-%20input%20WARM%20on%20or%20off.lua</source>
+        <source main="main" type="script" file="EON Dish - All tracks - input and output WARM on or off.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20All%20tracks%20-%20input%20and%20output%20WARM%20on%20or%20off.lua</source>
+        <source main="main" type="script" file="EON Dish - All tracks - output WARM on or off.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20All%20tracks%20-%20output%20WARM%20on%20or%20off.lua</source>
+        <source main="main" type="script" file="EON Dish - Dock (open or close).lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Dock%20%28open%20or%20close%29.lua</source>
+        <source main="main" type="script" file="EON Dish - Everything off, or back on.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Everything%20off%2C%20or%20back%20on.lua</source>
+        <source main="main" type="script" file="EON Dish - Headphone track - make.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Headphone%20track%20-%20make.lua</source>
+        <source main="main" type="script" file="EON Dish - Headphone track - remove.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Headphone%20track%20-%20remove.lua</source>
+        <source main="main" type="script" file="EON Dish - Helper (start or stop).lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Helper%20%28start%20or%20stop%29.lua</source>
+        <source main="main" type="script" file="EON Dish - Mixer - plugins down.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Mixer%20-%20plugins%20down.lua</source>
+        <source main="main" type="script" file="EON Dish - Mixer - plugins up.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Mixer%20-%20plugins%20up.lua</source>
+        <source main="main" type="script" file="EON Dish - Options window.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Options%20window.lua</source>
+        <source main="main" type="script" file="EON Dish - Put on or update.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Put%20on%20or%20update.lua</source>
+        <source main="main" type="script" file="EON Dish - Replace GainKit with Dish.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Replace%20GainKit%20with%20Dish.lua</source>
+        <source main="main" type="script" file="EON Dish - Selected track - set to Master.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Selected%20track%20-%20set%20to%20Master.lua</source>
+        <source main="main" type="script" file="EON Dish - Selected tracks - input WARM on or off.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Selected%20tracks%20-%20input%20WARM%20on%20or%20off.lua</source>
+        <source main="main" type="script" file="EON Dish - Selected tracks - input and output WARM on or off.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Selected%20tracks%20-%20input%20and%20output%20WARM%20on%20or%20off.lua</source>
+        <source main="main" type="script" file="EON Dish - Selected tracks - leave alone (take Dish off).lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Selected%20tracks%20-%20leave%20alone%20%28take%20Dish%20off%29.lua</source>
+        <source main="main" type="script" file="EON Dish - Selected tracks - output WARM on or off.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Selected%20tracks%20-%20output%20WARM%20on%20or%20off.lua</source>
+        <source main="main" type="script" file="EON Dish - Selected tracks - put Dish on.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Selected%20tracks%20-%20put%20Dish%20on.lua</source>
+        <source main="main" type="script" file="EON Dish - Selected tracks - set to Bus.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Selected%20tracks%20-%20set%20to%20Bus.lua</source>
+        <source main="main" type="script" file="EON Dish - Selected tracks - set to Track.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Selected%20tracks%20-%20set%20to%20Track.lua</source>
+        <source main="main" type="script" file="EON Dish - Send window.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Send%20window.lua</source>
+        <source main="main" type="script" file="EON Dish - Sends on the strips - next size.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Sends%20on%20the%20strips%20-%20next%20size.lua</source>
+        <source main="main" type="script" file="EON Dish - Switch - all-Dish strip.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Switch%20-%20all-Dish%20strip.lua</source>
+        <source main="main" type="script" file="EON Dish - Switch - blank tracks get Dish.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Switch%20-%20blank%20tracks%20get%20Dish.lua</source>
+        <source main="main" type="script" file="EON Dish - Switch - helper starts with REAPER.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Switch%20-%20helper%20starts%20with%20REAPER.lua</source>
+        <source main="main" type="script" file="EON Dish - Switch - new tracks get Dish.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Switch%20-%20new%20tracks%20get%20Dish.lua</source>
+        <source main="main" type="script" file="EON Dish - Switch - record row at the bottom.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Switch%20-%20record%20row%20at%20the%20bottom.lua</source>
+        <source main="main" type="script" file="EON Dish - Switch - start with the color on.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Switch%20-%20start%20with%20the%20color%20on.lua</source>
+        <source main="main" type="script" file="EON Dish - Take off.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/EON%20Dish%20-%20Take%20off.lua</source>
+        <source type="script" file="ReaKit FX - Mixer slot.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/ReaKit%20FX%20-%20Mixer%20slot.lua</source>
+        <source type="script" file="dish_common.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/dish_common.lua</source>
+        <source type="script" file="dish_dock.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/dish_dock.lua</source>
+        <source type="script" file="dish_link_core.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/dish_link_core.lua</source>
+        <source type="script" file="dish_new.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/dish_new.lua</source>
+        <source type="script" file="dish_ops.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/dish_ops.lua</source>
+        <source type="script" file="dish_scroll.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/dish_scroll.lua</source>
+        <source type="script" file="dish_wheel.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/dish_wheel.lua</source>
+        <source type="script" file="dish_win.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/dish_win.lua</source>
+        <source type="script" file="eon_startup.lua">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Scripts/eon_startup.lua</source>
+        <source type="theme" file="Dish 7.ReaperThemeZip">https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/01db4e2a7e7c860fcabd1b8ae4657160dfab892c/Dish/Theme/Dish%207.ReaperThemeZip</source>
+      </version>
+    </reapack>
+  </category>
 </index>
