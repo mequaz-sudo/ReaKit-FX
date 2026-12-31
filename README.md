@@ -250,8 +250,7 @@ with. With EON Swing running, they also follow the theme picked in Swing (SSL, N
    https://raw.githubusercontent.com/mequaz-sudo/ReaKit-FX/main/index.xml
    ```
 
-3. **Extensions > ReaPack > Browse packages.** Type **ReaKit**, check that six packages show (ReaKit FX, GainKit
-   Plus, EON Floatter, Dish, ReaKit FX templates, ReaKit FX track icons), click **Select all**, then **Actions >
+3. **Extensions > ReaPack > Browse packages.** Type **ReaKit**: your packages show up in the list. Click **Select all**, then **Actions >
    Install/update selection**. Then install **js_ReaScriptAPI** the same way, and **ReaImGui** (the one called
    "ReaImGui: ReaScript binding for Dear ImGui"). Click **Apply** and restart REAPER.
 4. **Actions > Show action list**, type **ReaKit FX - Start**, pick it and click **Run/close**. Leave **Faster
